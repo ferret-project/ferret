@@ -19,6 +19,7 @@ import { DialogActions, Modal } from "./Modal";
 import { money, currencySymbol, toCents } from "./lib/money";
 import { conditionWord } from "./lib/words";
 import { ListingButton } from "./Listing";
+import { KeepDialog } from "./Loans";
 import { t, ph, plural, msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
@@ -175,13 +176,17 @@ function useBorrowAgain(householdId: string) {
   });
 }
 
-/** On a gone thing's page: what happened, and "Bring it back" (given back: "Borrow again", or keep it in your things). */
+/** On a gone thing's page: what happened, and "Bring it back" (given back: "Borrow again", or "It's ours now…"). */
 export function GoneBanner({ item, householdId }: { item: ItemListing; householdId: string }) {
   const refresh = useRefreshAll(householdId);
   const canEdit = useCanEdit(householdId);
   const back = useMutation({ mutationFn: () => api.updateItem(item.id, { disposition: null }), onSuccess: refresh });
   const again = useBorrowAgain(householdId);
   const kind = byValue(item.disposition);
+  // Given back: "It's ours now…" on its last loan (a gift, or bought) — the same as while it was here.
+  const [keeping, setKeeping] = useState(false);
+  const loans = useQuery({ queryKey: ["loans", householdId, item.id], queryFn: () => api.itemLoans(item.id), enabled: !!kind?.borrowed && canEdit });
+  const lastLoan = loans.data?.data.find((l) => l.direction === "borrowed" && l.returnedOn && !l.kept);
   if (!kind) return null;
   return (
     <div className="alert alert-soft alert-warning flex flex-wrap items-center gap-3" role="status">
@@ -208,11 +213,19 @@ export function GoneBanner({ item, householdId }: { item: ItemListing; household
             <span className="icon-[tabler--arrows-exchange] size-4" />
             <Trans>Borrow again</Trans>
           </button>
-          <button type="button" className="btn btn-soft btn-sm" disabled={back.isPending} onClick={() => back.mutate()}>
-            <Trans>Keep it in my things</Trans>
-          </button>
+          {lastLoan ? (
+            <button type="button" className="btn btn-soft btn-sm" onClick={() => setKeeping(true)}>
+              <span className="icon-[tabler--gift] size-4" />
+              <Trans>It's ours now…</Trans>
+            </button>
+          ) : (
+            <button type="button" className="btn btn-soft btn-sm" disabled={back.isPending} onClick={() => back.mutate()}>
+              <Trans>Keep it in my things</Trans>
+            </button>
+          )}
         </div>
       )}
+      {keeping && lastLoan && <KeepDialog loan={lastLoan} householdId={householdId} onClose={() => setKeeping(false)} />}
       {canEdit && !kind.borrowed && (
         <button type="button" className="btn btn-soft btn-sm" disabled={back.isPending} onClick={() => back.mutate()}>
           <Trans>Bring it back</Trans>

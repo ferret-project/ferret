@@ -254,8 +254,8 @@ function LoanDialog({
 }
 
 /** #/loans — everything lent out or borrowed, overdue first. */
-/** "It's ours now": its owner gave it to us, or we bought it — it becomes the household's, history and all. */
-function KeepDialog({ loan, householdId, onClose }: { loan: LoanSummary; householdId: string; onClose: () => void }) {
+/** "It's ours now": its owner gave it to us, or we bought it — it becomes the household's, history and all (also once given back, from Past things). */
+export function KeepDialog({ loan, householdId, onClose }: { loan: LoanSummary; householdId: string; onClose: () => void }) {
   const refresh = useRefresh(householdId, loan.itemId);
   const [bought, setBought] = useState(false);
   const save = useMutation({
@@ -292,7 +292,7 @@ function KeepDialog({ loan, householdId, onClose }: { loan: LoanSummary; househo
             <label className="label-text" htmlFor="keep-on">
               <Trans>When</Trans>
             </label>
-            <input id="keep-on" name="on" type="date" className="input" defaultValue={today()} min={loan.since} max={today()} required />
+            <input id="keep-on" name="on" type="date" className="input" defaultValue={today()} min={loan.returnedOn ?? loan.since} max={today()} required />
           </div>
           {bought && (
             <div>

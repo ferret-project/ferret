@@ -28,7 +28,8 @@ personal property list and replacements. You still find it in search and in the 
 - **Borrow again** — on its page in Past things (or beside it in the list) starts a new loan from the same person in
   one tap.
 - **It's ours now…** — they gave it to you, or you bought it (with what you paid). It becomes yours from then on,
-  counted like anything else, and keeps its maintenance, repairs and history.
+  counted like anything else, and keeps its maintenance, repairs and history. It's on its page while it's here, and in
+  Past things after you've given it back.
 
 ## Keeping track
 

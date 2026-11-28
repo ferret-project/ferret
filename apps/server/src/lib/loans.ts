@@ -177,17 +177,41 @@ export async function returnLoan(v: Caller, id: string, on?: string | null) {
   return { ...summary(row!, name, todayFor(v)), movedToPast };
 }
 
-/** "It's ours now": a borrowed thing was given to the household, or bought (`priceCents`) — the loan ends, kept. */
+/**
+ * "It's ours now": a borrowed thing was given to the household, or bought (`priceCents`) — the loan ends, kept. Also
+ * after it was given back (in Past things as "returned", this its latest loan): the loan stays given back, and the
+ * thing comes out of Past things as the household's.
+ */
 export async function keepLoan(v: Caller, id: string, input: LoanKeep) {
   const { l, name } = await loanIn(v, id);
   if (l.direction !== "borrowed") throw new HTTPException(422, { message: "Only something borrowed can become yours" });
-  if (l.returnedOn) throw new HTTPException(409, { message: "That loan has already ended" });
   const day = input.on ?? todayFor(v);
-  const [row] = await v.db.update(loan).set({ returnedOn: day, kept: true, tokenHash: null, tokenSealed: null }).where(eq(loan.id, id)).returning();
   const bought = input.priceCents != null;
-  await logActivity(v, "loan.keep", id, bought ? `Bought ${name} from ${l.person}` : `${l.person} gave ${name} to us`, l.itemId);
+  const said = bought ? `Bought ${name} from ${l.person}` : `${l.person} gave ${name} to us`;
+  let row: Row | undefined = l;
+  if (!l.returnedOn) {
+    [row] = await v.db.update(loan).set({ returnedOn: day, kept: true, tokenHash: null, tokenSealed: null }).where(eq(loan.id, id)).returning();
+  } else if (!l.kept && (await givenBackLast(v, l))) {
+    await updateItem(v, l.itemId, { disposition: null }, (n) => `Took ${n} out of Past things`);
+  } else {
+    throw new HTTPException(409, { message: "That loan has already ended" });
+  }
+  await logActivity(v, "loan.keep", id, said, l.itemId);
   if (bought) await updateItem(v, l.itemId, { purchasePriceCents: input.priceCents, purchaseDate: day });
   return summary(row!, name, todayFor(v));
+}
+
+/** This given-back loan is the thing's latest, and the thing is still in Past things as given back. */
+async function givenBackLast(v: Caller, l: Row) {
+  const [thing] = await v.db.select({ disposition: item.disposition }).from(item).where(and(eq(item.id, l.itemId), itemScope(v, { gone: "include" })));
+  if (thing?.disposition !== "returned") return false;
+  const [last] = await v.db
+    .select({ id: loan.id })
+    .from(loan)
+    .where(and(eq(loan.itemId, l.itemId), eq(loan.householdId, v.householdId)))
+    .orderBy(desc(loan.since), desc(loan.createdAt))
+    .limit(1);
+  return last?.id === l.id;
 }
 
 /** Borrow again: a thing given back (in Past things) comes back, on a new loan from the same person. */
