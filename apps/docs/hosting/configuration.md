@@ -20,6 +20,18 @@ pointed at your server. Reached by a real domain, Ferret needs `PUBLIC_URL`. Uns
 `http://localhost:8787`, and passkeys and single sign-on don't work, so **Settings → Server** and the log ask you to set
 it.
 
+### More than one address
+
+Opening Ferret at its LAN IP at home and at a VPN name (Tailscale, WireGuard) away? The better way is **one name
+everywhere**: set `PUBLIC_URL` to that name and have your home DNS (your router, Pi-hole, AdGuard Home) send it to the
+server's LAN address, so links, passkeys and single sign-on work in both places ([VPN](./away-from-home)).
+
+If you'd rather keep two addresses, list the others in `TRUSTED_ORIGINS`, comma separated, written exactly as the
+browser shows them (`http://192.168.1.10:8787` — scheme, address and port). Signing in with a password then works from
+them too; passkeys, single sign-on and the links Ferret sends still use `PUBLIC_URL` only. Keep the scheme the same:
+when `PUBLIC_URL` starts with `https://`, the sign-in cookie is secure-only, and a browser won't keep it on a plain
+`http://` address, so signing in there fails.
+
 ## Secrets
 
 Ferret needs a few secrets. **It makes them for you** the first time it starts — the right kind, from a secure random
@@ -45,7 +57,7 @@ and check **Settings → Server → Access → Keys** says "From the settings". 
 |---|---|---|
 | `ALLOW_SIGNUP` | `true` | Open sign-up. Set `false` once everyone's in; invitations still work. |
 | `TRUSTED_PROXIES` | loopback | Your reverse proxies' addresses or ranges — every one between the internet and Ferret ([tunnels](./tunnels)). |
-| `TRUSTED_ORIGINS` | — | Extra origins allowed to call the API with a sign-in (development). Leave unset. |
+| `TRUSTED_ORIGINS` | — | Other addresses you open Ferret at besides `PUBLIC_URL`, comma separated, e.g. `http://192.168.1.10:8787` ([more than one address](#more-than-one-address)). |
 | `MAX_UPLOAD_MB` | `25` | Largest photo or document. |
 | `TZ` | system | The server's time zone, e.g. `America/Denver`: when backups run, and the time zone for households that haven't chosen their own (**Settings → Household → Time zone**). |
 | `FERRET_DATA` | `./data` | Where the data folder is on the host (compose). |
