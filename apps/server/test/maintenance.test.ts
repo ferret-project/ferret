@@ -120,14 +120,17 @@ describe("calendar feed", () => {
     expect(ics).toContain("SUMMARY:Overdue: Replace filter\\; check\\, clean (Furnace)");
     expect(ics).toContain(`DTSTART;VALUE=DATE:${addDays(today(), 30).replace(/-/g, "")}`);
     expect(ics.match(/BEGIN:VALARM/g)).toHaveLength(2); // repeats have none
-    // The filter's repeats for the next year, every 3 months from today (it's overdue): 3 of them; the gutters are a one-off.
-    // Each follows the one before, as Done would move it (Nov 29 → Feb 28 → May 28, not May 29).
-    let from = today();
-    const repeats = [1, 2, 3].map(() => (from = nextDue(from, 3, "month")).replace(/-/g, ""));
+    // The filter's repeats for the next year, every 3 months from today (it's overdue); the gutters are a one-off.
+    // Each follows the one before, as Done would move it: usually 3 of them, but from the 29th–31st the day drifts
+    // (Nov 29 → Feb 28 → May 28 → Aug 28 → Nov 28) and a 4th lands inside the year.
+    const until = addDays(nextDue(today(), 12, "month"), -1);
+    const repeats: string[] = [];
+    for (let d = nextDue(today(), 3, "month"); d <= until; d = nextDue(d, 3, "month")) repeats.push(d.replace(/-/g, ""));
+    expect(repeats.length).toBeGreaterThanOrEqual(3);
     for (const d of repeats) expect(ics).toContain(`DTSTART;VALUE=DATE:${d}`);
-    expect(ics.match(/^SUMMARY:Replace filter.*\(expected\)/gm)).toHaveLength(3);
+    expect(ics.match(/^SUMMARY:Replace filter.*\(expected\)/gm)).toHaveLength(repeats.length);
     expect(ics).toContain(`-${repeats[0]}@ferret`);
-    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(5);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2 + repeats.length);
     expect(ics.split("\r\n").every((line) => new TextEncoder().encode(line).length <= 75)).toBe(true);
     // Any line break in what people typed stays inside its line.
     await send(ann, "POST", "/api/v1/maintenance", { title: "Oil\rATTACH:https://example.invalid/a", notes: "a\rEND:VEVENT\u2028b", dueOn: addDays(today(), 3) });
