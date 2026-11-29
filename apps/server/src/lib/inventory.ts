@@ -3,7 +3,7 @@
  * tools (mcp/tools.ts) both do, so the app and Claude always agree. Every
  * function acts for one caller in one household and filters by its householdId.
  */
-import { analyzeUnread, removeFilesOf, searchFiles } from "./attachments";
+import { analyzeUnread, filesToCopy, removeFilesOf, searchFiles, shareFiles } from "./attachments";
 import { sightingsOf } from "./sightings";
 import { trackingSummary } from "./room-reviews";
 import { replacementForecast } from "./lifespans";
@@ -919,13 +919,15 @@ export async function createItem(v: Caller, given: ItemInput, found?: { roomScan
     ? { ...given, categoryId: given.categoryId === undefined ? template.categoryId : given.categoryId, tags: given.tags.length ? given.tags : (template.tags ?? []) }
     : given;
   const placed = await placement(v, input);
-  const { tags, origin, ...fields } = input;
+  const { tags, origin, copyFilesFrom, ...fields } = input;
+  const sharing = copyFilesFrom ? await filesToCopy(v, copyFilesFrom.itemId, copyFilesFrom.kinds) : [];
   const from = found ? { ...originOf(v, "roomscan"), roomScanId: found.roomScanId } : originOf(v, origin);
   const [row] = await v.db
     .insert(item)
     .values({ ...fields, ...placed, ...from, householdId: v.householdId, createdBy: v.userId })
     .returning();
   if (tags.length) await setItemTags(v, row!.id, tags);
+  await shareFiles(v, row!.id, sharing);
   await logActivity(v, "item.create", row!.id, found ? `Added ${row!.name} from a room scan` : `Added ${row!.name}`);
   countEvent(v.deps, "item.add");
   await emitEvent(v, "item.created", async () => ({ item: await itemData(v, row!) }));

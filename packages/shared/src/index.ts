@@ -303,6 +303,13 @@ export const itemInput = itemFields.extend({
   isContainer: itemFields.shape.isContainer.default(false),
   tags: itemFields.shape.tags.default([]),
   wanted: itemFields.shape.wanted.default(false),
+  copyFilesFrom: z
+    .object({
+      itemId: z.string().min(1),
+      kinds: z.array(z.enum(["photo", "document"])).max(2).default(["photo", "document"]),
+    })
+    .optional()
+    .describe("Another like this one: bring that item's photos and/or documents along — the same stored files, not copies (one manual on several things is stored once)"),
 });
 export type ItemInput = z.infer<typeof itemInput>;
 /** Only the fields sent change (no defaults here, or a rename would reset the quantity). */
@@ -868,7 +875,7 @@ export interface Attachment {
 }
 
 // ── API response shapes ─────────────────────────────────────────────────────
-export interface Item extends Omit<ItemInput, "origin"> {
+export interface Item extends Omit<ItemInput, "origin" | "copyFilesFrom"> {
   id: string;
   householdId: string;
   createdAt: string;

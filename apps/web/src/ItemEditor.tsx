@@ -26,7 +26,7 @@ import { GoneDialog } from "./Gone";
 import { navigateTo } from "./lib/navigate";
 import { itemHref } from "./lib/route";
 import { currencySymbol, toCents, centsToInput } from "./lib/money";
-import { t, ph } from "@lingui/core/macro";
+import { t, ph, plural } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 
 export function ItemEditor({
@@ -38,15 +38,32 @@ export function ItemEditor({
   item: ItemListing;
   householdId: string;
   onClose: () => void;
-  /** Add another like this one, saying how it was reached (its page, or a scan of its barcode). */
-  copy?: { origin: "app" | "scan" };
+  /**
+   * Add another like this one, saying how it was reached (its page, or a scan of its barcode), and how many photos and
+   * documents it has to bring along (the same stored files, not new copies).
+   */
+  copy?: { origin: "app" | "scan"; photos?: number; documents?: number };
 }) {
   const qc = useQueryClient();
   const places = usePlaces(householdId);
+  // Copying: its photos and documents come along unless switched off (only offered when it has some).
+  const [bringPhotos, setBringPhotos] = useState(true);
+  const [bringDocuments, setBringDocuments] = useState(true);
+  const bring: ("photo" | "document")[] = [
+    ...(copy?.photos && bringPhotos ? (["photo"] as const) : []),
+    ...(copy?.documents && bringDocuments ? (["document"] as const) : []),
+  ];
   const add = useMutation({
     // What isn't in the form comes along too: what it's a part for, what its counter measures.
     mutationFn: (patch: ItemPatch) =>
-      api.createItem({ ...patch, name: patch.name!, partOfItemId: item.partOfItemId ?? null, usageUnit: item.usageUnit ?? null, origin: copy!.origin }),
+      api.createItem({
+        ...patch,
+        name: patch.name!,
+        partOfItemId: item.partOfItemId ?? null,
+        usageUnit: item.usageUnit ?? null,
+        origin: copy!.origin,
+        ...(bring.length ? { copyFilesFrom: { itemId: item.id, kinds: bring } } : {}),
+      }),
     onSuccess: (created) => {
       for (const key of ["items", "places", "categories", "tags", "overview", "attention"]) void qc.invalidateQueries({ queryKey: [key, householdId] });
       onClose();
@@ -203,9 +220,28 @@ export function ItemEditor({
         <div className="space-y-4">
           {copy && (
             <p className="text-sm text-base-content/70">
-              <Trans>A new thing with the same details. Its serial number, place, notes, photos and labels start empty.</Trans>
+              <Trans>A new thing with the same details. Its serial number, place, notes and labels start empty.</Trans>
             </p>
           )}
+          {copy && (copy.photos || copy.documents) ? (
+            <div className="space-y-1">
+              {copy.documents ? (
+                <label className="flex min-h-11 items-center gap-3">
+                  <input type="checkbox" className="switch switch-primary" checked={bringDocuments} onChange={(e) => setBringDocuments(e.target.checked)} />
+                  <span className="label-text text-base">{plural(copy.documents, { one: "Bring its document along", other: "Bring its # documents along" })}</span>
+                </label>
+              ) : null}
+              {copy.photos ? (
+                <label className="flex min-h-11 items-center gap-3">
+                  <input type="checkbox" className="switch switch-primary" checked={bringPhotos} onChange={(e) => setBringPhotos(e.target.checked)} />
+                  <span className="label-text text-base">{plural(copy.photos, { one: "Bring its photo along", other: "Bring its # photos along" })}</span>
+                </label>
+              ) : null}
+              <p className="text-sm text-base-content/70">
+                <Trans>Both things show the same files, stored once, so they take no extra space.</Trans>
+              </p>
+            </div>
+          ) : null}
           <Field label={t`Name`} name="name" defaultValue={item.name} required autoFocus maxLength={200} />
 
           <ItemPicker

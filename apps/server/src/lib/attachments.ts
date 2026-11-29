@@ -12,7 +12,7 @@ import { analysisJob, previewKey } from "../jobs/analyze";
 import { PDF_THUMB_JOB } from "../jobs/pdf-thumbnail";
 import { isOff } from "./demo-switches";
 import type { FileStore } from "./files";
-import { type Caller, itemChanged, logActivity } from "./inventory";
+import { type Caller, itemChanged, itemScope, logActivity, notFound } from "./inventory";
 import { allow, requireAllowed, requireRoom } from "./plan";
 import { PHOTO_ORDER } from "./photo-order";
 import { sniffContentType } from "./sniff";
@@ -204,7 +204,7 @@ export async function removeOriginals(deps: { db: Db; files: FileStore }, househ
  * (one invoice on 58 things is stored once). Already read: the same words to find it by, and no suggestions (they're
  * the first one's). The stored file goes only when no row uses it any more (lib/trash.ts, removeOriginals, backups).
  */
-export async function addSharedCopy(v: Caller, to: FileOwner, of: typeof attachment.$inferSelect) {
+export async function addSharedCopy(v: Caller, to: FileOwner, of: typeof attachment.$inferSelect, at = new Date()) {
   const owner = await resolveOwner(v, to);
   const [row] = await v.db
     .insert(attachment)
@@ -218,14 +218,47 @@ export async function addSharedCopy(v: Caller, to: FileOwner, of: typeof attachm
       size: of.size,
       blobKey: of.blobKey,
       thumbnailKey: of.thumbnailKey,
+      originalRemovedAt: of.originalRemovedAt, // only its thumbnail was kept: the copy is the same
       analysisStatus: "done",
       analysis: of.analysis ? { description: of.analysis.description, text: of.analysis.text, suggestions: {} } : null,
-      analyzedAt: new Date(),
+      analyzedAt: at,
       createdBy: v.userId,
+      createdAt: at,
     })
     .returning(attachmentFields);
   await refreshFileSearch(v.db, row!.id);
   return row!;
+}
+
+/**
+ * "Add another like this" bringing the first one's files along: its photos and/or documents, to share (stored once —
+ * the same file on both). Not a repair's or a done record's: those are about that one thing. In the first one's photo
+ * order, so the new one's picture is the same. Found before the new thing is made, so a wrong id makes nothing.
+ */
+export async function filesToCopy(v: Caller, fromItemId: string, kinds: readonly AttachmentKind[]) {
+  const [from] = await v.db.select({ id: item.id }).from(item).where(and(eq(item.id, fromItemId), itemScope(v, { gone: "include" })));
+  if (!from) throw notFound("Item to copy files from");
+  if (!kinds.length) return [];
+  return v.db
+    .select()
+    .from(attachment)
+    .where(
+      and(
+        eq(attachment.householdId, v.householdId),
+        eq(attachment.itemId, from.id),
+        isNull(attachment.deletedAt),
+        isNull(attachment.repairId),
+        isNull(attachment.doneId),
+        inList(attachment.kind, [...kinds]),
+      ),
+    )
+    .orderBy(...PHOTO_ORDER);
+}
+
+/** filesToCopy's files put on the new thing, one millisecond apart: added in the same second, they'd have no order. */
+export async function shareFiles(v: Caller, toItemId: string, rows: (typeof attachment.$inferSelect)[]) {
+  const start = Date.now();
+  for (const [i, row] of rows.entries()) await addSharedCopy(v, { itemId: toItemId }, row, new Date(start + i));
 }
 
 /** Of these stored files, the ones a row other than `except` still uses (shared copies): not to be deleted. */

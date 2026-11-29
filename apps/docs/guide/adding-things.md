@@ -273,8 +273,12 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Bought three of something, like a TV box for each room? Usually each should be its own thing, with its own serial
 number, place, label and pairing code. On the first one's page, tap **Add another like this**. The editor opens with
-the same name, brand, model, barcode, category, tags, price and purchase details. Serial number, place, notes, photos
-and labels start empty. Fill in what's different and tap **Add it**.
+the same name, brand, model, barcode, category, tags, price and purchase details. Serial number, place, notes and
+labels start empty. Fill in what's different and tap **Add it**.
+
+Its photos and documents (a receipt, a manual, warranty papers) come along too, unless you switch them off in the
+editor. Both things show the same files, stored once, so a manual on five hard drives takes no extra space. The file
+stays as long as any of them still has it.
 
 When the barcode button next to the search box opens a thing you already have, its page asks **Is this a different
 one?** and has the same **Add another** button.

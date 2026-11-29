@@ -329,7 +329,19 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       }
     >
       {editing && <ItemEditor item={item.data} householdId={householdId} onClose={() => setEditing(false)} />}
-      {copying && <ItemEditor item={item.data} householdId={householdId} copy={{ origin: copying }} onClose={() => setCopying(null)} />}
+      {copying && (
+        <ItemEditor
+          item={item.data}
+          householdId={householdId}
+          copy={{
+            origin: copying,
+            // What "Add another like this" can bring along: not a done record's files (they're about this one).
+            photos: attachments.data?.data.filter((a) => a.kind === "photo" && !a.doneId).length ?? 0,
+            documents: attachments.data?.data.filter((a) => a.kind === "document" && !a.doneId).length ?? 0,
+          }}
+          onClose={() => setCopying(null)}
+        />
+      )}
       {/* Search inside this item: its documents, photos' text, warranties, notes — and asking about it. */}
       {searching && <ItemSearch itemId={itemId} itemName={item.data.name} householdId={householdId} onClose={() => setSearching(false)} />}
       {/* ① Details */}
