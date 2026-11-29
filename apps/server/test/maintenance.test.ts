@@ -121,7 +121,9 @@ describe("calendar feed", () => {
     expect(ics).toContain(`DTSTART;VALUE=DATE:${addDays(today(), 30).replace(/-/g, "")}`);
     expect(ics.match(/BEGIN:VALARM/g)).toHaveLength(2); // repeats have none
     // The filter's repeats for the next year, every 3 months from today (it's overdue): 3 of them; the gutters are a one-off.
-    const repeats = [3, 6, 9].map((m) => nextDue(today(), m, "month").replace(/-/g, ""));
+    // Each follows the one before, as Done would move it (Nov 29 → Feb 28 → May 28, not May 29).
+    let from = today();
+    const repeats = [1, 2, 3].map(() => (from = nextDue(from, 3, "month")).replace(/-/g, ""));
     for (const d of repeats) expect(ics).toContain(`DTSTART;VALUE=DATE:${d}`);
     expect(ics.match(/^SUMMARY:Replace filter.*\(expected\)/gm)).toHaveLength(3);
     expect(ics).toContain(`-${repeats[0]}@ferret`);
