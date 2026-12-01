@@ -4,23 +4,27 @@
  * another key, not signed, or changed since it was signed) — the app shows that and asks. Then `importItemZip` adds it
  * as a new thing: one more `import_batch` (lib/imports.ts — places and categories found or made by path, a plan's room
  * for things, undoable from Import), then its other fields, photos and documents, warranties and claims, maintenance
- * and when it was done, and repairs. Its loans, stock moves and history stay in the ZIP: they were another
- * household's. Anything not signed by this household's key is only imported when the caller says so (`anyway`).
+ * and when it was done, repairs, its videos and the box it was in (found by name where it goes). As the person ticks:
+ * its loans, and its history with its stock changes — those lines keep their own dates and people (in words: they may
+ * not be members here), are marked `imported`, and stay out of the household's activity. History only comes from a
+ * signed ZIP that hasn't changed: anyone could write lines into one that isn't. Anything not signed by this
+ * household's key is only imported when the caller says so (`anyway`).
  */
 import { type ItemImportCheck, type ItemImportResult, type ItemPatch, itemPatch } from "@ferret/shared";
-import { claimStatuses, intervalUnits, itemConditions } from "@ferret/shared/utils";
+import { claimStatuses, intervalUnits, itemConditions, usageUnits, youtubeWatchUrl } from "@ferret/shared/utils";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { unzipSync } from "fflate";
 import { HTTPException } from "hono/http-exception";
-import { item, maintenanceLog, property } from "../db/schema";
+import { activity, item, loan, maintenanceLog, property, stockMovement } from "../db/schema";
 import { addAttachment } from "./attachments";
 import { fileClaim } from "./claims";
 import type { FileStore } from "./files";
 import { importItems, splitPath } from "./imports";
-import { type Caller, itemChanged, updateItem } from "./inventory";
+import { type Caller, itemChanged, logActivity, updateItem } from "./inventory";
 import { ITEM_FORMAT } from "./item-sheet";
 import { createTask } from "./maintenance";
 import { createRepair } from "./repairs";
+import { addItemVideo } from "./videos";
 import { sshVerify } from "./signing";
 import { trFor } from "./language";
 import { createWarranty } from "./warranties";
@@ -41,7 +45,21 @@ interface ItemJson {
   claims?: { warrantyId: string; filedOn: string; problem: string; reference: string | null; status: string; resolution: string | null; resolvedOn: string | null; costCents: number | null; notes: string | null }[];
   maintenance?: { title: string; notes: string | null; intervalCount: number | null; intervalUnit: string | null; dueOn: string | null; done?: { doneOn: string; by: string | null; provider: string | null; note: string | null; costCents: number | null }[] }[];
   repairs?: { repairedOn: string; work: string; problem: string | null; provider: string | null; parts: string | null; costCents: number | null }[];
+  loans?: { direction: string; person: string; since: string; dueOn: string | null; returnedOn: string | null; note: string | null }[];
+  stock?: { quantity: number; movements: { at: string; delta: number; quantityAfter: number; reason: string; note: string | null }[] } | null;
+  history?: { at: string; action: string; summary: string; by: string | null }[];
 }
+
+/** Rows in one insert: a statement may bind only 100 values (lib/sql.ts), and an activity or stock row has about 11. */
+const CHUNK = 8;
+const STOCK_REASONS = ["scan", "manual", "edit", "undo", "maintenance"] as const;
+/** A moment from the ZIP, if it's one: not in the future, not before 1970. */
+const moment = (x: unknown) => {
+  const d = typeof x === "string" ? new Date(x) : null;
+  return d && !Number.isNaN(d.getTime()) && d.getTime() > 0 && d.getTime() <= Date.now() ? d : null;
+};
+/** History only comes from a ZIP whose signature holds (this household's key, or another the person accepted). */
+const historyTrusted = (signature: ItemImportCheck["signature"]) => signature === "ours" || signature === "other";
 
 const bad = (message: string) => new HTTPException(422, { message });
 const str = (x: unknown, max: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null);
@@ -141,6 +159,10 @@ async function check(v: Caller, bytes: Uint8Array) {
       warranties: data.warranties?.length ?? 0,
       maintenance: data.maintenance?.length ?? 0,
       repairs: data.repairs?.length ?? 0,
+      loans: data.loans?.length ?? 0,
+      // Only what can come in: history from a ZIP whose signature holds.
+      history: historyTrusted(t.signature) ? (data.history?.length ?? 0) : 0,
+      stock: historyTrusted(t.signature) ? (data.stock?.movements?.length ?? 0) : 0,
     },
     sameSerial: same ?? null,
   };
@@ -155,9 +177,15 @@ export async function checkItemZip(v: Caller, bytes: Uint8Array): Promise<ItemIm
 /**
  * Adds the thing in the ZIP as a new one. Unless it's signed by this household's key and unchanged, only with
  * `anyway` (the person saw the check and said yes). `propertyId`: where its place goes (default: the property of
- * the same name, as `checkItemZip` found).
+ * the same name, as `checkItemZip` found). `history`: its history and stock changes too (only from a ZIP whose
+ * signature holds); `loans`: its loans too.
  */
-export async function importItemZip(v: Caller, store: FileStore, bytes: Uint8Array, opts: { anyway?: boolean; propertyId?: string | null; filename?: string } = {}): Promise<ItemImportResult> {
+export async function importItemZip(
+  v: Caller,
+  store: FileStore,
+  bytes: Uint8Array,
+  opts: { anyway?: boolean; propertyId?: string | null; filename?: string; history?: boolean; loans?: boolean } = {},
+): Promise<ItemImportResult> {
   const { result: seen, files, data } = await check(v, bytes);
   if (seen.signature !== "ours" && !opts.anyway) {
     throw new HTTPException(409, { message: "It isn't signed by this household's key — check it, then import it anyway", cause: seen });
@@ -194,6 +222,8 @@ export async function importItemZip(v: Caller, store: FileStore, bytes: Uint8Arr
   if (!imported.created) throw new HTTPException(422, { message: imported.skipped[0]?.reason ?? "It couldn't be imported" });
   const [row] = await v.db.select({ id: item.id }).from(item).where(eq(item.importBatchId, imported.batchId));
   const itemId = row!.id;
+  // Its history starts here: what it had before stays in the ZIP (the importer writes no line per thing).
+  await logActivity(v, "item.create", itemId, `Added ${it.name.slice(0, 200)} from ${opts.filename?.slice(0, 200) || "a Ferret export"}`);
 
   // The rest of its own fields, as one change — each checked against the same schema as an edit (a ZIP that isn't
   // ours may hold anything: a `javascript:` link, a custom field of the wrong shape); one that doesn't fit is left out.
@@ -204,6 +234,10 @@ export async function importItemZip(v: Caller, store: FileStore, bytes: Uint8Arr
   if (int(it.lifespanYears) != null) raw.lifespanYears = int(it.lifespanYears);
   if (int(it.minQuantity) != null) raw.minQuantity = int(it.minQuantity);
   if (it.favorite === true) raw.favorite = true;
+  if (it.isContainer === true) raw.isContainer = true;
+  if (it.wanted === true) raw.wanted = true;
+  const usage = usageUnits.find((u) => u === it.usageUnit);
+  if (usage) raw.usageUnit = usage;
   if (str(it.heir, 120)) raw.heir = str(it.heir, 120);
   if (it.customFields && typeof it.customFields === "object") raw.customFields = it.customFields;
   if (Array.isArray(it.links) && it.links.length) raw.links = it.links;
@@ -222,9 +256,22 @@ export async function importItemZip(v: Caller, store: FileStore, bytes: Uint8Arr
     });
     if (gone.success) Object.assign(patch, gone.data);
   }
+  // The box it was in: one of that name where it went (it's then wherever the box is), if there's one.
+  const box = str(it.box, 200);
+  if (box) {
+    const [here] = await v.db.select({ locationId: item.locationId }).from(item).where(eq(item.id, itemId));
+    const [found] = here?.locationId
+      ? await v.db
+          .select({ id: item.id })
+          .from(item)
+          .where(and(eq(item.householdId, v.householdId), eq(item.locationId, here.locationId), eq(item.isContainer, true), isNull(item.deletedAt), isNull(item.disposition), sql`lower(${item.name}) = lower(${box})`))
+          .limit(1)
+      : [];
+    if (found) patch.containerItemId = found.id;
+  }
   if (Object.keys(patch).length) {
     try {
-      await updateItem(v, itemId, patch);
+      await updateItem(v, itemId, patch, undefined, { history: false });
     } catch {
       // A field this Ferret doesn't take as it was: the thing is in; leave that one out.
     }
@@ -300,6 +347,55 @@ export async function importItemZip(v: Caller, store: FileStore, bytes: Uint8Arr
     const work = str(r.work, 300);
     if (!repairedOn || !work) continue;
     await createRepair(v, itemId, { repairedOn, work, problem: str(r.problem, 2000), parts: [str(r.parts, 1000), r.provider ? `(${r.provider})` : null].filter(Boolean).join(" ") || null, costCents: int(r.costCents) });
+  }
+
+  for (const id of (Array.isArray(it.videos) ? it.videos : []).filter((x): x is string => typeof x === "string" && /^[\w-]{6,20}$/.test(x)).slice(0, 10)) {
+    await addItemVideo(v, itemId, youtubeWatchUrl(id)).catch(() => undefined);
+  }
+
+  if (opts.loans) {
+    const loans = (data.loans ?? [])
+      .map((l) => ({ direction: l.direction === "borrowed" ? ("borrowed" as const) : l.direction === "lent" ? ("lent" as const) : null, person: str(l.person, 120), since: isoDay(l.since), l }))
+      .filter((l) => l.direction && l.person && l.since)
+      .map(({ direction, person, since, l }) => ({
+        householdId: v.householdId,
+        itemId,
+        direction: direction!,
+        person: person!,
+        since: since!,
+        dueOn: isoDay(l.dueOn),
+        returnedOn: isoDay(l.returnedOn),
+        note: str(l.note, 2000),
+        createdBy: v.userId || null,
+      }));
+    // No reminders: the borrower's address and page stayed with the original.
+    for (let i = 0; i < loans.length; i += CHUNK) await v.db.insert(loan).values(loans.slice(i, i + CHUNK));
+  }
+
+  if (opts.history && historyTrusted(seen.signature)) {
+    const lines = (data.history ?? [])
+      .slice(0, 1000)
+      .map((h) => ({ at: moment(h.at), action: str(h.action, 60), summary: str(h.summary, 1000), by: str(h.by, 120) }))
+      .filter((h) => h.at && h.action && h.summary && /^[a-z]+\.[a-z.]+$/.test(h.action))
+      .map((h) => ({
+        householdId: v.householdId,
+        actorId: null,
+        action: h.action!,
+        entityType: h.action!.split(".")[0]!,
+        entityId: itemId,
+        itemId,
+        summary: h.summary,
+        imported: true,
+        byName: h.by,
+        createdAt: h.at!,
+      }));
+    for (let i = 0; i < lines.length; i += CHUNK) await v.db.insert(activity).values(lines.slice(i, i + CHUNK));
+    const moves = (data.stock?.movements ?? [])
+      .slice(0, 1000)
+      .map((m) => ({ at: moment(m.at), reason: STOCK_REASONS.find((r) => r === m.reason), delta: Number.isInteger(m.delta) ? m.delta : null, after: int(m.quantityAfter), note: str(m.note, 500) }))
+      .filter((m) => m.at && m.reason && m.delta != null && m.after != null)
+      .map((m) => ({ householdId: v.householdId, itemId, delta: m.delta!, quantityAfter: m.after!, reason: m.reason!, note: m.note, userId: null, via: v.via, createdAt: m.at! }));
+    for (let i = 0; i < moves.length; i += CHUNK) await v.db.insert(stockMovement).values(moves.slice(i, i + CHUNK));
   }
 
   await itemChanged(v, itemId);

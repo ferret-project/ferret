@@ -2,7 +2,8 @@
  * #/import/ferret — one thing exported from Ferret (its signed ZIP, ItemSheet.tsx) brought back in. The ZIP is checked
  * first (POST /import/item/check: signed by this household's key, by another key, not signed, or changed since), and
  * that's shown with what's in it; then Import — or Import anyway, when it isn't this household's signature. Server:
- * lib/item-import.ts. It's one import like any other: listed on Import, with Undo.
+ * lib/item-import.ts. Its history (with stock changes) and loans come too, unless unticked — history only from a ZIP
+ * whose signature holds. It's one import like any other: listed on Import, with Undo.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t, ph, plural } from "@lingui/core/macro";
@@ -16,13 +17,24 @@ export function ImportFerret({ householdId }: { householdId: string }) {
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [propertyId, setPropertyId] = useState<string | null>(null);
+  const [history, setHistory] = useState(true);
+  const [loans, setLoans] = useState(true);
   const check = useMutation({
     mutationFn: api.checkItemZip,
-    onSuccess: (seen) => setPropertyId(seen.propertyId),
+    onSuccess: (seen) => {
+      setPropertyId(seen.propertyId);
+      setHistory(true);
+      setLoans(true);
+    },
   });
   const places = useQuery({ queryKey: ["places", householdId], queryFn: api.places, enabled: Boolean(check.data?.place) });
   const run = useMutation({
-    mutationFn: () => api.importItemZip(file!, { anyway: check.data?.signature !== "ours", propertyId }),
+    mutationFn: () => api.importItemZip(file!, {
+        anyway: check.data?.signature !== "ours",
+        propertyId,
+        history: history && Boolean(check.data && (check.data.counts.history || check.data.counts.stock)),
+        loans: loans && Boolean(check.data?.counts.loans),
+      }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["items", householdId] });
       void qc.invalidateQueries({ queryKey: ["imports", householdId] });
@@ -69,7 +81,7 @@ export function ImportFerret({ householdId }: { householdId: string }) {
           <p className="text-sm text-base-content/70">
             <Trans>
               Choose the ZIP from a thing's Print or export. Ferret checks its signature first and shows you what's in it; nothing is added until you say so. It comes in as a new thing,
-              with its photos, documents, warranties, maintenance and repairs.
+              with its photos, documents, warranties, maintenance and repairs — and its history and loans, if you like.
             </Trans>
           </p>
           <label className="btn btn-primary btn-wrap self-start">
@@ -136,6 +148,33 @@ export function ImportFerret({ householdId }: { householdId: string }) {
                 </div>
                 <p className="mt-1 text-xs text-base-content/70"><Trans>Rooms and shelves along its path are found by name, or made.</Trans></p>
               </fieldset>
+            )}
+            {(seen.counts.history > 0 || seen.counts.stock > 0 || seen.counts.loans > 0) && (
+              <fieldset>
+                <legend className="mb-1 text-sm font-medium"><Trans>Bring along</Trans></legend>
+                <div className="flex flex-col">
+                  {(seen.counts.history > 0 || seen.counts.stock > 0) && (
+                    <label className="flex min-h-11 items-center gap-2">
+                      <input type="checkbox" className="checkbox checkbox-primary" checked={history} onChange={(e) => setHistory(e.target.checked)} />
+                      <span className="label-text text-base">
+                        {seen.counts.stock > 0
+                          ? plural(seen.counts.history, { one: "Its history (# line) and stock changes", other: "Its history (# lines) and stock changes" })
+                          : plural(seen.counts.history, { one: "Its history (# line)", other: "Its history (# lines)" })}
+                      </span>
+                    </label>
+                  )}
+                  {seen.counts.loans > 0 && (
+                    <label className="flex min-h-11 items-center gap-2">
+                      <input type="checkbox" className="checkbox checkbox-primary" checked={loans} onChange={(e) => setLoans(e.target.checked)} />
+                      <span className="label-text text-base">{plural(seen.counts.loans, { one: "Its loan", other: "Its # loans" })}</span>
+                    </label>
+                  )}
+                </div>
+                {seen.counts.history > 0 && <p className="mt-1 text-xs text-base-content/70"><Trans>Old history keeps its dates and who did what, marked as from the export.</Trans></p>}
+              </fieldset>
+            )}
+            {(seen.signature === "unsigned" || seen.signature === "changed") && (
+              <p className="text-xs text-base-content/70"><Trans>Its history can only come along from a signed ZIP that hasn't changed.</Trans></p>
             )}
             <div className="flex flex-wrap gap-2">
               <button

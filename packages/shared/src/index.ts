@@ -2204,6 +2204,8 @@ export interface ItemHistoryEntry {
   by: string | null;
   /** "ferret": Ferret itself, in a background job (a recall check, AI fill-in) — nobody's hand. */
   via: "web" | "api" | "mcp" | "ferret";
+  /** Brought in with it from a Ferret export (its own date; `by` is whoever it was there). */
+  imported?: true;
 }
 
 // ── Share links (read-only, no account) ─────────────────────────────────────
@@ -3477,7 +3479,7 @@ export interface ItemImportCheck {
   place: string | null;
   propertyId: string | null;
   category: string | null;
-  counts: { photos: number; documents: number; warranties: number; maintenance: number; repairs: number };
+  counts: { photos: number; documents: number; warranties: number; maintenance: number; repairs: number; loans: number; history: number; stock: number };
   /** Something here already has its serial number: importing adds a second. */
   sameSerial: { id: string; name: string } | null;
 }

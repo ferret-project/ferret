@@ -1,7 +1,7 @@
 /**
  * An item's history (server: lib/history.ts) at the bottom of its page: what happened to it, newest first — added,
  * each edit in words ("Moved Drill: Garage → Basement"), photos, warranties, claims, maintenance, stock. The latest
- * few show; "Show all" opens the rest, 30 at a time.
+ * few show; "Show all" opens the rest, 30 at a time. Lines brought in with it from a Ferret export say so.
  */
 import type { ItemHistoryEntry } from "@ferret/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -72,6 +72,7 @@ export function ItemHistory({ itemId, householdId }: { itemId: string; household
                 <p className="text-xs text-base-content/70" title={new Date(e.at).toLocaleString()}>
                   {e.by ?? (e.via === "ferret" || e.action === "recall.found" ? t`Ferret` : t`Someone`)}
                   {e.via !== "web" && e.via !== "ferret" && t` via ${ph({ label: t((VIA[e.via] ?? VIA.web!).label) })}`} · {ago(e.at)}
+                  {e.imported && t` · from the export`}
                   {e.times > 1 && t` · ${ph({ times: e.times })} times`}
                 </p>
               </div>

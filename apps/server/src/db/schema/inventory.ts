@@ -506,6 +506,13 @@ export const activity = sqliteTable(
     summary: text("summary"),
     /** The item it's about (its photos, warranties, maintenance…): an item's history. No FK — history outlives a purge. */
     itemId: text("item_id"),
+    /**
+     * A line brought in with a thing exported from Ferret (lib/item-import.ts): its own date and words, from another
+     * life of the thing — in its history, never in the household's activity.
+     */
+    imported: integer("imported", { mode: "boolean" }).notNull().default(false),
+    /** Who did it, in words, when that isn't someone here (an imported line's person). */
+    byName: text("by_name"),
     createdAt: timestamps.createdAt,
   },
   (t) => [index("activity_household_idx").on(t.householdId, t.createdAt), index("activity_item_idx").on(t.householdId, t.itemId, t.createdAt)],

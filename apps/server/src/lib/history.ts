@@ -1,7 +1,7 @@
 /**
  * An item's history: everything the activity log says about it — added, each edit in words (lib/inventory.ts
  * describeChanges), moves, photos and documents, warranties and claims, maintenance done, stock used and added, pairing
- * codes shown — newest first. Rows carry `activity.item_id`; there's no FK, so a thing's history outlives it.
+ * codes shown — newest first. Lines brought in with it from a Ferret export are `imported` (their own dates and people). Rows carry `activity.item_id`; there's no FK, so a thing's history outlives it.
  */
 import type { ItemHistoryEntry } from "@ferret/shared";
 import { and, desc, eq } from "drizzle-orm";
@@ -24,8 +24,9 @@ export async function itemHistory(v: Caller, itemId: string, page: { limit: numb
     at: a.createdAt.toISOString(),
     action: a.action,
     summary: a.summary ?? a.action,
-    by,
+    by: by ?? a.byName,
     via: a.via as ItemHistoryEntry["via"],
+    ...(a.imported ? { imported: true as const } : {}),
   }));
   return { data, more: rows.length > page.limit };
 }

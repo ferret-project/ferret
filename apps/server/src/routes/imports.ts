@@ -41,6 +41,8 @@ imports.post("/item", requireWriter, zipLimit, async (c) =>
     await importItemZip(callerOf(c), c.var.files, await zipBody(c.req.raw), {
       anyway: c.req.query("anyway") === "true",
       propertyId: c.req.query("propertyId") || null,
+      history: c.req.query("history") === "true",
+      loans: c.req.query("loans") === "true",
       filename: c.req.header("x-filename") ? decodeURIComponent(c.req.header("x-filename")!) : undefined,
     }),
     201,

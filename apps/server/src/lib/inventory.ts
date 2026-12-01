@@ -966,8 +966,18 @@ function disposalChange(current: typeof item.$inferSelect, input: ItemPatch, on:
   };
 }
 
-/** `opts.aiFills`: the AI is filling these in by itself (lib/ai-fill.ts) — their marks are added, not cleared. */
-export async function updateItem(v: Caller, id: string, input: ItemPatch, summary?: (name: string) => string, opts: { aiFills?: Record<string, AiFill> } = {}) {
+/**
+ * `opts.aiFills`: the AI is filling these in by itself (lib/ai-fill.ts) — their marks are added, not cleared.
+ * `opts.history: false`: no history line — the caller wrote its own (a thing imported from a ZIP is "Added", not
+ * "Updated" by the rest of its fields).
+ */
+export async function updateItem(
+  v: Caller,
+  id: string,
+  input: ItemPatch,
+  summary?: (name: string) => string,
+  opts: { aiFills?: Record<string, AiFill>; history?: false } = {},
+) {
   const [current] = await v.db.select().from(item).where(and(eq(item.id, id), itemScope(v, { gone: "include" })));
   if (!current) throw notFound("Item");
   await templateOf(v, input.templateId);
@@ -1002,7 +1012,7 @@ export async function updateItem(v: Caller, id: string, input: ItemPatch, summar
   await queueVinLookup(v, row);
   if (row.brand !== current.brand || row.model !== current.model) await queueGuideLookup(v, row);
   const line = summary?.(row.name) ?? disposal.summary?.(row.name) ?? (await describeChanges(v, current, row, tags ? { before: tagsBefore, after: tags } : undefined));
-  await logActivity(v, "item.update", row.id, line);
+  if (opts.history !== false) await logActivity(v, "item.update", row.id, line);
   await itemChanged(v, row.id);
   // Webhooks (lib/webhooks.ts): gone is its own event; the history line says what changed.
   if (disposal.gone && !current.disposition) {
@@ -1283,7 +1293,8 @@ function recentActivity(v: Caller, by: "people" | "ferret") {
           eq(item.householdId, v.householdId),
         ),
       )
-      .where(and(eq(activity.householdId, v.householdId), by === "people" ? and(isNotNull(activity.actorId), ne(activity.via, "ferret")) : or(isNull(activity.actorId), eq(activity.via, "ferret"))))
+      // Lines imported with a thing (lib/item-import.ts) belong to its history, not to what happened here lately.
+      .where(and(eq(activity.householdId, v.householdId), eq(activity.imported, false), by === "people" ? and(isNotNull(activity.actorId), ne(activity.via, "ferret")) : or(isNull(activity.actorId), eq(activity.via, "ferret"))))
       .orderBy(desc(activity.createdAt))
       .limit(12); // the dashboard folds repeats and shows 8
 }

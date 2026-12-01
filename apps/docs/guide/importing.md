@@ -100,9 +100,19 @@ Ferret checks the signature before anything is added, and tells you what it foun
 - **Changed since it was signed** — with which files. Only import it if you made the change yourself.
 
 It comes in as a new thing, with its details, photos and documents, warranties and claims, maintenance (and when it
-was done) and repairs. Its place is found by name in the property you choose, with any missing rooms or shelves made;
-choose **Nowhere yet** to place it yourself. If something here already has its serial number, Ferret says so first.
-Its loans, stock changes and history stay in the ZIP. Like any import, it can be undone.
+was done), repairs and how-to videos. Its place is found by name in the property you choose, with any missing rooms or
+shelves made; choose **Nowhere yet** to place it yourself. If it was in a box and there's a box of that name in the
+same place, it goes back in. If something here already has its serial number, Ferret says so first.
+
+Under **Bring along**, tick what else should come with it:
+
+- **Its history** (and its stock changes): the old lines keep their dates and who did what, marked *from the export*.
+  They show in the thing's history, not in what's happened lately on the home screen. History only comes from a
+  signed ZIP that hasn't changed since, as anyone could write lines into one that isn't.
+- **Its loans**, lent or borrowed, given back or not. Reminders don't come along: the borrower's address and page stayed
+  with the original.
+
+Either way, the new thing's history carries on from **Added … from** the ZIP. Like any import, it can be undone.
 
 ## Undoing an import
 

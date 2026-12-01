@@ -43,7 +43,7 @@ describe("importing a thing exported from Ferret", () => {
     const { ann, zip } = await exported();
     const seen = await check(ann.as, zip);
     expect(seen).toMatchObject({ name: "Cordless drill", signature: "ours", problems: [], place: "Highland House › Garage", category: null });
-    expect(seen.counts).toEqual({ photos: 1, documents: 1, warranties: 1, maintenance: 1, repairs: 1 });
+    expect(seen.counts).toMatchObject({ photos: 1, documents: 1, warranties: 1, maintenance: 1, repairs: 1, loans: 0 });
     expect(seen.sameSerial?.name).toBe("Cordless drill");
     const key = await json<SigningKey>(ann.as("/api/v1/household/signing-key"));
     expect(seen.fingerprint).toBe(key.fingerprint);
@@ -56,6 +56,12 @@ describe("importing a thing exported from Ferret", () => {
     expect(copy).toMatchObject({ name: "Cordless drill", brand: "DeWalt", serialNumber: "SN-42", valueCents: 11000, replacementCents: 15000, tags: ["Power tools"], place: "Highland House › Garage", origin: "ferret" });
     const files = await json<{ data: { filename: string; kind: string }[] }>(ann.as(`/api/v1/items/${done.itemId}/attachments`));
     expect(files.data.map((f) => f.filename).sort()).toEqual(["drill.png", "receipt.pdf"]);
+    // Its history starts with the import: "Added", not an empty "Updated" from the rest of its fields.
+    const history = await json<{ data: { action: string; summary: string }[] }>(ann.as(`/api/v1/items/${done.itemId}/history?limit=50`));
+    const oldest = history.data.at(-1)!;
+    expect(oldest).toMatchObject({ action: "item.create" });
+    expect(oldest.summary).toMatch(/^Added Cordless drill from /);
+    expect(history.data.filter((h) => h.action === "item.update")).toEqual([]);
     const warranties = await json<{ data: { provider: string; endsOn: string }[] }>(ann.as(`/api/v1/items/${done.itemId}/warranties`));
     expect(warranties.data).toMatchObject([{ provider: "DeWalt", endsOn: "2029-05-01" }]);
     const claims = await json<{ data: { problem: string; status: string }[] }>(ann.as(`/api/v1/claims?itemId=${done.itemId}`));
@@ -71,6 +77,63 @@ describe("importing a thing exported from Ferret", () => {
     // One import, to undo like any other.
     const imports = await json<{ data: { id: string; source: string }[] }>(ann.as("/api/v1/import"));
     expect(imports.data.find((b) => b.id === done.batchId)?.source).toBe("ferret");
+  });
+
+  it("brings its box, usage unit, loans, stock changes and history along when ticked — history marked and kept off the dashboard", async () => {
+    const t = await setup();
+    const ann = await t.user("ann");
+    const send = <T = { id: string }>(method: string, url: string, body?: object) => json<T>(ann.as(url, { method, ...(body ? { body: JSON.stringify(body) } : {}) }));
+    const house = await send("POST", "/api/v1/properties", { name: "Highland House" });
+    const garage = await send("POST", "/api/v1/locations", { propertyId: house.id, name: "Garage" });
+    const bin = await ann.addItem({ name: "Red bin", locationId: garage.id, isContainer: true });
+    const it = await ann.addItem({ name: "Mower blades", containerItemId: bin.id, usageUnit: "hours", quantity: 2 });
+    await send("PATCH", `/api/v1/items/${it.id}`, { brand: "Toro" });
+    await send("POST", `/api/v1/items/${it.id}/stock`, { delta: 3, note: "Bought a pack" });
+    const lent = await send("POST", `/api/v1/items/${it.id}/loans`, { direction: "lent", person: "Sam", since: "2026-03-01" });
+    await send("POST", `/api/v1/loans/${lent.id}/returned`, { on: "2026-03-10" });
+    const zip = new Uint8Array(await (await ann.as(`/api/v1/items/${it.id}/export.zip`)).arrayBuffer());
+
+    const seen = await check(ann.as, zip);
+    expect(seen.counts.loans).toBe(1);
+    expect(seen.counts.history).toBeGreaterThanOrEqual(3);
+    expect(seen.counts.stock).toBe(1);
+    const res = await post(ann.as, "/api/v1/import/item?history=true&loans=true", zip);
+    expect(res.status).toBe(201);
+    const done = (await res.json()) as ItemImportResult;
+    const copy = await json<ItemListing & { usageUnit: string | null; containerItemId: string | null }>(ann.as(`/api/v1/items/${done.itemId}`));
+    expect(copy).toMatchObject({ name: "Mower blades", brand: "Toro", usageUnit: "hours", containerItemId: bin.id, quantity: 5 });
+
+    const loans = await json<{ data: { person: string; returnedOn: string | null }[] }>(ann.as(`/api/v1/items/${done.itemId}/loans`));
+    expect(loans.data).toMatchObject([{ person: "Sam", returnedOn: "2026-03-10" }]);
+    const stock = await json<{ movements: { delta: number; note: string | null }[] }>(ann.as(`/api/v1/items/${done.itemId}/stock`));
+    expect(stock.movements.some((m) => m.delta === 3 && m.note === "Bought a pack")).toBe(true);
+
+    const history = await json<{ data: { at: string; action: string; summary: string; by: string | null; imported?: boolean }[] }>(ann.as(`/api/v1/items/${done.itemId}/history?limit=100`));
+    const old = history.data.filter((h) => h.imported);
+    expect(old.length).toBe(seen.counts.history);
+    expect(old).toContainEqual(expect.objectContaining({ action: "item.create", summary: "Added Mower blades", by: "ann" }));
+    expect(old.some((h) => h.summary.includes("brand set to Toro"))).toBe(true);
+    // The new life starts after the old lines: "Added … from" the ZIP is no older than anything imported.
+    const added = history.data.find((h) => !h.imported && h.summary.startsWith("Added Mower blades from "))!;
+    expect(added).toBeDefined();
+    expect(old.every((h) => h.at <= added.at)).toBe(true);
+    // Old lines are its history, not what happened here lately.
+    const overview = await json<{ activity: { summary: string; createdAt: string }[] }>(ann.as("/api/v1/overview"));
+    const importedAt = Date.now() - 60_000;
+    expect(overview.activity.filter((a) => a.summary === "Added Mower blades" && Date.parse(a.createdAt) > importedAt).length).toBe(1);
+  });
+
+  it("leaves history and loans out unless ticked, and never takes history from a ZIP that isn't signed", async () => {
+    const { ann, zip } = await exported();
+    const plain = (await (await post(ann.as, "/api/v1/import/item", zip)).json()) as ItemImportResult;
+    const h1 = await json<{ data: { imported?: boolean }[] }>(ann.as(`/api/v1/items/${plain.itemId}/history?limit=100`));
+    expect(h1.data.filter((h) => h.imported)).toEqual([]);
+    const unsigned = altered(zip, "SHA256SUMS.sig", null);
+    expect((await check(ann.as, unsigned)).counts.history).toBe(0);
+    const res = await post(ann.as, "/api/v1/import/item?anyway=true&history=true", unsigned);
+    expect(res.status).toBe(201);
+    const h2 = await json<{ data: { imported?: boolean }[] }>(ann.as(`/api/v1/items/${((await res.json()) as ItemImportResult).itemId}/history?limit=100`));
+    expect(h2.data.filter((h) => h.imported)).toEqual([]);
   });
 
   it("from another household: signed by another key — imported only once the person says so", async () => {
