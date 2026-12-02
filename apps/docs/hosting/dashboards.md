@@ -13,21 +13,23 @@ is everything in the bell; `urgent` is the part of it that's due or overdue.
 
 ## Heimdall
 
-Ferret's [Heimdall](https://heimdall.site) app shows **Things** and **Attention** (everything in the bell) on its tile.
+Ferret is in [Heimdall](https://heimdall.site)'s own list of apps: its tile shows **Things** and **Attention**
+(everything in the bell).
 
-1. Until Heimdall lists Ferret itself, add the app by hand: copy `contrib/heimdall/Ferret` from Ferret's repository
-   into Heimdall (linuxserver's image, a container called `heimdall`):
-
-   ```sh
-   docker cp Ferret heimdall:/config/www/SupportedApps/Ferret
-   docker exec heimdall php /app/www/artisan register:app Ferret
-   ```
-
-2. In Heimdall, **Add an application** → **Ferret**. **URL**: Ferret's address (`https://ferret.example.lan/`);
-   turn on the config and give it the **API key**; **Test** says whether it got through. While the app is added by
-   hand, also **Upload an icon** (`ferret.svg` from the same folder) — Heimdall won't save it otherwise.
+1. In Heimdall, **Add an application** → **Ferret** (Heimdall downloads the app the first time you pick it).
+2. **URL**: Ferret's address (`https://ferret.example.lan/`); turn on the config and give it the **API key**; **Test**
+   says whether it got through.
 3. If Ferret's certificate is from your own authority, turn on Heimdall's Settings → *Skip TLS verification*, or
    give Heimdall's container your authority's certificate.
+
+If your Heimdall can't reach the internet, add the app by hand instead: copy `contrib/heimdall/Ferret` from Ferret's
+repository into Heimdall (linuxserver's image, a container called `heimdall`), and **Upload an icon** (`ferret.svg`
+from the same folder) when you add it — Heimdall won't save it otherwise:
+
+```sh
+docker cp Ferret heimdall:/config/www/SupportedApps/Ferret
+docker exec heimdall php /app/www/artisan register:app Ferret
+```
 
 ## Homepage
 

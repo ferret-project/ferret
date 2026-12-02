@@ -4,8 +4,8 @@ An enhanced app for the [Heimdall](https://heimdall.site) dashboard: Ferret's ti
 how many need attention, from `GET /api/v1/summary`. Setting it up:
 [Home dashboards](../../apps/docs/hosting/dashboards.md) in the help.
 
-Until it's in Heimdall's own list of apps, add it to your Heimdall by hand (linuxserver's image; `heimdall` is the
-container's name):
+It's in Heimdall's own list of apps: **Add an application** → **Ferret**. To add it by hand instead (a Heimdall
+without internet, or to try changes to these files; linuxserver's image, `heimdall` is the container's name):
 
 ```sh
 docker cp Ferret heimdall:/config/www/SupportedApps/Ferret
