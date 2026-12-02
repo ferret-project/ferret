@@ -105,6 +105,20 @@ members and invitations, share links, webhooks, pairing codes, settings and back
 Claude asks before deleting anything, deleted things wait 30 days in [Recently deleted](./recently-deleted), and
 suggestions read from photos and documents are applied only once you've said yes.
 
+### Ready-made prompts
+
+Ferret also gives Claude a few ready-made jobs that take several steps. In Claude, they're in the **+** menu (or type
+`/` in Claude Code) under Ferret:
+
+| Prompt | What Claude does |
+| --- | --- |
+| **Get a room ready for an insurance claim** | Goes through a room, or the whole home, for missing values, receipts, serial numbers and photos, checks your [insurance limits](./insurance-report), then fills the gaps in with you |
+| **Get ready for the season** | Maintenance due, supplies running low and the seasonal things to get out, as one checklist; marks jobs done as you do them |
+| **Plan a move** | Room by room: fragile and valuable things, what you might let go of, boxes with [QR labels](./labels), a timeline, and a list of valuables for the movers' insurance |
+| **Pack for a trip** | Goes through a [kit](./kits): what's there, what can't be found, what's still to get, and packs it as you go |
+
+Claude looks first and changes things only once you've said yes. With a read-only key it only reports what it found.
+
 ### Other MCP clients
 
 Ferret's MCP server is at `/mcp` on your Ferret's address (Streamable HTTP). Clients that can send a header take the

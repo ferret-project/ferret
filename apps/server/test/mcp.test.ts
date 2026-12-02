@@ -295,6 +295,36 @@ describe("MCP server", () => {
     expect(gone).toMatchObject({ isError: true, text: expect.stringMatching(/not delete/) });
   });
 
+  it("offers ready-made prompts that fit what the key may do, with places and kits to pick from", async () => {
+    const { app, user } = await setup();
+    const ann = await user("ann");
+    const home = (await (await ann.as("/api/v1/properties", { method: "POST", body: JSON.stringify({ name: "Home" }) })).json()) as { id: string };
+    await ann.as("/api/v1/locations", { method: "POST", body: JSON.stringify({ name: "Living room", propertyId: home.id }) });
+    await ann.addItem({ name: "Tent", tags: ["Camping"] });
+    const tag = ((await (await ann.as("/api/v1/tags")).json()) as { data: { id: string; name: string }[] }).data.find((t) => t.name === "Camping")!;
+    await ann.as(`/api/v1/tags/${tag.id}`, { method: "PATCH", body: JSON.stringify({ kit: true }) });
+
+    const { client } = await connect(app, (await makeKey(ann)).key);
+    const names = (await client.listPrompts()).prompts.map((p) => p.name).sort();
+    expect(names).toEqual(["insurance_prep", "pack_for_a_trip", "plan_a_move", "season_prep"]);
+    const prep = await client.getPrompt({ name: "insurance_prep", arguments: { place: "Living room" } });
+    const text = (prep.messages[0]!.content as { text: string }).text;
+    expect(text).toContain('"Living room"');
+    expect(text).toMatch(/coverage_check/);
+    expect(text).not.toMatch(/can only look/);
+    const places = await client.complete({ ref: { type: "ref/prompt", name: "insurance_prep" }, argument: { name: "place", value: "liv" } });
+    expect(places.completion.values).toEqual(["Home › Living room"]);
+    const kitsFound = await client.complete({ ref: { type: "ref/prompt", name: "pack_for_a_trip" }, argument: { name: "kit", value: "" } });
+    expect(kitsFound.completion.values).toEqual(["Camping"]);
+
+    const reader = (await connect(app, (await makeKey(ann, { name: "Reader", readOnly: true })).key)).client;
+    const readText = ((await reader.getPrompt({ name: "season_prep", arguments: {} })).messages[0]!.content as { text: string }).text;
+    expect(readText).toMatch(/can only look things up/);
+    const helper = (await connect(app, (await makeKey(ann, { name: "Helper", noDelete: true })).key)).client;
+    const moveText = ((await helper.getPrompt({ name: "plan_a_move", arguments: {} })).messages[0]!.content as { text: string }).text;
+    expect(moveText).toMatch(/can't remove things or mark them gone/);
+  });
+
   it("offers a read-only key only the read tools", async () => {
     const { app, user } = await setup();
     const ann = await user("ann");

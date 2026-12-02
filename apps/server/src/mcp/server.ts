@@ -42,6 +42,7 @@ import {
 import { amazonCartUrl, youtubeWatchUrl } from "@ferret/shared/utils";
 import { itemVideosOf } from "../lib/videos";
 import { type AuthInfo, createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { registerPrompts } from "./prompts";
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import * as z from "zod/v4";
@@ -667,6 +668,7 @@ function buildServer(v: McpCaller) {
       }),
   );
 
+  registerPrompts(server, v);
   if (v.readOnly) return server;
 
   server.registerTool(
