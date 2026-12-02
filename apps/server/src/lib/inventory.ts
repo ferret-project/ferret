@@ -36,6 +36,7 @@ import {
 } from "@ferret/shared";
 import { type AnyColumn, and, asc, count, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, notExists, or, type SQL, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import { NO_DELETE } from "./api-keys";
 import { activity, attachment, category, collection, item, itemSighting, itemTag, itemTemplate, label, location, property, tag, user, warranty } from "../db/schema";
 import { INDEX_JOB } from "../jobs/index-item";
 import type { Db, Deps } from "../ports";
@@ -79,6 +80,14 @@ export interface Caller {
   /** An app signed in through "Sign in to Ferret" (OAuth) on the REST API (Ferret for iPhone, Ferret Menu): it says
    * which of the app's ways added a thing, as the web app does, and its name is kept beside it. */
   app?: boolean;
+  /** A key or app that can add and change things but not delete them: `refuseDelete` stops it (lib/context.ts
+   * refuses its DELETE requests; this covers deleting done another way — merging, marking gone, bulk delete). */
+  noDelete?: boolean;
+}
+
+/** Throws for a key or app that may not delete. */
+export function refuseDelete(v: Pick<Caller, "noDelete">) {
+  if (v.noDelete) throw new HTTPException(403, { message: NO_DELETE });
 }
 
 export const notFound = (what: string) => new HTTPException(404, { message: `${what} not found` });
@@ -986,6 +995,8 @@ export async function updateItem(
 ) {
   const [current] = await v.db.select().from(item).where(and(eq(item.id, id), itemScope(v, { gone: "include" })));
   if (!current) throw notFound("Item");
+  // Marking a thing gone takes it out of lists and totals: a key that can't delete can't do that either.
+  if (input.disposition && input.disposition !== current.disposition) refuseDelete(v);
   await templateOf(v, input.templateId);
   await collectionOf(v, input.collectionId);
   const placed = await placement(v, input, current);
@@ -1134,6 +1145,7 @@ async function describeChanges(
 }
 
 export async function deleteItem(v: Caller, id: string) {
+  refuseDelete(v);
   const [row] = await v.db
     .update(item)
     .set({ deletedAt: new Date() })

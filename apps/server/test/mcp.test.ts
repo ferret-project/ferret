@@ -10,7 +10,7 @@ type User = Awaited<ReturnType<Awaited<ReturnType<typeof setup>>["user"]>>;
 async function makeKey(u: User, body: Record<string, unknown> = { name: "Claude" }) {
   const res = await u.as("/api/v1/api-keys", { method: "POST", body: JSON.stringify(body) });
   expect(res.status).toBe(201);
-  return (await res.json()) as { id: string; key: string; start: string; readOnly: boolean };
+  return (await res.json()) as { id: string; key: string; start: string; readOnly: boolean; noDelete: boolean };
 }
 
 /** Calls the REST API with only an API key (no cookie). */
@@ -109,6 +109,42 @@ describe("API keys", () => {
     const api = withKey(app, key);
     expect((await api("/api/v1/items")).status).toBe(200);
     expect((await api("/api/v1/items", { method: "POST", body: JSON.stringify({ name: "Nope" }) })).status).toBe(403);
+  });
+
+  it("can change things but not delete them", async () => {
+    const { app, user } = await setup();
+    const ann = await user("ann");
+    const drill = await ann.addItem({ name: "Cordless drill" });
+    const twin = await ann.addItem({ name: "Cordless drill" });
+    const made = await makeKey(ann, { name: "Helper", noDelete: true });
+    expect(made).toMatchObject({ readOnly: false, noDelete: true });
+    const api = withKey(app, made.key);
+    const refused = async (res: Response | Promise<Response>) => {
+      const r = await res;
+      expect(r.status).toBe(403);
+      expect(await r.text()).toMatch(/not delete/);
+    };
+    // Adding and changing work.
+    expect((await api("/api/v1/items", { method: "POST", body: JSON.stringify({ name: "Ladder" }) })).status).toBe(201);
+    expect((await api(`/api/v1/items/${drill.id}`, { method: "PATCH", body: JSON.stringify({ brand: "Makita" }) })).status).toBe(200);
+    // Putting a thing back only clears "away".
+    expect((await api(`/api/v1/items/${drill.id}/away`, { method: "POST", body: JSON.stringify({ note: "In the car" }) })).status).toBe(200);
+    expect((await api(`/api/v1/items/${drill.id}/away`, { method: "DELETE" })).status).toBe(200);
+    // Deleting, in any of its ways, doesn't.
+    await refused(api(`/api/v1/items/${drill.id}`, { method: "DELETE" }));
+    await refused(api(`/api/v1/items/${drill.id}`, { method: "PATCH", body: JSON.stringify({ disposition: "sold" }) }));
+    await refused(api(`/api/v1/items/${drill.id}/merge`, { method: "POST", body: JSON.stringify({ from: twin.id }) }));
+    const bulk = (await (await api("/api/v1/items/bulk", { method: "POST", body: JSON.stringify({ action: "delete", ids: [twin.id] }) })).json()) as {
+      done: number;
+      failed: { reason: string }[];
+    };
+    expect(bulk).toMatchObject({ done: 0, failed: [{ reason: expect.stringMatching(/not delete/) }] });
+    expect((await ann.as(`/api/v1/items/${twin.id}`)).status).toBe(200);
+    expect((await ann.as(`/api/v1/items/${drill.id}`)).status).toBe(200);
+    // Listed as such; read-only wins over it.
+    const list = (await (await ann.as("/api/v1/api-keys")).json()) as { data: { name: string; noDelete: boolean }[] };
+    expect(list.data.find((k) => k.name === "Helper")?.noDelete).toBe(true);
+    expect(await makeKey(ann, { name: "Both", readOnly: true, noDelete: true })).toMatchObject({ readOnly: true, noDelete: false });
   });
 
   it("record changes as made via the API", async () => {
@@ -244,6 +280,19 @@ describe("MCP server", () => {
     expect((await call("search_inventory", { query: "safe" })).json().items).toEqual([]);
     expect((await call("remove", { kind: "item", id: secret.id })).isError).toBe(true);
     expect((await bob.as(`/api/v1/items/${secret.id}`)).status).toBe(200);
+  });
+
+  it("offers a key that can't delete every tool but remove, and refuses marking gone", async () => {
+    const { app, user } = await setup();
+    const ann = await user("ann");
+    const drill = await ann.addItem({ name: "Cordless drill" });
+    const full = (await (await connect(app, (await makeKey(ann)).key)).client.listTools()).tools.map((t) => t.name);
+    const { client, call } = await connect(app, (await makeKey(ann, { name: "Helper", noDelete: true })).key);
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    expect(names).toEqual(full.filter((n) => n !== "remove"));
+    expect((await call("update_item", { id: drill.id, brand: "Makita" })).isError).toBe(false);
+    const gone = await call("update_item", { id: drill.id, disposition: "discarded" });
+    expect(gone).toMatchObject({ isError: true, text: expect.stringMatching(/not delete/) });
   });
 
   it("offers a read-only key only the read tools", async () => {

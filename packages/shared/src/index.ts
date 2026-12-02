@@ -1842,6 +1842,8 @@ export const apiKeyInput = z.object({
   name: z.string().trim().min(1).max(60),
   /** Can look things up and ask questions, but not change anything. */
   readOnly: z.boolean().default(false),
+  /** Can add and change things, but not delete them, mark them gone or merge them (ignored when read-only). */
+  noDelete: z.boolean().default(false),
   /** Omit (or null) for a key that never expires. */
   expiresInDays: z.number().int().min(1).max(365).optional().nullable(),
 });
@@ -1854,6 +1856,8 @@ export interface ApiKeySummary {
   /** e.g. "ferret_AbC" — enough to tell keys apart. */
   start: string | null;
   readOnly: boolean;
+  /** Can change things but never delete them (never with readOnly). */
+  noDelete: boolean;
   createdAt: string;
   lastUsedAt: string | null;
   expiresAt: string | null;
@@ -1871,6 +1875,8 @@ export const oauthConnectInput = z.object({
   clientId: z.string().min(1).max(200),
   householdId: z.string().min(1),
   readOnly: z.boolean().default(false),
+  /** Can add and change things, but not delete them (ignored when read-only). */
+  noDelete: z.boolean().default(false),
 });
 export type OAuthConnectInput = z.infer<typeof oauthConnectInput>;
 
@@ -1909,6 +1915,8 @@ export interface OAuthGrantSummary {
   name: string;
   redirectHost: string | null;
   readOnly: boolean;
+  /** Can change things but never delete them (never with readOnly). */
+  noDelete: boolean;
   createdAt: string;
   /** When it last got a fresh access token (about hourly while in use). */
   lastUsedAt: string | null;

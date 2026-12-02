@@ -281,6 +281,9 @@ A key belongs to you and to one household. If you leave the household, the key s
 **Read-only keys** can call everything except the endpoints marked <Badge type="warning" text="changes things" />. Some
 endpoints are <Badge type="danger" text="sign-in only" />: they need the app's own sign-in, never a key.
 
+**Keys that can't remove** (\`noDelete\`) can add and change things, but every \`DELETE\` is refused (except putting a
+thing back from away), and so are marking a thing gone (\`disposition\`), merging two things and the bulk \`delete\`.
+
 The key can go in \`x-api-key\` instead, if your tool can't set a bearer token:
 
 \`\`\`http
@@ -296,7 +299,7 @@ Anything that isn't a success comes back with a status and the same shape. \`mes
 |---|---|
 | 401 | No key, or one that's been revoked |
 | 402 | The household's plan doesn't include it |
-| 403 | A read-only key or a viewer trying to change something |
+| 403 | A read-only key or a viewer trying to change something, or a key that can't remove trying to |
 | 404 | Not found in this household |
 | 409 | It conflicts with something already there |
 | 413 | Too big: JSON bodies are 1 MB at most |

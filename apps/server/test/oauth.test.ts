@@ -61,13 +61,13 @@ async function startAuthorize(as: User["as"] | Setup["app"]["request"], clientId
 }
 
 /** Everything a person does on #/connect, then the app swapping its code for tokens. */
-async function connect(s: Setup, u: User, clientId: string, pick: { householdId?: string; readOnly?: boolean; redirect?: string } = {}) {
+async function connect(s: Setup, u: User, clientId: string, pick: { householdId?: string; readOnly?: boolean; noDelete?: boolean; redirect?: string } = {}) {
   const redirect = pick.redirect ?? REDIRECT;
   const { location, verifier } = await startAuthorize(u.as, clientId, redirect);
   expect(location.startsWith("/#/connect?")).toBe(true);
   const chosen = await u.as("/api/v1/oauth/connect", {
     method: "POST",
-    body: JSON.stringify({ clientId, householdId: pick.householdId ?? u.householdId, readOnly: pick.readOnly ?? false }),
+    body: JSON.stringify({ clientId, householdId: pick.householdId ?? u.householdId, readOnly: pick.readOnly ?? false, noDelete: pick.noDelete ?? false }),
   });
   expect(chosen.status).toBe(200);
   const cont = await u.as("/api/auth/oauth2/continue", { method: "POST", body: JSON.stringify({ postLogin: true, oauth_query: queryOf(location) }) });
@@ -262,6 +262,15 @@ describe("apps signing in with OAuth", () => {
     const readOnly = await connect(s, ann, clientId, { redirect, readOnly: true });
     expect((await api("/items?q=drill", readOnly.access_token)).status).toBe(200);
     expect((await api("/items", readOnly.access_token, { method: "POST", body: JSON.stringify({ name: "Rake" }) })).status).toBe(403);
+
+    // Add and change, but never delete.
+    const noDelete = await connect(s, ann, clientId, { redirect, noDelete: true });
+    const rake = await api("/items", noDelete.access_token, { method: "POST", body: JSON.stringify({ name: "Rake" }) });
+    expect(rake.status).toBe(201);
+    const { id: rakeId } = (await rake.json()) as { id: string };
+    expect((await api(`/items/${rakeId}`, noDelete.access_token, { method: "DELETE" })).status).toBe(403);
+    const listed = ((await (await ann.as("/api/v1/oauth/grants")).json()) as { data: { readOnly: boolean; noDelete: boolean }[] }).data;
+    expect(listed.filter((g) => g.noDelete)).toEqual([expect.objectContaining({ readOnly: false, noDelete: true })]);
 
     // Disconnected in Settings: refused at once, with a 401 the app can act on.
     const grants = ((await (await ann.as("/api/v1/oauth/grants")).json()) as { data: { id: string; readOnly: boolean }[] }).data;

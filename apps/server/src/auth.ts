@@ -361,7 +361,7 @@ function appConnected(db: Db, notify: AuthHooks["onAppConnected"]) {
             if (!notify || !session || body?.accept !== true || ctx.context.returned instanceof Error) return;
             const clientId = new URLSearchParams(typeof body.oauth_query === "string" ? body.oauth_query : "").get("client_id");
             const choice = clientId ? await currentChoice(db, session.session.id, session.user.id, clientId) : null;
-            if (clientId && choice) await notify({ userId: session.user.id, clientId, reference: oauthReference(choice.householdId, choice.readOnly) });
+            if (clientId && choice) await notify({ userId: session.user.id, clientId, reference: oauthReference(choice.householdId, choice) });
           }),
         },
       ],

@@ -10,7 +10,7 @@ import type { Auth } from "../auth";
 import type { Config } from "../config";
 import { householdSetting, member, organization, user } from "../db/schema";
 import type { Db, Deps } from "../ports";
-import { type KeyHolder, keyFromHeaders, verifyKey } from "./api-keys";
+import { type KeyHolder, keyFromHeaders, NO_DELETE, verifyKey } from "./api-keys";
 import type { FileStore } from "./files";
 import { ACCESS_TOKEN_PREFIX, type OAuthHolder, verifyOAuthToken } from "./oauth";
 import { appWebCookieName, verifyAppWebSession } from "./app-web-session";
@@ -86,7 +86,7 @@ async function actForApp(c: Context<AppEnv>, app: OAuthHolder | null) {
   if (!app || !owner) throw new HTTPException(401, { message: "Sign in again: this app's sign-in has ended" });
   await requireFeature({ deps: c.var.deps, householdId: app.householdId }, "apiKeys");
   c.set("user", owner);
-  c.set("apiKey", { id: `oauth:${app.clientId}`, name: app.clientName, householdId: app.householdId, readOnly: app.readOnly });
+  c.set("apiKey", { id: `oauth:${app.clientId}`, name: app.clientName, householdId: app.householdId, readOnly: app.readOnly, noDelete: app.noDelete });
   c.set("session", undefined);
 }
 
@@ -157,6 +157,10 @@ export const requireServerAdmin = createMiddleware<AppEnv>(async (c, next) => {
 export const requireWriter = createMiddleware<AppEnv>(async (c, next) => {
   if (c.var.role === "viewer") throw new HTTPException(403, { message: "Read-only access" });
   if (c.var.apiKey?.readOnly) throw new HTTPException(403, { message: "This API key is read-only" });
+  // A key or app that can change but not delete: no DELETE, except putting a thing back (it only clears "away").
+  if (c.var.apiKey?.noDelete && c.req.method === "DELETE" && !/\/items\/[^/]+\/away$/.test(c.req.path)) {
+    throw new HTTPException(403, { message: NO_DELETE });
+  }
   await next();
 });
 
@@ -169,6 +173,7 @@ export const callerOf = (c: Context<AppEnv>): Caller => ({
   timeZone: c.var.timeZone,
   currency: c.var.currency,
   via: c.var.apiKey ? "api" : "web",
+  noDelete: c.var.apiKey?.noDelete ?? false,
   keyName: c.var.apiKey?.name ?? null,
   app: c.var.apiKey?.id.startsWith("oauth:") ?? false,
 });

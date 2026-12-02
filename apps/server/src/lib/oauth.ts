@@ -6,7 +6,7 @@
  * PKCE, dynamic client registration (public clients), refresh tokens that rotate. Ferret adds what its API keys
  * already have:
  * - **One household, maybe read-only.** Every time an app asks, the person picks on Ferret's own screen (#/connect,
- *   the plugin's post-login step); the choice becomes the grant's reference, `<householdId>:read|write`. Consent is
+ *   the plugin's post-login step); the choice becomes the grant's reference, `<householdId>:read|change|write`. Consent is
  *   remembered per reference, so choosing read-only never reuses an earlier read-write consent.
  * - **Checked on every request** (`verifyOAuthToken`): membership again, viewers read-only — like a key. Not the
  *   plugin's own validator, which ties a token to the browser session that approved it: signing out of the web app
@@ -35,13 +35,25 @@ const REFRESH_TOKEN_TTL_S = 60 * 60 * 24 * 60;
 /** The web app's screens for the flow (hash routes: the plugin adds `?<signed query>` after them). */
 export const OAUTH_PAGES = { signIn: "/#/connect/sign-in", choose: "/#/connect", finish: "/#/connect/finish" } as const;
 
-export function oauthReference(householdId: string, readOnly: boolean) {
-  return `${householdId}:${readOnly ? "read" : "write"}`;
+/** What an app may do: only look (read-only), add and change but never delete (noDelete), or everything. */
+export interface AppAccess {
+  readOnly: boolean;
+  noDelete: boolean;
 }
 
-export function parseReference(reference: string | null | undefined): { householdId: string; readOnly: boolean } | null {
-  const match = reference?.match(/^(.+):(read|write)$/);
-  return match ? { householdId: match[1]!, readOnly: match[2] === "read" } : null;
+const LEVELS = ["read", "change", "write"] as const;
+
+/** An approval's reference: `<householdId>:read`, `:change` (no deleting) or `:write`. */
+export function oauthReference(householdId: string, access: AppAccess) {
+  return `${householdId}:${access.readOnly ? "read" : access.noDelete ? "change" : "write"}`;
+}
+
+/** Every reference an approval for this household can have. */
+export const householdReferences = (householdId: string) => LEVELS.map((level) => `${householdId}:${level}`);
+
+export function parseReference(reference: string | null | undefined): ({ householdId: string } & AppAccess) | null {
+  const match = reference?.match(/^(.+):(read|change|write)$/);
+  return match ? { householdId: match[1]!, readOnly: match[2] === "read", noDelete: match[2] === "change" } : null;
 }
 
 /** How tokens, refresh tokens and codes are kept: SHA-256, base64url — the plaintext is never stored. */
@@ -66,18 +78,25 @@ export async function currentChoice(db: Db, sessionId: string, userId: string, c
   if (!row || (clientId !== undefined && row.clientId !== clientId)) return null;
   const role = await membership(db, row.householdId, userId);
   if (!role) return null;
-  return { householdId: row.householdId, readOnly: row.readOnly || role === "viewer", clientId: row.clientId };
+  return { householdId: row.householdId, readOnly: row.readOnly || role === "viewer", noDelete: row.noDelete, clientId: row.clientId };
 }
 
 /** Remembers what was picked on #/connect for this browser session (the next step of the flow reads it). */
-export async function saveChoice(db: Db, choice: { sessionId: string; userId: string; clientId: string; householdId: string; readOnly: boolean }) {
+export async function saveChoice(db: Db, choice: { sessionId: string; userId: string; clientId: string; householdId: string } & AppAccess) {
   const values = { ...choice, createdAt: new Date() };
   await db
     .insert(oauthChoice)
     .values(values)
     .onConflictDoUpdate({
       target: oauthChoice.sessionId,
-      set: { userId: values.userId, clientId: values.clientId, householdId: values.householdId, readOnly: values.readOnly, createdAt: values.createdAt },
+      set: {
+        userId: values.userId,
+        clientId: values.clientId,
+        householdId: values.householdId,
+        readOnly: values.readOnly,
+        noDelete: values.noDelete,
+        createdAt: values.createdAt,
+      },
     });
 }
 
@@ -166,7 +185,7 @@ export function oauthPlugin(db: Db, config: Config) {
       consentReferenceId: async ({ session, user }) => {
         const choice = await currentChoice(db, session.id, user.id);
         if (!choice) throw new APIError("FORBIDDEN", { message: "Pick a household for this app first" });
-        return oauthReference(choice.householdId, choice.readOnly);
+        return oauthReference(choice.householdId, choice);
       },
     },
   });
@@ -177,10 +196,12 @@ export type OAuthHolder = {
   householdId: string;
   role: string;
   readOnly: boolean;
+  /** Can change things but not delete them (lib/context.ts refuses its deletes). */
+  noDelete: boolean;
   clientId: string;
   /** What the app calls itself (its own claim, from registering). */
   clientName: string;
-  /** Its approval's reference (`<householdId>:read|write`). */
+  /** Its approval's reference (`<householdId>:read|change|write`). */
   referenceId: string;
 };
 
@@ -235,6 +256,7 @@ export async function oauthHolder(
     householdId: reference.householdId,
     role,
     readOnly: reference.readOnly || role === "viewer",
+    noDelete: reference.noDelete,
     clientId: grant.clientId,
     clientName: grant.clientName ?? "An app",
     referenceId: grant.referenceId!,

@@ -101,13 +101,14 @@ export function Connect() {
   });
   const [householdId, setHouseholdId] = useState<string | null>(null);
   const [canChange, setCanChange] = useState(true);
+  const [canDelete, setCanDelete] = useState(true);
   useEffect(() => rememberRequest(query), [query]);
 
   const allow = useMutation({
     mutationFn: async () => {
       const household = households.find((h) => h.id === chosen);
       if (!household) throw new Error(t`Pick a household first.`);
-      await api.oauthChoose({ clientId, householdId: household.id, readOnly: !canChange || household.role === "viewer" });
+      await api.oauthChoose({ clientId, householdId: household.id, readOnly: !canChange || household.role === "viewer", noDelete: !canDelete });
       let next = await oauthStep("/oauth2/continue", { postLogin: true, oauth_query: query });
       if (next.startsWith("/#/connect/finish?")) next = await oauthStep("/oauth2/consent", { accept: true, oauth_query: next.slice(next.indexOf("?") + 1) });
       clearPending();
@@ -182,9 +183,26 @@ export function Connect() {
           </span>
         </label>
 
+        {writes && (
+          <label className="flex min-h-11 items-start gap-3">
+            <input type="checkbox" className="switch switch-primary mt-0.5" checked={canDelete} onChange={(e) => setCanDelete(e.target.checked)} />
+            <span>
+              <span className="label-text block text-base"><Trans>Let it remove things too</Trans></span>
+              <span className="text-sm text-base-content/70">
+                <Trans>Off: it can add and change things, but not delete them, mark them gone or merge them.</Trans>
+              </span>
+            </span>
+          </label>
+        )}
+
         <ul className="space-y-1 text-sm text-base-content/80">
           <li className="flex gap-2"><span className="icon-[tabler--check] mt-0.5 size-4 shrink-0 text-success" /><Trans>Search and ask about everything in {ph({ household: household.name })}</Trans></li>
-          {writes && <li className="flex gap-2"><span className="icon-[tabler--check] mt-0.5 size-4 shrink-0 text-success" /><Trans>Add, change and remove things there</Trans></li>}
+          {writes && (
+            <li className="flex gap-2">
+              <span className="icon-[tabler--check] mt-0.5 size-4 shrink-0 text-success" />
+              {canDelete ? <Trans>Add, change and remove things there</Trans> : <Trans>Add and change things there, but not remove them</Trans>}
+            </li>
+          )}
           <li className="flex gap-2"><span className="icon-[tabler--x] mt-0.5 size-4 shrink-0 text-base-content/70" /><Trans>Not your other households, your password or your settings</Trans></li>
         </ul>
 

@@ -1,0 +1,1 @@
+ALTER TABLE `oauth_choice` ADD `no_delete` integer DEFAULT false NOT NULL;

@@ -226,6 +226,7 @@ function KeyRow({ apiKey, onRevoke, busy }: { apiKey: ApiKeySummary; onRevoke: (
         <h3 className="flex flex-wrap items-center gap-2 font-medium text-base-content">
           <span className="truncate">{apiKey.name ?? t`Unnamed key`}</span>
           {apiKey.readOnly && <span className="badge badge-soft badge-info badge-sm"><Trans>Read-only</Trans></span>}
+          {apiKey.noDelete && <span className="badge badge-soft badge-info badge-sm"><Trans>No removing</Trans></span>}
           {expired && <span className="badge badge-soft badge-error badge-sm"><Trans>Expired</Trans></span>}
         </h3>
         <p className="flex flex-wrap gap-x-2 text-sm text-base-content/70">
@@ -335,6 +336,7 @@ function GrantRow({ grant, onRevoke, busy }: { grant: OAuthGrantSummary; onRevok
         <h3 className="flex flex-wrap items-center gap-2 font-medium text-base-content">
           <span className="truncate">{grant.name}</span>
           {grant.readOnly && <span className="badge badge-soft badge-info badge-sm"><Trans>Read-only</Trans></span>}
+          {grant.noDelete && <span className="badge badge-soft badge-info badge-sm"><Trans>No removing</Trans></span>}
         </h3>
         <p className="flex flex-wrap gap-x-2 text-sm text-base-content/70">
           {grant.redirectHost && <span>{grant.redirectHost}</span>}
@@ -376,15 +378,23 @@ const EXPIRY_OPTIONS = [
   { label: msg`1 year`, days: 365 },
 ] as const;
 
+const KEY_ACCESS = [
+  { value: "full", label: msg`Everything`, detail: msg`Search, ask, add, change and remove things.` },
+  { value: "change", label: msg`Add and change, no removing`, detail: msg`Can't delete things, mark them gone or merge them.` },
+  { value: "read", label: msg`Read-only`, detail: msg`Can search and ask, but not add, change or remove anything.` },
+] as const;
+
 function CreateKeyModal({ onClose, onCreated }: { onClose: () => void; onCreated: (key: NewApiKey) => void }) {
   const create = useMutation({ mutationFn: api.createApiKey, onSuccess: onCreated });
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const days = String(form.get("expires"));
+    const access = String(form.get("access"));
     create.mutate({
       name: String(form.get("name")).trim(),
-      readOnly: form.get("readOnly") === "on",
+      readOnly: access === "read",
+      noDelete: access === "change",
       expiresInDays: days ? Number(days) : null,
     });
   }
@@ -420,13 +430,18 @@ function CreateKeyModal({ onClose, onCreated }: { onClose: () => void; onCreated
               ))}
             </select>
           </div>
-          <label className="flex min-h-11 items-start gap-3">
-            <input type="checkbox" name="readOnly" className="switch switch-primary mt-0.5" />
-            <span>
-              <Trans><span className="label-text block text-base">Read-only</span>
-              <span className="text-sm text-base-content/70">Can search and ask, but not add, change or remove anything.</span></Trans>
-            </span>
-          </label>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="label-text mb-1"><Trans>What it can do</Trans></legend>
+            {KEY_ACCESS.map((a) => (
+              <label key={a.value} className="flex min-h-11 items-start gap-3 rounded-box border border-base-content/15 px-3 py-2 has-checked:border-primary">
+                <input type="radio" name="access" value={a.value} className="radio radio-primary mt-0.5" defaultChecked={a.value === "full"} />
+                <span>
+                  <span className="label-text block text-base">{t(a.label)}</span>
+                  <span className="text-sm text-base-content/70">{t(a.detail)}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
         </div>
 
         {create.isError && <div className="alert alert-soft alert-error">{create.error.message}</div>}

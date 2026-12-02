@@ -29,14 +29,14 @@ async function holderOf(c: Context<AppEnv>) {
   const bearer = c.req.header("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (bearer?.startsWith(ACCESS_TOKEN_PREFIX)) {
     const app = await verifyOAuthToken(c.var.db, bearer);
-    return app && { userId: app.userId, householdId: app.householdId, role: app.role, readOnly: app.readOnly, name: app.clientName, id: `oauth:${app.clientId}` };
+    return app && { userId: app.userId, householdId: app.householdId, role: app.role, readOnly: app.readOnly, noDelete: app.noDelete, name: app.clientName, id: `oauth:${app.clientId}` };
   }
   const key = keyFromHeaders(c.req.raw.headers);
   const holder = key ? await verifyKey(c.var.auth, c.var.db, key) : null;
   if (!holder) return null;
   const role = await membership(c.var.db, holder.key.householdId, holder.user.id);
   if (!role) return "left" as const;
-  return { userId: holder.user.id, householdId: holder.key.householdId, role, readOnly: holder.key.readOnly, name: holder.key.name, id: holder.key.id };
+  return { userId: holder.user.id, householdId: holder.key.householdId, role, readOnly: holder.key.readOnly, noDelete: holder.key.noDelete, name: holder.key.name, id: holder.key.id };
 }
 
 mcp.all("/", sizeLimit, async (c) => {
@@ -69,6 +69,7 @@ mcp.all("/", sizeLimit, async (c) => {
     via: "mcp" as const,
     keyName: holder.name,
     readOnly: holder.readOnly || holder.role === "viewer",
+    noDelete: holder.noDelete,
     files: c.var.files,
     maxUploadBytes: c.var.config.MAX_UPLOAD_MB * 1024 * 1024,
     demo: c.var.config.DEMO,

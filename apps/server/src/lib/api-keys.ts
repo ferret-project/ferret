@@ -1,6 +1,6 @@
 /**
  * API keys, for Claude (MCP) and scripts. A key belongs to a user and is bound
- * to one household when it's made; it can be read-only. Sent as
+ * to one household when it's made; it can be read-only, or able to change things but not delete them. Sent as
  * `Authorization: Bearer ferret_…` or `x-api-key: ferret_…`.
  *
  * Membership is checked again on every request (lib/context.ts), so taking
@@ -15,13 +15,21 @@ import type { Db } from "../ports";
 
 export const KEY_PREFIX = "ferret_";
 
+/** What a key or app that can change but not delete is told when it tries. */
+export const NO_DELETE = "This key can add and change things, but not delete them";
+
 /** What we store in the key's metadata. */
-const keyMetadata = z.object({ householdId: z.string().min(1), readOnly: z.boolean().default(false) });
+const keyMetadata = z.object({
+  householdId: z.string().min(1),
+  readOnly: z.boolean().default(false),
+  /** Adds and changes, but never deletes (lib/context.ts, the MCP tools). */
+  noDelete: z.boolean().default(false),
+});
 export type KeyMetadata = z.infer<typeof keyMetadata>;
 
 export interface KeyHolder {
   user: typeof user.$inferSelect;
-  key: { id: string; name: string | null; householdId: string; readOnly: boolean };
+  key: { id: string; name: string | null; householdId: string; readOnly: boolean; noDelete: boolean };
 }
 
 /** The key in the request headers, if any (a Bearer token only counts if it looks like one of ours). */

@@ -1700,7 +1700,7 @@ export const itemPair = sqliteTable(
 /**
  * What someone just picked on the "Connect an app" screen (#/connect, lib/oauth.ts): the household an OAuth app gets
  * and whether it may change things. Kept per browser session for the minutes the OAuth flow takes, then read as the
- * grant's reference (`<householdId>:read|write`); stale rows are purged daily.
+ * grant's reference (`<householdId>:read|change|write`); stale rows are purged daily.
  */
 export const oauthChoice = sqliteTable("oauth_choice", {
   sessionId: text("session_id")
@@ -1711,6 +1711,8 @@ export const oauthChoice = sqliteTable("oauth_choice", {
     .references(() => user.id, { onDelete: "cascade" }),
   householdId: householdId(),
   readOnly: integer("read_only", { mode: "boolean" }).notNull(),
+  /** Add and change, but never delete. */
+  noDelete: integer("no_delete", { mode: "boolean" }).notNull().default(false),
   /** The app it was picked for: the flow's next steps are refused for any other (lib/oauth.ts). */
   clientId: text("client_id").notNull().default(""),
   createdAt: timestamps.createdAt,
@@ -1718,7 +1720,7 @@ export const oauthChoice = sqliteTable("oauth_choice", {
 
 /**
  * The phone app's web screens (lib/app-web-session.ts): a sign-in the app hands its web view through a one-time code.
- * It acts for one approved app (client, person, `<householdId>:read|write` reference) and stops when that approval is
+ * It acts for one approved app (client, person, `<householdId>:read|change|write` reference) and stops when that approval is
  * removed. Only hashes are kept; expired rows are purged daily.
  */
 export const appWebSession = sqliteTable(

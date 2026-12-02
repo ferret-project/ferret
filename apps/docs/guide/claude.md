@@ -6,8 +6,11 @@ Ferret speaks **MCP**, so Claude can look things up and keep your inventory up t
 tent?"*, *"add the new blender, it was $89 at Target"*, *"what maintenance is due this month?"*, *"we used the last
 furnace filter"*.
 
-1. **Household & settings → Claude & API → New key.** Name it, choose whether it's **read-only** (can look and ask, but
-   not change anything) and when it expires.
+1. **Household & settings → Claude & API → New key.** Name it, choose what it can do and when it expires:
+   - **Everything**: look, ask, add, change and remove.
+   - **Add and change, no removing**: never deletes a thing, marks it gone (sold, thrown out…) or merges two. For
+     letting Claude keep things up to date without worrying it will tidy something away.
+   - **Read-only**: can look and ask, but not change anything.
 2. Copy the key straight away — Ferret only shows it once.
 3. Connect Claude Code with the command shown there:
 
@@ -25,8 +28,8 @@ other MCP clients — can **sign in to Ferret** instead of using a key:
 1. In the app, add a custom connector (claude.ai: **Settings → Connectors → Add custom connector**) with your
    Ferret's MCP address, `https://ferret.example.com/mcp` — the one shown under **Claude & API**.
 2. The app sends you to Ferret. Sign in if you need to, then on **Connect an app** pick the household it can use and
-   whether it can **add and change things** (off: it can search and ask, but not change anything). **Allow** sends you
-   back to the app.
+   whether it can **add and change things** (off: it can search and ask, but not change anything) and, if so, **remove
+   things too** (off: like a key with no removing). **Allow** sends you back to the app.
 3. That's it: the app stays connected (it renews its access by itself) until you disconnect it.
 
 Ferret can't check what an app calls itself, so only allow one you've just asked to connect — the screen shows where
@@ -95,7 +98,8 @@ warranties and claims, maintenance (and pass on how-to videos), recalls, stock a
 collections, insurance limits, [room reviews](./room-review) (*"found the passport"*, *"let's go through the garage"*),
 [kits](./kits) (*"I've packed the camping kit"*, *"the cooler's in the car"*), and your
 [Paperless inbox](./paperless) (*"what's waiting from Paperless?"*, *"put the fridge manual on the fridge"*).
-With a **read-only** key it only gets the tools that look and ask. A few things stay in the app: managing keys,
+With a **read-only** key it only gets the tools that look and ask; with **no removing**, everything but `remove`, and
+it's told no if it tries to mark something gone. A few things stay in the app: managing keys,
 members and invitations, share links, webhooks, pairing codes, settings and backups.
 
 Claude asks before deleting anything, deleted things wait 30 days in [Recently deleted](./recently-deleted), and
@@ -136,7 +140,7 @@ typing part of its name. A few things — managing keys, your sign-in security, 
 backups — need a real sign-in, not a key.
 
 [Apps that sign in](#claude-ai-and-other-apps-that-sign-in) can use the REST API as well as `/mcp`: their access token
-(`Authorization: Bearer ferret_at_…`) works like a key — one household, maybe read-only, and never a real sign-in.
+(`Authorization: Bearer ferret_at_…`) works like a key — one household, maybe read-only or with no removing, and never a real sign-in.
 
 The API is also described as **OpenAPI 3.1** at `/api/v1/openapi.json` — import it into
 Postman, Bruno or Insomnia, or generate a client from it.

@@ -12,7 +12,7 @@ import { HTTPException } from "hono/http-exception";
 import { member, oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken, organization } from "../db/schema";
 import { type AppEnv, body, membership, requireHousehold, requireSession, requireUser } from "../lib/context";
 import { endAppWebSessions } from "../lib/app-web-session";
-import { oauthReference, parseReference, saveChoice } from "../lib/oauth";
+import { householdReferences, parseReference, saveChoice } from "../lib/oauth";
 
 export const oauth = new Hono<AppEnv>();
 oauth.use(requireUser, requireSession);
@@ -65,13 +65,14 @@ oauth.post("/connect", async (c) => {
     householdId: input.householdId,
     // A viewer's apps can only look.
     readOnly: input.readOnly || role === "viewer",
+    noDelete: input.noDelete,
   });
   return c.json({ ok: true });
 });
 
 /** This person's approvals (consents) for this household — read-only and read-write ones. */
 async function grantRows(c: { var: AppEnv["Variables"] }, id?: string) {
-  const references = [oauthReference(c.var.householdId, true), oauthReference(c.var.householdId, false)];
+  const references = householdReferences(c.var.householdId);
   return c.var.db
     .select({
       id: oauthConsent.id,
@@ -99,7 +100,7 @@ oauth.get("/grants", requireHousehold, async (c) => {
     ? await c.var.db
         .select({ clientId: oauthAccessToken.clientId, referenceId: oauthAccessToken.referenceId, at: max(oauthAccessToken.createdAt) })
         .from(oauthAccessToken)
-        .where(and(eq(oauthAccessToken.userId, c.var.user.id), inArray(oauthAccessToken.referenceId, [oauthReference(c.var.householdId, true), oauthReference(c.var.householdId, false)])))
+        .where(and(eq(oauthAccessToken.userId, c.var.user.id), inArray(oauthAccessToken.referenceId, householdReferences(c.var.householdId))))
         .groupBy(oauthAccessToken.clientId, oauthAccessToken.referenceId)
     : [];
   const lastUsed = new Map(used.map((u) => [`${u.clientId} ${u.referenceId}`, u.at]));
@@ -110,6 +111,7 @@ oauth.get("/grants", requireHousehold, async (c) => {
       name: r.name?.trim() || "An app",
       redirectHost: redirectHost(r.redirectUris),
       readOnly: parseReference(r.referenceId)?.readOnly ?? true,
+      noDelete: parseReference(r.referenceId)?.noDelete ?? false,
       createdAt: r.createdAt.toISOString(),
       lastUsedAt: at ? new Date(at).toISOString() : null,
     };

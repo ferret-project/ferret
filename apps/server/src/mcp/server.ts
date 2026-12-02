@@ -962,7 +962,7 @@ function buildServer(v: McpCaller) {
         try {
           await addAttachment(v, v.files, created.id, { bytes, filename, kind: "photo" });
         } catch (err) {
-          await svc.deleteItem(v, created.id); // no photo, no item
+          await svc.deleteItem({ ...v, noDelete: false }, created.id); // no photo, no item: undoing its own add
           throw err;
         }
         return { id: created.id, name: created.name, next: "Call get_item in about 20 seconds for what the photo shows." };
@@ -1373,6 +1373,8 @@ function buildServer(v: McpCaller) {
   );
 
   // ── Removing ──────────────────────────────────────────────────────────────
+  // A key or app that can change but not delete doesn't get it (marking gone and merging refuse it too).
+  if (v.noDelete) return server;
   server.registerTool(
     "remove",
     {

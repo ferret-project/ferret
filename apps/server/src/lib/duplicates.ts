@@ -15,7 +15,7 @@ import { HTTPException } from "hono/http-exception";
 import * as schema from "../db/schema";
 import { activity, item, itemPair, itemTag } from "../db/schema";
 import type { Db } from "../ports";
-import { type Caller, asListing, getItem, itemChanged, itemScope, logActivity, notFound, updateItem, withTags } from "./inventory";
+import { type Caller, asListing, getItem, itemChanged, itemScope, logActivity, notFound, refuseDelete, updateItem, withTags } from "./inventory";
 import { inList } from "./sql";
 
 /**
@@ -229,6 +229,7 @@ async function repoint(db: Db, target: ReturnType<typeof columnsPointingAtItems>
 
 /** Merges `input.from` into `intoId`: fields, tags, links, everything that points at it; the other to Recently deleted. */
 export async function mergeItems(v: Caller, intoId: string, input: MergeInput) {
+  refuseDelete(v); // the other one goes
   if (intoId === input.from) throw new HTTPException(422, { message: "Pick two different things" });
   const [into] = await withTags(v, await v.db.select().from(item).where(and(eq(item.id, intoId), itemScope(v, { gone: "include" }))));
   const [from] = await withTags(v, await v.db.select().from(item).where(and(eq(item.id, input.from), itemScope(v, { gone: "include" }))));

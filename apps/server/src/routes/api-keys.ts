@@ -31,6 +31,7 @@ const summary = (row: KeyRow): ApiKeySummary => ({
   name: row.name,
   start: row.start,
   readOnly: metadataOf(row).readOnly ?? false,
+  noDelete: !metadataOf(row).readOnly && (metadataOf(row).noDelete ?? false),
   createdAt: row.createdAt.toISOString(),
   lastUsedAt: row.lastRequest?.toISOString() ?? null,
   expiresAt: row.expiresAt?.toISOString() ?? null,
@@ -52,12 +53,10 @@ apiKeys.post("/", async (c) => {
   await requireFeature({ deps: c.var.deps, householdId: c.var.householdId }, "apiKeys");
   const parsed = apiKeyInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) throw new HTTPException(422, { message: "Invalid input", cause: parsed.error.issues });
-  const { name, readOnly, expiresInDays } = parsed.data;
-  const metadata: KeyMetadata = {
-    householdId: c.var.householdId,
-    // Someone with read-only access to the household only gets read-only keys.
-    readOnly: readOnly || c.var.role === "viewer",
-  };
+  const { name, expiresInDays } = parsed.data;
+  // Someone with read-only access to the household only gets read-only keys.
+  const readOnly = parsed.data.readOnly || c.var.role === "viewer";
+  const metadata: KeyMetadata = { householdId: c.var.householdId, readOnly, noDelete: !readOnly && parsed.data.noDelete };
   const created = await c.var.auth.api.createApiKey({
     body: {
       userId: c.var.user.id,
