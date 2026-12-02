@@ -5,7 +5,7 @@
  */
 import { ListingButton } from "./Listing";
 import { amazonSearchUrl, today } from "@ferret/shared/utils";
-import { MissingBanner, SeenLine } from "./Tracking";
+import { AwayBanner, MissingBanner, SeenLine } from "./Tracking";
 import { LifespanLine } from "./Replacements";
 import { ItemRepairs, OwnershipCard, ReplacedLine } from "./Repairs";
 import { UsageCard } from "./Usage";
@@ -349,6 +349,8 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       <GoneBanner item={item.data} householdId={householdId} />
       {/* Nobody can find it: Found it / It's lost. */}
       <MissingBanner item={item.data} householdId={householdId} />
+      {/* Packed with a kit, or "in the car": where it goes back, Put back. */}
+      <AwayBanner item={item.data} householdId={householdId} />
       {/* Opened by scanning its barcode: several of the same share it, so the scan may have meant a new one. */}
       {scannedHere && editable && (
         <div className="alert alert-soft alert-info flex flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm" role="status">

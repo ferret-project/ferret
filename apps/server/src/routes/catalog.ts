@@ -1,7 +1,7 @@
 /** /api/v1/categories, /api/v1/tags and /api/v1/templates — thin; see lib/catalog.ts and lib/templates.ts. */
-import { categoryInput, categoryPatch, collectionInput, collectionPatch, templateInput, templatePatch } from "@ferret/shared";
+import { categoryInput, categoryPatch, collectionInput, collectionPatch, tagPatch, templateInput, templatePatch } from "@ferret/shared";
 import { Hono } from "hono";
-import { z } from "zod";
+import { HTTPException } from "hono/http-exception";
 import * as svc from "../lib/catalog";
 import * as templates from "../lib/templates";
 import * as collections from "../lib/collections";
@@ -40,10 +40,19 @@ catalog.delete("/categories/:id", requireWriter, async (c) => {
 /** Every tag, with how many items carry it. */
 catalog.get("/tags", async (c) => c.json({ data: await svc.listTags(callerOf(c)) }));
 
-/** Rename (onto an existing tag = merge). */
+/** Rename (onto an existing tag = merge), or use it as a kit. */
 catalog.patch("/tags/:id", requireWriter, async (c) => {
-  const { name } = await body(c.req.raw, z.object({ name: z.string().trim().min(1).max(40) }));
-  return c.json(await svc.renameTag(callerOf(c), c.req.param("id"), name));
+  const v = callerOf(c);
+  const { name, kit } = await body(c.req.raw, tagPatch);
+  let id = c.req.param("id");
+  let out = undefined as Awaited<ReturnType<typeof svc.renameTag>> | undefined;
+  if (name) {
+    out = await svc.renameTag(v, id, name);
+    id = out?.id ?? id;
+  }
+  if (kit !== undefined) out = await svc.setTagKit(v, id, kit);
+  if (!out) throw new HTTPException(400, { message: "Nothing to change" });
+  return c.json(out);
 });
 
 catalog.delete("/tags/:id", requireWriter, async (c) => {

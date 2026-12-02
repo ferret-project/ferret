@@ -30,3 +30,6 @@ Changing a template changes what all its things show; removing one leaves what w
 
 Tags are free labels, as many as you like per item — *camping*, *Christmas*, *Grandma's china*. Each tag is also a
 collection with its own page. Renaming a tag onto another merges them.
+
+A tag for things that go together — *Camping*, *Emergency kit* — can be a [kit](./kits): **Use as a kit** on its page
+lets you pack it, unpack it and check it's all there.

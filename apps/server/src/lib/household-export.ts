@@ -257,6 +257,8 @@ export async function householdData(v: Caller, root: string, householdName: stri
     /** Collections: items' collectionId; `wanted` items are its want list (not owned). */
     collections: collections.map((c) => ({ id: c.id, name: c.name, description: c.description, templateId: c.templateId })),
     tags: tags.map((t) => t.name),
+    /** Tags used as kits (things that go together: Pack, Unpack, Check the kit). */
+    kits: tags.filter((t) => t.kit).map((t) => ({ name: t.name, checkedAt: t.kitCheckedAt ? iso(t.kitCheckedAt) : null })),
     providers: providers.map((p) => ({
       id: p.id,
       name: p.name,
@@ -348,6 +350,8 @@ export async function householdData(v: Caller, root: string, householdName: stri
         .map((x) => ({ kind: x.kind, at: iso(x.at), by: x.userId ? (who.get(x.userId) ?? null) : null, how: x.how })),
       /** Since when nobody can find it ("Can't find it"), or null. */
       missingSince: i.missingSince ? iso(i.missingSince) : null,
+      /** Away from where it belongs (its place): since when, the note, the kit it was packed with. */
+      away: i.awaySince ? { since: iso(i.awaySince), note: i.awayNote, kit: i.awayKitId ? (tagName.get(i.awayKitId) ?? null) : null } : null,
       addedAt: iso(i.createdAt),
       /** How it was added (app, photos, walkthrough, scan, label, spreadsheet, homeassistant, claude, api) and the file's or key's name. */
       addedFrom: i.origin ? { how: i.origin, detail: i.originDetail } : null,

@@ -35,6 +35,8 @@ network it runs on. A Ferret run as a service for you can only post to internet 
 | `item.deleted` | A thing is deleted |
 | `items.imported` | Things were imported (one event per batch, not one per thing) |
 | `stock.low` | A count falls to its "keep at least", or runs out, so it's on the shopping list |
+| `kit.packed` | Things in a [kit](./kits) are packed (one event each time, listing what was packed) |
+| `kit.unpacked` | Things in a [kit](./kits) are put back |
 | `task.due` | Maintenance is due within a week (or a month, if you're short of the part it uses) |
 | `task.overdue` | Maintenance is past its day |
 | `warranty.ending` | A warranty ends within 30 days |
@@ -78,7 +80,8 @@ Changes are sent as they happen. The rest (due, ending, closing, found) are chec
 - `version` changes only if the format changes in a way a receiver would notice.
 - Messages hold ids, names and a few plain details, plus links into Ferret. They **never hold notes**. To read more,
   call the [API](/api/) with a key.
-- `stock.low` adds `quantity`, `minQuantity` and `out`. `item.gone` adds `disposedOn`. The "needs attention" events
+- `stock.low` adds `quantity`, `minQuantity` and `out`. `item.gone` adds `disposedOn`. `kit.packed` and
+  `kit.unpacked` carry the `kit` (id and name) and the `items` packed or put back (ids and names). The "needs attention" events
   carry a `title` and `detail` (the bell's words), a `date`, and the thing they're about.
 
 Each request also has these headers:

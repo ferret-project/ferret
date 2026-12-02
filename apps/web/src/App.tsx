@@ -29,6 +29,7 @@ import { Breadcrumbs, PlaceTiles, PropertyCards, PropertyHeader } from "./Browse
 import { FileMatches, FilesSection, filesKey } from "./Files";
 import { Greeting, MISSING_LABELS, OverviewSections, QuickActions, RecentlyViewed } from "./Overview";
 import { ReviewRoomLink } from "./Tracking";
+import { TagKitButton } from "./Kits";
 import { CategoryTiles, categoryIcon, flattenCategories, useCategories } from "./Catalog";
 import { useAccountLanguage } from "./Language";
 import { LabelBadge } from "./Boxes";
@@ -1329,12 +1330,15 @@ export function Home({ householdName, householdId, view }: { householdName: stri
             valueCents={items.data?.valueCents}
 
             action={
-              <ShareButton
-                householdId={householdId}
-                target={kind ? { kind: "category", categoryId: kind.id } : { kind: "tag", tag: tag! }}
-                what={kind ? t`everything in ${ph({ name: kind.name })}` : t`everything tagged ${ph({ tag: tag ?? "" })}`}
-                className="btn btn-soft btn-primary btn-sm"
-              />
+              <div className="flex flex-wrap gap-2">
+                {!kind && tag && <TagKitButton tag={tag} householdId={householdId} />}
+                <ShareButton
+                  householdId={householdId}
+                  target={kind ? { kind: "category", categoryId: kind.id } : { kind: "tag", tag: tag! }}
+                  what={kind ? t`everything in ${ph({ name: kind.name })}` : t`everything tagged ${ph({ tag: tag ?? "" })}`}
+                  className="btn btn-soft btn-primary btn-sm"
+                />
+              </div>
             }
           />
         )}

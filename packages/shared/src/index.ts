@@ -168,7 +168,16 @@ export interface TagSummary {
   id: string;
   name: string;
   items: number;
+  /** Used as a kit (Pack, Unpack, Check the kit). */
+  kit: boolean;
 }
+
+/** PATCH /tags/:id: rename it (onto an existing tag = merge), or use it as a kit. */
+export const tagPatch = z.object({
+  name: z.string().trim().min(1).max(40).optional(),
+  kit: z.boolean().optional(),
+});
+export type TagPatch = z.infer<typeof tagPatch>;
 
 const tagName = z.string().trim().min(1).max(40);
 
@@ -894,6 +903,12 @@ export interface Item extends Omit<ItemInput, "origin" | "copyFilesFrom"> {
   replacementEstimate?: { cents: number; reasoning: string; at: string } | null;
   /** Since when nobody can find it ("Can't find it"): cleared when it's found, or given up as lost. */
   missingSince?: string | null;
+  /** Away from where it belongs since (packed with a kit, "in the car"): its place is where it goes back. */
+  awaySince?: string | null;
+  /** What someone said about where it is ("in the car", "Yellowstone trip"). */
+  awayNote?: string | null;
+  /** The kit it was packed with. */
+  awayKitId?: string | null;
   /** What NHTSA says about its VIN (a Vehicles field, or a serial number that is one) — suggestions, applied by tapping. */
   vehicle?: VehicleInfo | null;
   /** A trading card: which one, and the finish owned (lib/cards.ts). */
@@ -1059,6 +1074,8 @@ export interface ItemListing extends Item {
   lifespan?: ItemLifespan | null;
   /** When it was last seen at all (scanned, "Still here", a room review), by whom, which way — null if never. */
   lastSeen: { at: string; by: string | null; kind: SightingKind; how: SightingHow } | null;
+  /** Away from where it belongs: since when, the note, and the kit it was packed with (its name). */
+  away: { since: string; note: string | null; kit: { id: string; name: string } | null } | null;
 }
 
 /** Every property with its locations as a tree (`GET /locations/tree`). */
@@ -1300,6 +1317,51 @@ export interface RoomReview {
   /** Places inside this one that have things in them (each reviewed on its own). */
   inside: { locationId: string; name: string; items: number }[];
 }
+
+// ── Away and kits ───────────────────────────────────────────────────────────
+/** POST /items/:id/away: it's not where it belongs right now ("in the car"). A box takes what's in it along. */
+export const awayInput = z.object({ note: z.string().trim().max(200).nullish() });
+export type AwayInput = z.infer<typeof awayInput>;
+
+/** A kit: a tag used as one — things that go together, wherever each is kept (lib/kits.ts). */
+export interface KitSummary {
+  id: string;
+  name: string;
+  /** Things in it (owned; a box counts once). */
+  things: number;
+  /** How many of them are packed (away with this kit). */
+  packed: number;
+  /** Wanted things with its tag: still to get. */
+  toGet: number;
+  /** When it was last checked through. */
+  checkedAt: string | null;
+}
+
+/** One kit (GET /kits/:id): its things, each with where it belongs and whether it's packed, and what's still to get. */
+export interface Kit extends KitSummary {
+  /** Owned things with the tag, by name. Packing a box packs what's in it too. */
+  items: (ItemListing & { packed: boolean })[];
+  /** Wanted things with the tag (on the Shopping list too). */
+  wanted: ItemListing[];
+  /** When packed: the note given ("Yellowstone trip"), from the most recent packing. */
+  packedNote: string | null;
+  packedSince: string | null;
+}
+
+/** POST /kits/:id/pack: these things (none: everything not packed yet), with an optional note. */
+export const kitPackInput = z.object({
+  itemIds: z.array(z.string()).max(500).optional(),
+  note: z.string().trim().max(200).nullish(),
+});
+export type KitPackInput = z.infer<typeof kitPackInput>;
+
+/** POST /kits/:id/unpack: these things put back (none: everything packed with the kit). */
+export const kitUnpackInput = z.object({ itemIds: z.array(z.string()).max(500).optional() });
+export type KitUnpackInput = z.infer<typeof kitUnpackInput>;
+
+/** POST /kits/:id/checked: a check of the kit finished — how many things were there, and how many couldn't be found. */
+export const kitCheckedInput = z.object({ here: z.number().int().min(0), missing: z.number().int().min(0) });
+export type KitCheckedInput = z.infer<typeof kitCheckedInput>;
 
 // ── Insurance export ────────────────────────────────────────────────────────
 /** One item as the insurance export lists it (CSV columns and the printable report). */
@@ -1657,6 +1719,8 @@ export interface ShoppingItem {
   amazon: { site: string; asin: string } | null;
   /** Without an Amazon product: a search on Amazon for its part/model number (else barcode, else name) — amazonSearchUrl. */
   amazonSearch: string | null;
+  /** Still to get for a kit (a wanted thing with the kit's tag): the kit's name. Buying it makes it yours, in the kit. */
+  forKit?: string | null;
 }
 
 export interface ShoppingList {
@@ -1897,6 +1961,8 @@ export const WEBHOOK_EVENTS = [
   "return.closing",
   "recall.found",
   "loan.due",
+  "kit.packed",
+  "kit.unpacked",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 

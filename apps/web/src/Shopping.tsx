@@ -46,7 +46,7 @@ export function Shopping({ householdId }: { householdId: string }) {
     onSuccess: () => {
       setInCart(new Set());
       setCounts({});
-      for (const key of ["shopping", "attention", "overview", "items", "stock"]) void qc.invalidateQueries({ queryKey: [key, householdId] });
+      for (const key of ["shopping", "attention", "overview", "items", "stock", "kits", "kit"]) void qc.invalidateQueries({ queryKey: [key, householdId] });
     },
   });
 
@@ -199,11 +199,19 @@ function Row(props: { item: ShoppingItem; canEdit: boolean; count: number; onCou
         <a href={itemHref(item.id)} className={`tap block truncate font-medium hover:underline ${props.inCart ? "text-base-content/70 line-through" : ""}`}>
           {item.name}
         </a>
-        <p className="text-sm text-base-content/70">
-          <span className={out ? "font-medium text-error" : "text-warning"}>{out ? t`None left` : t`${ph({ quantity: item.quantity })} left`}</span>
-          {item.minQuantity != null ? t` · keep at least ${ph({ minQuantity: item.minQuantity })}` : ""}
-          {item.place ? ` · ${item.place}` : ""}
-        </p>
+        {item.forKit ? (
+          // Still to get for a kit: a wanted thing — bought, it joins the kit.
+          <p className="text-sm text-base-content/70">
+            <span className="icon-[tabler--backpack] me-1 size-4 align-[-3px]" aria-hidden />
+            <Trans>Still to get for {ph({ kit: item.forKit })}</Trans>
+          </p>
+        ) : (
+          <p className="text-sm text-base-content/70">
+            <span className={out ? "font-medium text-error" : "text-warning"}>{out ? t`None left` : t`${ph({ quantity: item.quantity })} left`}</span>
+            {item.minQuantity != null ? t` · keep at least ${ph({ minQuantity: item.minQuantity })}` : ""}
+            {item.place ? ` · ${item.place}` : ""}
+          </p>
+        )}
         {item.forTask && <p className="text-sm text-warning"><Trans>For {ph({ forTaskText: forTaskText(item.forTask) })}</Trans></p>}
       </div>
       <div className="ms-auto flex items-center gap-3">

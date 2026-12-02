@@ -36,7 +36,7 @@ import {
 } from "@ferret/shared";
 import { type AnyColumn, and, asc, count, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, notExists, or, type SQL, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { activity, attachment, category, collection, item, itemSighting, itemTag, itemTemplate, label, location, property, user, warranty } from "../db/schema";
+import { activity, attachment, category, collection, item, itemSighting, itemTag, itemTemplate, label, location, property, tag, user, warranty } from "../db/schema";
 import { INDEX_JOB } from "../jobs/index-item";
 import type { Db, Deps } from "../ports";
 import { countEvent } from "./analytics";
@@ -589,11 +589,12 @@ export async function withTags<T extends { id: string }>(v: Caller, rows: T[]) {
 export async function asListing<T extends typeof item.$inferSelect>(
   v: Caller,
   rows: T[],
-): Promise<(T & Pick<ItemListing, "photoId" | "place" | "category" | "container" | "contents" | "labelCode" | "loan" | "lastScanned" | "lastSeen">)[]> {
+): Promise<(T & Pick<ItemListing, "photoId" | "place" | "category" | "container" | "contents" | "labelCode" | "loan" | "lastScanned" | "lastSeen" | "away">)[]> {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const boxIds = [...new Set(rows.flatMap((r) => (r.containerItemId ? [r.containerItemId] : [])))];
-  const [photos, paths, categories, boxes, inside, labels, loans, scans] = await Promise.all([
+  const kitIds = [...new Set(rows.flatMap((r) => (r.awaySince && r.awayKitId ? [r.awayKitId] : [])))];
+  const [photos, paths, categories, boxes, inside, labels, loans, scans, kits] = await Promise.all([
     v.db
       .select({ id: attachment.id, itemId: attachment.itemId })
       .from(attachment)
@@ -620,7 +621,9 @@ export async function asListing<T extends typeof item.$inferSelect>(
       .where(and(eq(label.householdId, v.householdId), inList(label.itemId, ids))),
     openLoansFor(v, ids),
     sightingsOf(v, ids),
+    kitIds.length ? v.db.select({ id: tag.id, name: tag.name }).from(tag).where(and(eq(tag.householdId, v.householdId), inList(tag.id, kitIds))) : [],
   ]);
+  const kitName = new Map(kits.map((k) => [k.id, k.name]));
   const boxName = new Map(boxes.map((b) => [b.id, b.name]));
   const contentCount = new Map(inside.map((c) => [c.boxId, c.n]));
   const codeOf = new Map(labels.map((l) => [l.itemId, l.code]));
@@ -637,6 +640,9 @@ export async function asListing<T extends typeof item.$inferSelect>(
     loan: loans.has(r.id) ? (({ direction, person, since, dueOn }) => ({ direction, person, since, dueOn }))(loans.get(r.id)!) : null,
     lastScanned: scans.scanned.get(r.id) ?? null,
     lastSeen: scans.seen.get(r.id) ?? null,
+    away: r.awaySince
+      ? { since: r.awaySince.toISOString(), note: r.awayNote ?? null, kit: r.awayKitId && kitName.has(r.awayKitId) ? { id: r.awayKitId, name: kitName.get(r.awayKitId)! } : null }
+      : null,
   }));
 }
 

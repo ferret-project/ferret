@@ -168,7 +168,7 @@ const tagKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 export async function listTags(v: Caller): Promise<TagSummary[]> {
   const rows = await v.db
-    .select({ id: tag.id, name: tag.name, items: count(item.id) })
+    .select({ id: tag.id, name: tag.name, items: count(item.id), kit: tag.kit })
     .from(tag)
     .leftJoin(itemTag, eq(itemTag.tagId, tag.id))
     .leftJoin(item, and(eq(item.id, itemTag.itemId), isNull(item.deletedAt)))
@@ -232,6 +232,9 @@ export async function renameTag(v: Caller, id: string, name: string) {
       await v.db.insert(itemTag).values({ itemId, tagId: target.id, householdId: v.householdId }).onConflictDoNothing();
     }
     await v.db.delete(itemTag).where(eq(itemTag.tagId, id));
+    // Packed with the old one: packed with the one it became.
+    await v.db.update(item).set({ awayKitId: target.id }).where(and(eq(item.householdId, v.householdId), eq(item.awayKitId, id)));
+    if (current.kit && !target.kit) await v.db.update(tag).set({ kit: true, kitCheckedAt: current.kitCheckedAt }).where(eq(tag.id, target.id));
     await v.db.delete(tag).where(eq(tag.id, id));
   } else {
     await v.db.update(tag).set({ name: name.trim(), key: tagKey(name) }).where(eq(tag.id, id));
@@ -240,11 +243,24 @@ export async function renameTag(v: Caller, id: string, name: string) {
   return findTag(v, name);
 }
 
+/** Use a tag as a kit, or stop. Things packed with it stay away (they still are) until put back. */
+export async function setTagKit(v: Caller, id: string, kit: boolean) {
+  const [current] = await v.db.select().from(tag).where(and(eq(tag.id, id), eq(tag.householdId, v.householdId)));
+  if (!current) throw notFound("Tag");
+  if (current.kit !== kit) {
+    await v.db.update(tag).set({ kit }).where(eq(tag.id, id));
+    await logActivity(v, kit ? "kit.create" : "kit.delete", id, kit ? `Made ${current.name} a kit` : `${current.name} is no longer a kit`);
+  }
+  return { ...current, kit };
+}
+
 export async function deleteTag(v: Caller, id: string) {
   const [current] = await v.db.select().from(tag).where(and(eq(tag.id, id), eq(tag.householdId, v.householdId)));
   if (!current) throw notFound("Tag");
   const tagged = await v.db.select({ itemId: itemTag.itemId }).from(itemTag).where(eq(itemTag.tagId, id));
   await v.db.delete(itemTag).where(eq(itemTag.tagId, id));
+  // Things packed with it are still away — just not with a kit any more.
+  await v.db.update(item).set({ awayKitId: null }).where(and(eq(item.householdId, v.householdId), eq(item.awayKitId, id)));
   await v.db.delete(tag).where(eq(tag.id, id));
   await reindex(v, tagged.map((t) => t.itemId));
 }

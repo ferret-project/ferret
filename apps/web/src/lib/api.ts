@@ -1,5 +1,10 @@
 import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSheet, SigningKey, TaskVideo, VideoHit, ItemFuelEconomyStatus, FuelEconomyStatus, DiskSpaceEntry, UpdateStatus,
   ItemDraft,
+  Kit,
+  KitSummary,
+  KitPackInput,
+  KitUnpackInput,
+  KitCheckedInput,
   ReceiptLinesInput,
   ReceiptLinesKnown,
   ToConfirm,
@@ -609,6 +614,17 @@ export const api = {
   markSeen: (id: string) => request<{ confirmed: number }>(`/items/${id}/seen`, { method: "POST" }),
   /** "Can't find it". */
   markMissing: (id: string) => request<void>(`/items/${id}/missing`, { method: "POST" }),
+  /** Not where it belongs right now ("in the car") — a box with what's in it. */
+  markAway: (id: string, note: string | null) => request<{ away: number }>(`/items/${id}/away`, { method: "POST", body: JSON.stringify({ note }) }),
+  /** Put back: where it belongs again. */
+  putBack: (id: string) => request<{ back: number }>(`/items/${id}/away`, { method: "DELETE" }),
+  kits: () => request<{ data: KitSummary[] }>("/kits"),
+  kit: (id: string) => request<Kit>(`/kits/${encodeURIComponent(id)}`),
+  packKit: (id: string, input: KitPackInput) => request<Kit>(`/kits/${encodeURIComponent(id)}/pack`, { method: "POST", body: JSON.stringify(input) }),
+  unpackKit: (id: string, input: KitUnpackInput) => request<Kit>(`/kits/${encodeURIComponent(id)}/unpack`, { method: "POST", body: JSON.stringify(input) }),
+  kitChecked: (id: string, input: KitCheckedInput) => request<Kit>(`/kits/${encodeURIComponent(id)}/checked`, { method: "POST", body: JSON.stringify(input) }),
+  /** Use a tag as a kit, or stop. */
+  setTagKit: (id: string, kit: boolean) => request<{ id: string; kit: boolean }>(`/tags/${id}`, { method: "PATCH", body: JSON.stringify({ kit }) }),
   roomsToReview: () => request<{ data: RoomToReview[] }>("/room-reviews"),
   listRepairs: (itemId: string) => request<{ data: Repair[] }>(`/items/${itemId}/repairs`),
   createRepair: (itemId: string, input: RepairInput) => request<Repair>(`/items/${itemId}/repairs`, { method: "POST", body: JSON.stringify(input) }),

@@ -48,6 +48,7 @@ export async function loadSearchDoc(db: Db, itemId: string) {
       ? ((await db.select({ name: collection.name }).from(collection).where(eq(collection.id, it.collectionId)))[0]?.name ?? null)
       : null,
     tags: tags.map((t) => t.name),
+    awayKitName: it.awaySince && it.awayKitId ? ((await db.select({ name: tag.name }).from(tag).where(eq(tag.id, it.awayKitId)))[0]?.name ?? null) : null,
     boxName: box?.name ?? null,
     contents: contents.map((c) => c.name),
     labelCodes: codes.map((c) => c.code),
@@ -96,7 +97,7 @@ export async function locationPath(db: Db, locationId: string | null) {
 }
 
 /** The item's own fields and location, as lines of text. */
-export function itemFields({ item: it, locationPath, categoryPath, categoryFields, collectionName, tags, boxName, contents, labelCodes, warranties, currency }: SearchDoc) {
+export function itemFields({ item: it, locationPath, categoryPath, categoryFields, collectionName, tags, awayKitName, boxName, contents, labelCodes, warranties, currency }: SearchDoc) {
   const custom = Object.entries(it.customFields ?? {}).map(([key, value]) => {
     const field = categoryFields.find((f) => f.key === key);
     return `${field?.label ?? key}: ${value}${field?.unit ? ` ${field.unit}` : ""}`;
@@ -116,6 +117,8 @@ export function itemFields({ item: it, locationPath, categoryPath, categoryField
     // The site and label, not the whole address: "Link: Manual — dewalt.com".
     ...(it.links ?? []).map((l) => `Link: ${l.label ? `${l.label} — ` : ""}${new URL(l.url).hostname.replace(/^www\./, "")}`),
     locationPath && `Kept in: ${locationPath}`,
+    // Away from there right now (lib/away.ts): where it is instead — the answer to "where's the headlamp?".
+    it.awaySince && `Away from its place since ${it.awaySince.toISOString().slice(0, 10)}: ${[awayKitName && `packed for ${awayKitName}`, it.awayNote].filter(Boolean).join(", ") || "not where it's kept"}`,
     it.purchaseDate && `Purchased: ${it.purchaseDate}`,
     it.purchasePriceCents != null && `Price paid: ${formatMoney(it.purchasePriceCents, currency, { exact: true, locale: "en-US" })}`,
     // Dates, not "active/expired": the index shouldn't go stale as time passes.

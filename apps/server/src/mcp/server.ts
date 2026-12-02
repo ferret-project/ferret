@@ -59,9 +59,11 @@ import * as claims from "../lib/claims";
 import { itemParts } from "../lib/parts";
 import { markMissing, markSeen } from "../lib/sightings";
 import * as reviews from "../lib/room-reviews";
+import * as kits from "../lib/kits";
+import { markAway, markBack } from "../lib/away";
 import { itemLifespan, replacementForecast } from "../lib/lifespans";
 import * as repairs from "../lib/repairs";
-import type { RoomReview } from "@ferret/shared";
+import type { ItemListing, Kit, RoomReview } from "@ferret/shared";
 import { repairInput, repairPatch, reviewOutcomes } from "@ferret/shared";
 import type { FileStore } from "../lib/files";
 import * as upkeep from "../lib/maintenance";
@@ -187,7 +189,7 @@ function buildServer(v: McpCaller) {
         const itemClaims = await claims.listClaims(v, { itemId: id });
         const { parts } = await itemParts(v, id);
         return {
-          ...itemView(it, paths),
+          ...itemView({ ...it, away: listed?.away }, paths),
           // Its parts and supplies (items of their own, partOfItemId = this): stock and where to buy.
           parts: parts.length
             ? parts.map((p) => compact({ id: p.id, name: p.name, partNumber: p.model ?? undefined, quantity: p.quantity, onShoppingList: p.low || undefined, buyAt: p.link?.url, amazonCart: p.amazonCart ?? undefined, amazonSearch: p.amazonSearch ?? undefined, usedBy: p.task ?? undefined }))
@@ -776,6 +778,90 @@ function buildServer(v: McpCaller) {
           });
         }
         return compact({ ...reviewView(r), problems: problems.length ? problems : undefined });
+      }),
+  );
+
+  // ── Kits and away (lib/kits.ts, lib/away.ts) ──
+  const kitByName = async (name: string) => {
+    const t = await catalog.findTag(v, name);
+    if (!t?.kit) throw new HTTPException(404, { message: t ? `"${t.name}" is a tag but not a kit — the person can make it one on its page in Ferret (Use as a kit)` : `No kit called "${name}" (kits lists them)` });
+    return t;
+  };
+  const kitView = (k: Kit) =>
+    compact({
+      kit: k.name,
+      things: k.things,
+      packed: k.packed || undefined,
+      packedNote: k.packedNote ?? undefined,
+      lastChecked: k.checkedAt ?? undefined,
+      items: k.items.map((it) => compact({ id: it.id, name: it.name, belongsIn: [it.place, it.container?.name].filter(Boolean).join(" › ") || undefined, quantity: it.quantity > 1 ? it.quantity : undefined, box: it.isContainer ? { contents: it.contents } : undefined, packed: it.packed || undefined, away: !it.packed && it.away ? compact({ note: it.away.note, packedFor: it.away.kit?.name }) : undefined, missing: it.missingSince ? true : undefined })),
+      stillToGet: k.wanted.length ? k.wanted.map((it) => compact({ id: it.id, name: it.name, quantity: it.quantity > 1 ? it.quantity : undefined })) : undefined,
+    });
+
+  server.registerTool(
+    "kits",
+    {
+      title: "Kits",
+      description:
+        "Kits are tags used as kits: things that go together wherever each is kept — the camping gear, the emergency kit, the Christmas lights. Without kit: every kit with how many things, how many are packed and how many are still to get. With kit (its name): its things, where each belongs (belongsIn), which are packed, and what's still to get (wanted things with its tag, on the shopping list too). To pack or unpack use pack_kit / unpack_kit; to check it through, mark_seen each thing as the person confirms it. A tag becomes a kit on its page in Ferret (Use as a kit).",
+      inputSchema: z.object({ kit: z.string().trim().min(1).max(40).optional().describe("A kit's name; leave out to list them") }),
+      annotations: read,
+    },
+    async ({ kit }) =>
+      run(async () => {
+        if (!kit) return { kits: (await kits.listKits(v)).map((k) => compact({ kit: k.name, things: k.things, packed: k.packed || undefined, stillToGet: k.toGet || undefined, lastChecked: k.checkedAt ?? undefined })) };
+        return kitView(await kits.getKit(v, (await kitByName(kit)).id));
+      }),
+  );
+
+  server.registerTool(
+    "pack_kit",
+    {
+      title: "Pack a kit",
+      description:
+        "Packs a kit after the person says they've packed it (or some of it): each thing is marked away with the kit — its page, search and Ask then say it's packed rather than in its place, which stays where it belongs. A box packs what's in it too. itemIds: just these (from kits); leave out to pack everything not packed yet. note: what it's packed for (\"Yellowstone trip\"). Returns the kit.",
+      inputSchema: z.object({
+        kit: z.string().trim().min(1).max(40).describe("The kit's name"),
+        itemIds: z.array(z.string().min(1)).max(500).optional().describe("Only these things (ids from kits)"),
+        note: z.string().trim().max(200).optional().describe("What it's packed for, where it's going"),
+      }),
+      annotations: write,
+    },
+    async ({ kit, itemIds, note }) => run(async () => kitView(await kits.packKit(v, (await kitByName(kit)).id, { itemIds, note }))),
+  );
+
+  server.registerTool(
+    "unpack_kit",
+    {
+      title: "Unpack a kit",
+      description:
+        "Unpacks a kit after the person says it's put away: each thing is back where it belongs (no longer away). itemIds: just these; leave out for everything packed with the kit. Before they unpack, kits tells where each thing goes back (belongsIn). Returns the kit.",
+      inputSchema: z.object({
+        kit: z.string().trim().min(1).max(40).describe("The kit's name"),
+        itemIds: z.array(z.string().min(1)).max(500).optional().describe("Only these things (ids from kits)"),
+      }),
+      annotations: write,
+    },
+    async ({ kit, itemIds }) => run(async () => kitView(await kits.unpackKit(v, (await kitByName(kit)).id, { itemIds }))),
+  );
+
+  server.registerTool(
+    "set_away",
+    {
+      title: "Away from its place / put back",
+      description:
+        "Records that one thing isn't where it belongs right now — \"the ladder's at my brother's\" is a loan (save_loan) instead, but \"the cooler's in the car\", \"the projector is at the cabin\" is away: true with a note. Its place stays where it belongs, so away: false (Put back) means it's back there. A box takes what's in it along. For a whole kit use pack_kit / unpack_kit. Returns how many things changed.",
+      inputSchema: z.object({
+        id: z.string().min(1).describe("The item's id, from search_inventory or list_items"),
+        away: z.boolean().describe("true: not in its place right now; false: put back"),
+        note: z.string().trim().max(200).optional().describe("Where it is instead (\"in the car\")"),
+      }),
+      annotations: write,
+    },
+    async ({ id, away, note }) =>
+      run(async () => {
+        const it = await svc.getItem(v, id);
+        return away ? { name: it.name, away: await markAway(v, id, note ?? null) } : { name: it.name, putBack: await markBack(v, id) };
       }),
   );
 
@@ -1428,8 +1514,11 @@ async function run(fn: () => Promise<unknown>) {
 
 /** An item as Claude sees it: its own fields (no bookkeeping, no empty ones) and where it's kept. */
 function itemView(it: Record<string, unknown> & { locationId: string | null }, paths: Map<string, string>) {
-  const { householdId: _h, createdBy: _c, deletedAt: _d, indexedAt: _i, ...fields } = it;
-  return compact({ ...fields, location: it.locationId ? paths.get(it.locationId) : undefined });
+  const { householdId: _h, createdBy: _c, deletedAt: _d, indexedAt: _i, awaySince, awayNote, awayKitId: _k, away: listed, ...fields } = it;
+  // Away from its place (lib/away.ts): `location` is where it belongs and goes back; `away` is where it is instead.
+  const kit = (listed as ItemListing["away"] | undefined)?.kit?.name;
+  const away = awaySince ? compact({ since: awaySince instanceof Date ? awaySince.toISOString() : awaySince, note: awayNote as string | null, packedFor: kit }) : undefined;
+  return compact({ ...fields, location: it.locationId ? paths.get(it.locationId) : undefined, away });
 }
 
 /** Drops null, undefined and empty-string fields, to keep replies short. */

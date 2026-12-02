@@ -254,6 +254,13 @@ export const item = sqliteTable(
      * as owned. Cleared when it's found (seen again) or given up as lost (a disposition).
      */
     missingSince: integer("missing_since", { mode: "timestamp_ms" }),
+    /**
+     * Away from where it belongs (lib/away.ts): packed with a kit, "in the car", "at the cabin". Its place stays where it
+     * belongs — Put back (or unpacking its kit) clears these. `awayKitId`: the kit (a tag used as one) it was packed with.
+     */
+    awaySince: integer("away_since", { mode: "timestamp_ms" }),
+    awayNote: text("away_note"),
+    awayKitId: text("away_kit_id").references((): AnySQLiteColumn => tag.id, { onDelete: "set null" }),
     /** Last time the item was embedded for semantic search (null = never; stale if older than updatedAt). */
     indexedAt: integer("indexed_at", { mode: "timestamp_ms" }),
     ...timestamps,
@@ -289,7 +296,7 @@ export const importBatch = sqliteTable(
 /**
  * Free labels on items — "camping", "Christmas", "Grandma's china". A tag is
  * also a collection: it has its own page. `key` is the lowercased name, so
- * "Camping" and "camping" are one tag.
+ * "Camping" and "camping" are one tag. A tag can be used as a kit (`kit`).
  */
 export const tag = sqliteTable(
   "tag",
@@ -298,6 +305,10 @@ export const tag = sqliteTable(
     householdId: householdId(),
     name: text("name").notNull(),
     key: text("key").notNull(),
+    /** Used as a kit (lib/kits.ts): things that go together — Pack, Unpack, Check the kit. */
+    kit: integer("kit", { mode: "boolean" }).notNull().default(false),
+    /** When the kit was last checked through. */
+    kitCheckedAt: integer("kit_checked_at", { mode: "timestamp_ms" }),
     createdAt: timestamps.createdAt,
   },
   (t) => [uniqueIndex("tag_household_key_idx").on(t.householdId, t.key)],

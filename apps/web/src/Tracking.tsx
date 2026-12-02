@@ -12,7 +12,8 @@ import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
 import { useCanEdit } from "./lib/auth";
 import { lastSeenText, whenAgo } from "./lib/last-scanned";
-import { itemHref, MISPLACED_HREF, REVIEW_HREF, reviewHref } from "./lib/route";
+import { itemHref, kitHref, MISPLACED_HREF, REVIEW_HREF, reviewHref } from "./lib/route";
+import { awayText } from "./Kits";
 import { DialogActions, Modal } from "./Modal";
 import { TopBar } from "./Nav";
 import { t, ph, plural, msg } from "@lingui/core/macro";
@@ -67,6 +68,7 @@ export function SeenLine({ item, householdId }: { item: ItemListing; householdId
   const refresh = useRefreshTracking(householdId);
   const seen = useMutation({ mutationFn: () => api.markSeen(item.id), onSuccess: refresh });
   const missing = useMutation({ mutationFn: () => api.markMissing(item.id), onSuccess: refresh });
+  const [away, setAway] = useState(false);
   const text = lastSeenText(item.lastSeen);
   // Seen just now: say so rather than offering it again.
   const justNow = item.lastSeen && Date.now() - new Date(item.lastSeen.at).getTime() < 60_000;
@@ -87,8 +89,14 @@ export function SeenLine({ item, householdId }: { item: ItemListing; householdId
           <button type="button" className="tap link link-hover" disabled={missing.isPending} onClick={() => missing.mutate()}>
             <Trans>Can't find it</Trans>
           </button>
+          {!item.away && !item.loan && (
+            <button type="button" className="tap link link-hover" onClick={() => setAway(true)}>
+              <Trans>Away for now…</Trans>
+            </button>
+          )}
         </>
       )}
+      {away && <AwayDialog item={item} householdId={householdId} onClose={() => setAway(false)} />}
       {(seen.isError || missing.isError) && <span className="w-full text-error">{(seen.error ?? missing.error)!.message}</span>}
     </div>
   );
@@ -123,6 +131,91 @@ export function MissingBanner({ item, householdId }: { item: ItemListing; househ
       {found.isError && <p className="w-full text-sm text-error">{found.error.message}</p>}
       {lost && <GoneDialog item={item} householdId={householdId} initial="lost" onClose={() => setLost(false)} onDone={() => void refresh()} />}
     </div>
+  );
+}
+
+/** Away from where it belongs (packed with a kit, "in the car"): where it is instead, where it goes back, Put back. */
+export function AwayBanner({ item, householdId }: { item: ItemListing; householdId: string }) {
+  const canEdit = useCanEdit(householdId);
+  const refresh = useRefreshTracking(householdId);
+  const qc = useQueryClient();
+  const back = useMutation({
+    mutationFn: () => api.putBack(item.id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["kits", householdId] });
+      void qc.invalidateQueries({ queryKey: ["kit", householdId] });
+      void refresh();
+    },
+  });
+  if (!item.away || item.disposition) return null;
+  const where = [item.place, item.container?.name].filter(Boolean).join(" › ");
+  const since = formatDay(item.away.since);
+  return (
+    <div className="alert alert-soft alert-info flex flex-wrap items-center gap-3" role="status">
+      <span className={`${item.away.kit ? "icon-[tabler--backpack]" : "icon-[tabler--route]"} size-6 shrink-0`} />
+      <div className="min-w-0 flex-1 basis-48">
+        <p className="font-medium">
+          {awayText(item.away)} <span className="font-normal text-base-content/70"><Trans>since {since}</Trans></span>
+        </p>
+        <p className="text-sm">
+          {where ? <Trans>It goes back in {where}.</Trans> : <Trans>It has no place set to go back to.</Trans>}
+          {item.away.kit && (
+            <>
+              {" "}
+              <a href={kitHref(item.away.kit.id)} className="link link-hover"><Trans>Open the kit</Trans></a>
+            </>
+          )}
+        </p>
+      </div>
+      {canEdit && (
+        <button type="button" className="btn btn-primary btn-sm" disabled={back.isPending} onClick={() => back.mutate()}>
+          <span className="icon-[tabler--arrow-back-up] size-4" />
+          <Trans>Put back</Trans>
+        </button>
+      )}
+      {back.isError && <p className="w-full text-sm text-error">{back.error.message}</p>}
+    </div>
+  );
+}
+
+/** "Away for now…": where it is instead — its place stays where it goes back. */
+function AwayDialog({ item, householdId, onClose }: { item: ItemListing; householdId: string; onClose: () => void }) {
+  const refresh = useRefreshTracking(householdId);
+  const [note, setNote] = useState("");
+  const save = useMutation({
+    mutationFn: () => api.markAway(item.id, note.trim() || null),
+    onSuccess: () => {
+      void refresh();
+      onClose();
+    },
+  });
+  return (
+    <Modal id="item-away" title={t`Where is ${ph({ name: item.name })} for now?`} onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium"><Trans>Where it is</Trans></span>
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t`In the car`} maxLength={200} autoFocus />
+        </label>
+        <p className="text-sm text-base-content/70">
+          <Trans>It shows as away until you put it back — its place stays where it belongs. Lent to someone? Use Lend or borrow… instead.</Trans>
+        </p>
+        {save.isError && <p className="text-sm text-error">{save.error.message}</p>}
+        <DialogActions>
+          <button type="button" className="btn btn-text" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={save.isPending}>
+            <Trans>Mark as away</Trans>
+          </button>
+        </DialogActions>
+      </form>
+    </Modal>
   );
 }
 

@@ -11,8 +11,8 @@ import { addDays, barcodeVariants } from "@ferret/shared";
 import { amazonProductOf, amazonSearchUrl, isPairingPayload, labelCodeIn } from "@ferret/shared/utils";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { item, label, ownLabel, stockMovement, stockRule, user } from "../db/schema";
-import { type Caller, asListing, itemScope, logActivity, notFound } from "./inventory";
+import { item, itemTag, label, ownLabel, stockMovement, stockRule, tag, user } from "../db/schema";
+import { type Caller, asListing, itemScope, logActivity, notFound, updateItem } from "./inventory";
 import type { FileStore } from "./files";
 import { normalizeCode } from "./labels";
 import { findPairing } from "./pairing";
@@ -62,6 +62,14 @@ export async function itemsWithCode(v: Caller, raw: string): Promise<ScanCandida
  * two people scan at once: the update only lands on the count it read, else it reads again.
  */
 export async function adjustStock(v: Caller, itemId: string, delta: number, reason: Reason, note?: string | null, clientId?: string) {
+  // Bought something still to get (a wanted thing — a kit's piece on the Shopping list): it's yours now, that many.
+  if (delta > 0) {
+    const [wanted] = await v.db.select({ id: item.id }).from(item).where(and(eq(item.id, itemId), itemScope(v, { wanted: "only" })));
+    if (wanted) {
+      await updateItem(v, itemId, { wanted: false, quantity: delta });
+      return { quantity: delta, applied: delta, movementId: null as string | null };
+    }
+  }
   for (let attempt = 0; attempt < 5; attempt++) {
     const [current] = await v.db.select({ quantity: item.quantity, name: item.name }).from(item).where(and(eq(item.id, itemId), itemScope(v)));
     if (!current) throw notFound("Item");
@@ -317,6 +325,21 @@ export async function shoppingList(v: Caller): Promise<ShoppingList> {
         .where(and(eq(stockRule.householdId, v.householdId), eq(stockRule.behaviour, "restock"), inList(stockRule.itemId, rows.map((r) => r.id))))
     : [];
   const amazon = await householdAmazon(v.db, v.householdId);
+  // Still to get for a kit: wanted things with a kit's tag (lib/kits.ts).
+  const kitWanted = await v.db
+    .select({ item, kit: tag.name })
+    .from(item)
+    .innerJoin(itemTag, eq(itemTag.itemId, item.id))
+    .innerJoin(tag, and(eq(tag.id, itemTag.tagId), eq(tag.kit, true)))
+    .where(itemScope(v, { wanted: "only" }))
+    .orderBy(tag.name);
+  const forKit = new Map<string, string>();
+  for (const k of kitWanted) {
+    if (forKit.has(k.item.id)) continue;
+    forKit.set(k.item.id, k.kit);
+    rows.push(k.item);
+  }
+
   const items: ShoppingItem[] = (await asListing(v, rows))
     .map((r) => {
       const need = needs.find((n) => n.part.id === r.id);
@@ -334,6 +357,7 @@ export async function shoppingList(v: Caller): Promise<ShoppingList> {
         unitCents: r.purchasePriceCents ?? r.valueCents ?? null,
         amazon: amazonProductOf(r.links),
         amazonSearch: amazonProductOf(r.links) ? null : amazonSearchUrl(r, amazon.site),
+        ...(forKit.has(r.id) ? { quantity: 0, minQuantity: null, buy: Math.max(1, r.quantity), forKit: forKit.get(r.id)! } : {}),
       };
     })
     .sort((a, b) => Number(b.quantity === 0) - Number(a.quantity === 0) || a.name.localeCompare(b.name));
@@ -345,6 +369,6 @@ export function shoppingText(items: ShoppingItem[]) {
   if (!items.length) return "Nothing to buy.";
   return [
     "Shopping list",
-    ...items.map((i) => `- ${i.name}${i.buy > 1 ? ` ×${i.buy}` : ""} (${i.quantity === 0 ? "none left" : `${i.quantity} left`}${i.forTask ? ` — for ${i.forTask}` : ""})`),
+    ...items.map((i) => `- ${i.name}${i.buy > 1 ? ` ×${i.buy}` : ""} (${i.forKit ? `for ${i.forKit}` : i.quantity === 0 ? "none left" : `${i.quantity} left`}${i.forTask ? ` — for ${i.forTask}` : ""})`),
   ].join("\n");
 }

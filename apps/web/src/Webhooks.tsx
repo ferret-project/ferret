@@ -25,6 +25,8 @@ const EVENT_GROUPS: { label: MessageDescriptor; events: { event: WebhookEvent; l
       { event: "item.deleted", label: msg`A thing is deleted` },
       { event: "items.imported", label: msg`Things are imported` },
       { event: "stock.low", label: msg`Something runs low (onto the shopping list)` },
+      { event: "kit.packed", label: msg`A kit is packed (some or all of it)` },
+      { event: "kit.unpacked", label: msg`A kit is unpacked (some or all of it)` },
     ],
   },
   {

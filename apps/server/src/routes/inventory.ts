@@ -32,6 +32,10 @@ import { fileOwnerQuery, usageReadingInput, itemsBulk, reviewItemBody, repairInp
   warrantyPatch,
   dashboardLayout,
   sheetPartsFrom,
+  awayInput,
+  kitPackInput,
+  kitUnpackInput,
+  kitCheckedInput,
 } from "@ferret/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
@@ -56,6 +60,8 @@ import { sniffContentType } from "../lib/sniff";
 import { isServerAdmin } from "../lib/server-admin";
 import { itemHistory } from "../lib/history";
 import { markMissing, markSeen } from "../lib/sightings";
+import { markAway, markBack } from "../lib/away";
+import { getKit, kitChecked, listKits, packKit, unpackKit } from "../lib/kits";
 import { itemLifespan, replacementForecast } from "../lib/lifespans";
 import * as repairs from "../lib/repairs";
 import { repairGuideFor } from "../lib/repair-guides";
@@ -120,6 +126,8 @@ inventory.use("/attachments/*", requireUser, requireHousehold);
 inventory.use("/usage/*", requireUser, requireHousehold);
 inventory.use("/room-reviews/*", requireUser, requireHousehold);
 inventory.use("/room-reviews", requireUser, requireHousehold);
+inventory.use("/kits/*", requireUser, requireHousehold);
+inventory.use("/kits", requireUser, requireHousehold);
 inventory.use("/replacements", requireUser, requireHousehold);
 inventory.use("/recently-viewed", requireUser, requireHousehold);
 inventory.use("/dashboard-layout", requireUser, requireHousehold);
@@ -266,6 +274,19 @@ inventory.post("/items/:id/missing", requireWriter, async (c) => {
   await markMissing(callerOf(c), c.req.param("id"));
   return c.body(null, 204);
 });
+// ── Away and kits (lib/away.ts, lib/kits.ts) ────────────────────────────────────────────────────────────
+/** Not where it belongs right now ("in the car") — a box with everything in it. */
+inventory.post("/items/:id/away", requireWriter, async (c) => {
+  const { note } = await body(c.req.raw, awayInput);
+  return c.json({ away: await markAway(callerOf(c), c.req.param("id"), note ?? null) });
+});
+/** Put back: where it belongs again. */
+inventory.delete("/items/:id/away", requireWriter, async (c) => c.json({ back: await markBack(callerOf(c), c.req.param("id")) }));
+inventory.get("/kits", async (c) => c.json({ data: await listKits(callerOf(c)) }));
+inventory.get("/kits/:id", async (c) => c.json(await getKit(callerOf(c), c.req.param("id"))));
+inventory.post("/kits/:id/pack", requireWriter, async (c) => c.json(await packKit(callerOf(c), c.req.param("id"), await body(c.req.raw, kitPackInput))));
+inventory.post("/kits/:id/unpack", requireWriter, async (c) => c.json(await unpackKit(callerOf(c), c.req.param("id"), await body(c.req.raw, kitUnpackInput))));
+inventory.post("/kits/:id/checked", requireWriter, async (c) => c.json(await kitChecked(callerOf(c), c.req.param("id"), await body(c.req.raw, kitCheckedInput))));
 // ── Recently viewed (lib/recently-viewed.ts): each person's own, for the dashboard ──────────────────────────
 /** A thing's page opened: viewers too (it changes nothing of the household's). */
 inventory.post("/items/:id/viewed", async (c) => {

@@ -48,6 +48,7 @@ Counts never go below 0: if there's none left, the scan says so and changes noth
 - anything at or below its **Keep at least** — set it on the Stock card (*keep at least 2 furnace filters*). Leave it
   blank to list it only when it runs out.
 - parts that [maintenance](./maintenance#parts-it-uses) due in the next month needs and there aren't enough of.
+- what a [kit](./kits#still-to-get) still needs. **Bought** makes it yours, already in the kit.
 
 Run-out things come first. Each shows how many are left and how many to buy — a suggestion (a restock barcode's pack
 size, or enough to get back above the minimum) you can change with **−** and **+**. In the shop, tick things as they go

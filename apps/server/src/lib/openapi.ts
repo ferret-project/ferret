@@ -80,6 +80,11 @@ import {
   repairInput,
   repairPatch,
   dashboardLayout,
+  tagPatch,
+  awayInput,
+  kitPackInput,
+  kitUnpackInput,
+  kitCheckedInput,
 } from "@ferret/shared";
 import { z } from "zod";
 import { BROWSER_EVENTS } from "./analytics";
@@ -169,6 +174,13 @@ export const OPERATIONS: Operation[] = [
   { method: "post", path: "/room-reviews/{locationId}", tag: "Room reviews", summary: "Start a review of a place (or carry on the one under way)", writes: true, returns: "RoomReview" },
   { method: "post", path: "/room-reviews/{locationId}/items/{itemId}", tag: "Room reviews", summary: "What the review found: here (seen), moved (locationId: where to), gone (after setting its disposition), missing", body: reviewItemBody, writes: true, returns: "RoomReview" },
   { method: "post", path: "/room-reviews/{locationId}/finish", tag: "Room reviews", summary: "Finish the review: the place's \"last reviewed\", and a line in recent changes", writes: true, returns: "RoomReview" },
+  { method: "post", path: "/items/{id}/away", tag: "Kits & away", summary: "Not where it belongs right now (\"in the car\"), with a note; a box takes what's in it along. Its place stays where it goes back", body: awayInput, writes: true, returns: "{ away: number }" },
+  { method: "delete", path: "/items/{id}/away", tag: "Kits & away", summary: "Put back: where it belongs again (a box with what's in it)", writes: true, returns: "{ back: number }" },
+  { method: "get", path: "/kits", tag: "Kits & away", summary: "Kits (tags used as kits): how many things, how many packed, how many still to get", returns: "{ data: KitSummary[] }" },
+  { method: "get", path: "/kits/{id}", tag: "Kits & away", summary: "One kit: its things with where each belongs and whether it's packed, and what's still to get", returns: "Kit" },
+  { method: "post", path: "/kits/{id}/pack", tag: "Kits & away", summary: "Pack these things (none: everything not packed yet) — each is away with the kit, with an optional note", body: kitPackInput, writes: true, returns: "Kit" },
+  { method: "post", path: "/kits/{id}/unpack", tag: "Kits & away", summary: "Unpack these things (none: everything packed with the kit) — each back where it belongs", body: kitUnpackInput, writes: true, returns: "Kit" },
+  { method: "post", path: "/kits/{id}/checked", tag: "Kits & away", summary: "A check of the kit finished (each thing marked with /items/{id}/seen or /missing as it was ticked)", body: kitCheckedInput, writes: true, returns: "Kit" },
   { method: "post", path: "/items/{id}/videos", status: 201, tag: "Items", summary: "Add a how-to video to a thing from a YouTube link (the same video twice is the one already there); GET /items/{id} lists them as `videos`", body: taskVideoInput, writes: true, returns: "TaskVideo" },
   { method: "delete", path: "/items/{id}/videos/{videoId}", tag: "Items", summary: "Remove a how-to video from a thing (`videoId` is the video's own id)", writes: true, returns: "{ ok: true }" },
   { method: "get", path: "/items/{id}/history", tag: "Items", summary: "What happened to an item, newest first: added, edits (what changed), moves, photos, warranties, maintenance, stock (?limit=, ?offset=)", returns: "{ data: ItemHistoryEntry[], more }" },
@@ -317,7 +329,7 @@ export const OPERATIONS: Operation[] = [
   { method: "patch", path: "/categories/{id}", tag: "Categories & tags", summary: "Rename, move or change fields", body: categoryPatch, writes: true },
   { method: "delete", path: "/categories/{id}", tag: "Categories & tags", summary: "Remove a category", description: "Its items and subcategories move up a level.", writes: true },
   { method: "get", path: "/tags", tag: "Categories & tags", summary: "Tags with item counts", returns: "{ data: TagSummary[] }" },
-  { method: "patch", path: "/tags/{id}", tag: "Categories & tags", summary: "Rename a tag (onto another = merge)", body: z.object({ name: z.string().min(1).max(40) }), writes: true },
+  { method: "patch", path: "/tags/{id}", tag: "Categories & tags", summary: "Rename a tag (onto another = merge), or use it as a kit (kit: true)", body: tagPatch, writes: true, returns: "Tag" },
   { method: "delete", path: "/tags/{id}", tag: "Categories & tags", summary: "Remove a tag", writes: true },
 
   // ── Warranties ─────────────────────────────────────────────────────────────

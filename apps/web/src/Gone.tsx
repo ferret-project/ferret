@@ -42,7 +42,7 @@ export function useRefreshAll(householdId: string) {
   const qc = useQueryClient();
   return () =>
     Promise.all(
-      ["item", "items", "places", "overview", "attention", "maintenance", "shopping", "categories", "tags", "past"].map((k) =>
+      ["item", "items", "places", "overview", "attention", "maintenance", "shopping", "categories", "tags", "past", "kits", "kit"].map((k) =>
         qc.invalidateQueries({ queryKey: [k, householdId] }),
       ),
     );

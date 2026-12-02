@@ -124,6 +124,11 @@ async function annHousehold() {
   // A review of the shelf under way, its toolbox checked (lib/room-reviews.ts).
   await make("POST", `/api/v1/room-reviews/${shelf.id}`);
   await make("POST", `/api/v1/room-reviews/${shelf.id}/items/${box.id}`, { outcome: "here" });
+  // A kit (a tag used as one), packed — and a thing away from its place.
+  const secretTag = (await make<{ data: { id: string; name: string }[] }>("GET", "/api/v1/tags")).data.find((g) => g.name.startsWith(SECRET))!;
+  await make("PATCH", `/api/v1/tags/${secretTag.id}`, { kit: true });
+  await make("POST", `/api/v1/kits/${secretTag.id}/pack`, { note: `${SECRET} trip` });
+  await make("POST", `/api/v1/items/${filters.id}/away`, { note: `${SECRET} car` });
 
   const deliveries = await make<{ data: { id: string }[] }>("GET", `/api/v1/webhooks/${hook.id}/deliveries`);
   // Ann's id for each kind of thing, by the path segment before it.
@@ -156,6 +161,7 @@ async function annHousehold() {
     webhooks: hook.id,
     "paperless/documents": "41",
     inbox: waiting.id,
+    kits: tags.data.find((g) => g.name.startsWith(SECRET))!.id,
   };
   const params: Record<string, string> = { ruleId: rule.id, pairingId: pairing.id, code: codes[0]!, n: "0", name: "x", locationId: shelf.id, itemId: box.id, deliveryId: deliveries.data[0]!.id, videoId: video.id };
   // What Bob sends with every write: plausible fields of his own, then the same with one of Ann's things in each
@@ -195,6 +201,7 @@ async function annHousehold() {
     batchId: batch.batchId,
     warrantyId: warranty.id,
     ids: [drill.id, box.id],
+    itemIds: [drill.id, box.id],
     code: codes[0],
     // (Tags are by name in each household: a name Bob types is his own tag, not a way to Ann's.)
   };

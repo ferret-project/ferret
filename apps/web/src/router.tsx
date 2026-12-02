@@ -29,6 +29,7 @@ import { Duplicates } from "./Duplicates";
 import { PaperlessInbox } from "./Paperless";
 import { Inbox } from "./Inbox";
 import { Misplaced, RoomReviewScreen, RoomsToReview } from "./Tracking";
+import { KitScreen, Kits } from "./Kits";
 import { Replacements } from "./Replacements";
 import { Coverage } from "./PayOff";
 import { ItemPage } from "./ItemPage";
@@ -308,6 +309,15 @@ const reviewRoute = createRoute({
     return <RoomReviewScreen key={locationId} householdId={useHousehold().householdId} locationId={locationId} />;
   },
 });
+const kitRoute = createRoute({
+  getParentRoute: () => screensRoute,
+  path: "kits/$id",
+  staticData: { name: "kit" },
+  component: function KitRoute() {
+    const { id } = kitRoute.useParams();
+    return <KitScreen key={id} householdId={useHousehold().householdId} id={id} />;
+  },
+});
 const walkthroughRoomRoute = createRoute({
   getParentRoute: () => screensRoute,
   path: "walkthrough/$locationId",
@@ -474,6 +484,7 @@ const routeTree = rootRoute.addChildren([
     walkthroughRoomRoute,
     walkthroughReviewRoute,
     reviewRoute,
+    kitRoute,
     ...importRoutes,
     screen("places", "places", Places),
     screen("categories", "categories", ({ householdId }) => <Categories householdId={householdId} />),
@@ -491,6 +502,7 @@ const routeTree = rootRoute.addChildren([
     screen("inbox", "inbox", ({ householdId }) => <Inbox householdId={householdId} />),
     screen("review", "reviews", ({ householdId }) => <RoomsToReview householdId={householdId} />),
     screen("misplaced", "misplaced", ({ householdId }) => <Misplaced householdId={householdId} />),
+    screen("kits", "kits", ({ householdId }) => <Kits householdId={householdId} />),
     screen("replacements", "replacements", ({ householdId }) => <Replacements householdId={householdId} />),
     screen("ai-filled", "ai-filled", ({ householdId }) => <AiFilled householdId={householdId} />),
     screen("to-confirm", "to-confirm", ({ householdId }) => <ToConfirm householdId={householdId} />),
