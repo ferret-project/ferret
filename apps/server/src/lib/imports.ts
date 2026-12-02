@@ -183,8 +183,9 @@ export async function importItems(v: Caller, input: ImportInput): Promise<Import
     }
     if (!row.place || !propertyRow) return null;
     let path = splitPath(row.place);
-    // Ferret's own export starts with the property ("Highland House › Garage").
-    if (path.length > 1 && same(path[0]!, propertyRow.name)) path = path.slice(1);
+    // Ferret's own export starts with the property ("Highland House › Garage"): a thing from a Ferret ZIP always does,
+    // whatever the property it's going into is called (Home's garage into Stanton House is Stanton House › Garage).
+    if (path.length > 1 && (input.source === "ferret" || same(path[0]!, propertyRow.name))) path = path.slice(1);
     if (!path.length) return null;
     const k = path.join("\u0000").toLowerCase();
     if (!placeCache.has(k)) {

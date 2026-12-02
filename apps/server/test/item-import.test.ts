@@ -149,6 +149,11 @@ describe("importing a thing exported from Ferret", () => {
     const copy = await json<ItemListing>(bob.as(`/api/v1/items/${((await res.json()) as ItemImportResult).itemId}`));
     // No property of that name here and none chosen: it comes in without a place.
     expect(copy).toMatchObject({ name: "Cordless drill", place: null });
+    // Into a property of another name: its rooms go there, without the old property's name as a place.
+    const cabin = await json<{ id: string }>(bob.as("/api/v1/properties", { method: "POST", body: JSON.stringify({ name: "Stanton House" }) }));
+    const placed = await post(bob.as, `/api/v1/import/item?anyway=true&propertyId=${cabin.id}`, zip);
+    const there = await json<ItemListing>(bob.as(`/api/v1/items/${((await placed.json()) as ItemImportResult).itemId}`));
+    expect(there.place).toBe("Stanton House › Garage");
   });
 
   it("a changed file: says which, and still imports when the person says so", async () => {
