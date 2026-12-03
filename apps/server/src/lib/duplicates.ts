@@ -6,7 +6,8 @@
  * Nothing is merged by itself. "Not a duplicate" is remembered. Merging moves everything that points at the merged
  * item (photos, documents, warranties, maintenance, loans, stock, labels, history…) onto the one kept — found from the
  * schema's foreign keys, so a new table pointing at items is covered — and sends the other to Recently deleted with
- * `mergedIntoId`, so old links lead to the one kept. Never across households.
+ * `mergedIntoId`, so old links lead to the one kept; a Home Assistant device link goes along to the one kept. Never
+ * across households.
  */
 import type { DuplicatePair, DuplicateSide, ItemPatch, MergeInput } from "@ferret/shared";
 import { and, eq, getTableColumns, is, isNull, or, sql } from "drizzle-orm";
@@ -277,6 +278,10 @@ export async function mergeItems(v: Caller, intoId: string, input: MergeInput) {
   await v.db.delete(itemTag).where(and(eq(itemTag.householdId, v.householdId), eq(itemTag.itemId, from.id)));
 
   await updateItem(v, into.id, patch as ItemPatch, (name) => `Merged ${from.name} into ${name}`);
+  // Home Assistant's device: the one kept is that device now, so the next import says "In Ferret" instead of offering it again.
+  if (!into.haDeviceId && from.haDeviceId) {
+    await v.db.update(item).set({ haDeviceId: from.haDeviceId, haSnapshot: from.haSnapshot }).where(and(eq(item.id, into.id), eq(item.householdId, v.householdId)));
+  }
   await v.db.update(item).set({ deletedAt: new Date(), mergedIntoId: into.id }).where(and(eq(item.id, from.id), eq(item.householdId, v.householdId)));
   await logActivity(v, "item.merge", from.id, `Merged into ${into.name}`, from.id);
   await itemChanged(v, from.id); // out of search

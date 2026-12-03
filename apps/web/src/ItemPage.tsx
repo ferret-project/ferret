@@ -67,6 +67,7 @@ import { ItemHistory } from "./History";
 import { LoanCard } from "./Loans";
 import { RecallCard } from "./PayOff";
 import { GoneBanner, GoneDialog } from "./Gone";
+import { MergeWith } from "./Duplicates";
 import { CapturedPhoto, PhotoCrop } from "./PhotoCrop";
 import { t, ph, plural } from "@lingui/core/macro";
 import { conditionPhrase } from "./lib/words";
@@ -164,6 +165,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
   const [editing, setEditing] = useState(false);
   // "Add another like this" (the editor's copy mode): from the page, or from the note after a barcode scan opened it.
   const [copying, setCopying] = useState<"app" | "scan" | null>(null);
+  const [mergingWith, setMergingWith] = useState(false);
   const [scannedHere, setScannedHere] = useState(() => wasJustScanned(itemId));
   useEffect(() => setScannedHere(wasJustScanned(itemId)), [itemId]);
   // Search inside this item (ItemSearch.tsx): from the top bar's search, `/` or ⌘K; closed when another item opens.
@@ -342,6 +344,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
           onClose={() => setCopying(null)}
         />
       )}
+      {mergingWith && <MergeWith householdId={householdId} item={item.data} onClose={() => setMergingWith(false)} />}
       {/* Search inside this item: its documents, photos' text, warranties, notes — and asking about it. */}
       {searching && <ItemSearch itemId={itemId} itemName={item.data.name} householdId={householdId} onClose={() => setSearching(false)} />}
       {/* ① Details */}
@@ -457,6 +460,13 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
             <button type="button" className="tap link link-hover text-primary flex items-center gap-1 self-start text-sm" onClick={() => setCopying("app")}>
               <span className="icon-[tabler--copy-plus] size-4 shrink-0" />
               <Trans>Have another one? Add another like this</Trans>
+            </button>
+          )}
+          {canEdit && (
+            // The same thing twice (added by hand, then imported from Home Assistant): merge it with the other one.
+            <button type="button" className="tap link link-hover text-primary flex items-center gap-1 self-start text-sm" onClick={() => setMergingWith(true)}>
+              <span className="icon-[tabler--arrow-merge] size-4 shrink-0" />
+              <Trans>In Ferret twice? Merge with…</Trans>
             </button>
           )}
           <SeenLine item={item.data} householdId={householdId} />

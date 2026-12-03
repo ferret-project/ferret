@@ -2,11 +2,13 @@
  * #/duplicates — Possible duplicates (server: lib/duplicates.ts): pairs with the same serial number, the same barcode
  * and name, or descriptions that read nearly the same. Each pair side by side; "Merge…" compares them field by field,
  * picks what to keep, and moves everything onto one (the other goes to Recently deleted). "Not a duplicate" is
- * remembered. Nothing is merged by itself.
+ * remembered. Nothing is merged by itself. "Merge with…" on a thing's page (MergeWith) picks the other one by hand,
+ * for the same thing twice that this list doesn't spot (a device from Home Assistant named differently).
  */
 import type { DuplicatePair, DuplicateSide, ItemListing } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { ItemPicker, type Choice } from "./Combobox";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
 import { useCanEdit } from "./lib/auth";
@@ -83,7 +85,8 @@ export function Duplicates({ householdId }: { householdId: string }) {
       </main>
       {merging && (
         <MergeDialog
-          pair={merging}
+          a={merging.a}
+          b={merging.b}
           onClose={() => setMerging(null)}
           onMerged={() => {
             setMerging(null);
@@ -136,7 +139,12 @@ const FIELDS: { key: keyof ItemListing; label: MessageDescriptor; show?: (v: unk
 /** The server's names for the fields where a place or category is shown by name. */
 const SERVER_FIELD: Partial<Record<keyof ItemListing, string>> = { place: "locationId", category: "categoryId" };
 
-function MergeDialog({ pair, onClose, onMerged }: { pair: DuplicatePair; onClose: () => void; onMerged: () => void }) {
+/** One of the two in the merge dialog: enough to name it and say when it was added. */
+type MergeSide = Pick<DuplicateSide, "id" | "name" | "createdAt">;
+
+/** Merge two things (from a pair here, or "Merge with…" on a thing's page); `onMerged` gets the one kept. */
+export function MergeDialog({ a: sideA, b: sideB, onClose, onMerged }: { a: MergeSide; b: MergeSide; onClose: () => void; onMerged: (keptId: string) => void }) {
+  const pair = { a: sideA, b: sideB };
   const a = useQuery({ queryKey: ["item-for-merge", pair.a.id], queryFn: () => api.getItem(pair.a.id) });
   const b = useQuery({ queryKey: ["item-for-merge", pair.b.id], queryFn: () => api.getItem(pair.b.id) });
   // The one kept: the older by default (its links and labels have been around longest).
@@ -147,7 +155,7 @@ function MergeDialog({ pair, onClose, onMerged }: { pair: DuplicatePair; onClose
       const [into, from] = keep === "a" ? [pair.a.id, pair.b.id] : [pair.b.id, pair.a.id];
       return api.mergeItems(into, { from, take: [...take].map((k) => SERVER_FIELD[k as keyof ItemListing] ?? k) });
     },
-    onSuccess: onMerged,
+    onSuccess: (kept) => onMerged(kept.id),
   });
   const kept = keep === "a" ? a.data : b.data;
   const other = keep === "a" ? b.data : a.data;
@@ -221,6 +229,50 @@ function MergeDialog({ pair, onClose, onMerged }: { pair: DuplicatePair; onClose
           </DialogActions>
         </div>
       )}
+    </Modal>
+  );
+}
+
+/** "Merge with…" from a thing's page: pick the other one, then the same dialog as a pair here. */
+export function MergeWith({ householdId, item, onClose }: { householdId: string; item: MergeSide; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [other, setOther] = useState<Choice | null>(null);
+  const picked = useQuery({ queryKey: ["item-for-merge", other?.id], queryFn: () => api.getItem(other!.id), enabled: Boolean(other) });
+  if (other && picked.data) {
+    return (
+      <MergeDialog
+        a={item}
+        b={picked.data}
+        onClose={onClose}
+        onMerged={(keptId) => {
+          onClose();
+          // Its photos, files, warranties, history… all moved. Off to the kept one if it's the other: this page's own
+          // queries are only marked stale (refetched now they'd say the merged one is gone).
+          if (keptId === item.id) void qc.invalidateQueries();
+          else {
+            void qc.invalidateQueries({ refetchType: "none" });
+            window.location.hash = itemHref(keptId);
+          }
+        }}
+      />
+    );
+  }
+  return (
+    <Modal id="merge-with" title={t`Merge with…`} onClose={onClose}>
+      {/* Room below the picker for its list of matches. */}
+      <div className="flex min-h-80 flex-col gap-4">
+        <p className="text-sm text-base-content/80">
+          <Trans>Is {ph({ name: item.name })} in Ferret twice? Pick the other one, then choose which to keep.</Trans>
+        </p>
+        <ItemPicker householdId={householdId} id="merge-with-other" name="other" label={t`The other one`} value={other} onChange={setOther} exclude={[item.id]} />
+        {other && picked.isPending && <span className="loading loading-spinner mx-auto block text-primary" />}
+        {picked.isError && <div className="alert alert-soft alert-error">{picked.error.message}</div>}
+        <DialogActions>
+          <button type="button" className="btn btn-text" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </button>
+        </DialogActions>
+      </div>
     </Modal>
   );
 }

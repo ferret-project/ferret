@@ -70,6 +70,11 @@ appliances, TVs, speakers, thermostats, cameras and network gear, with their mak
 A thing that came from Home Assistant has **Open in Home Assistant** on its page. It goes to the device's page there,
 with its controls, history and battery. Ferret remembers only Home Assistant's address for this, never the token.
 
+Already added something by hand that Home Assistant brought in too (a printer, a TV)? Open either one and tap **In
+Ferret twice? Merge with…**, pick the other, and choose which to keep. Whichever you keep stays linked to the device,
+so the next import says **In Ferret** instead of offering it again. See [Possible
+duplicates](./ai#possible-duplicates).
+
 ### Importing again later
 
 Run it again whenever Home Assistant has changed — Ferret remembers which room and device each place and thing came

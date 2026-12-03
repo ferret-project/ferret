@@ -177,6 +177,10 @@ moves to the one kept: photos, documents, warranties, maintenance, stock, labels
 goes to [Recently deleted](./recently-deleted), and its old links lead to the one kept. **Not a duplicate** is
 remembered. Nothing is ever merged by itself.
 
+Not on the list? The names may be too different for Ferret to spot (*Bambu Lab X1 Carbon* and Home Assistant's
+*X1C-00M09A*). Open either one, tap **In Ferret twice? Merge with…** and pick the other. The same Merge screen
+opens. A link to a Home Assistant device goes along to whichever you keep.
+
 ## Ready for a claim
 
 Things worth $200 or more without a serial number show under **Ready for a claim?** on the home screen, and once in the

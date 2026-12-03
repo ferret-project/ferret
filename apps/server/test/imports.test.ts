@@ -316,6 +316,17 @@ describe("Home Assistant", () => {
     expect(page.homeAssistantUrl).toBe("http://homeassistant.local:8123/config/devices/device/d1");
     const plain = await ann.addItem({ name: "Toaster" });
     expect((await json<{ homeAssistantUrl: string | null }>(ann.as(`/api/v1/items/${plain.id}`))).homeAssistantUrl).toBeNull();
+
+    // Added by hand before the import, then the imported one merged into it: the one kept is that device now.
+    const byHand = await ann.addItem({ name: "Sonos Amp", purchasePriceCents: 69900 });
+    const imported = after.devices.find((d) => d.id === "d1")!.itemId!;
+    expect((await send(ann, "POST", `/api/v1/items/${byHand.id}/merge`, { from: imported })).status).toBe(200);
+    expect((await json<{ homeAssistantUrl: string | null }>(ann.as(`/api/v1/items/${byHand.id}`))).homeAssistantUrl).toBe(
+      "http://homeassistant.local:8123/config/devices/device/d1",
+    );
+    const merged = await json<{ devices: { id: string; itemId: string | null }[] }>(send(ann, "POST", "/api/v1/import/home-assistant/devices", { url: "http://homeassistant.local:8123", token }));
+    expect(merged.devices.find((d) => d.id === "d1")!.itemId).toBe(byHand.id);
+    expect(await json(send(ann, "POST", "/api/v1/import", { source: "homeassistant", name: "Home Assistant", propertyId: home.id, rows: [{ name: "Amp", haDeviceId: "d1" }] }))).toMatchObject({ created: 0 });
   });
 
   it("makes rooms without things, under their floor or in their own property, and finds them again", async () => {
