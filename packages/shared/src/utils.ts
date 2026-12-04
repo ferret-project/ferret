@@ -272,6 +272,21 @@ export function barcodeVariants(raw: string) {
   return digits ? [digits] : [];
 }
 
+/**
+ * A maker's product code, as printed on the box: EAN-8, UPC-A or EAN-13 (a book's ISBN is one) with its check digit
+ * right. Digits only, spaces and dashes allowed between them. An asset tag or another app's sticker almost never is.
+ */
+export function isProductBarcode(raw: string) {
+  const s = raw.trim();
+  if (!/^[\d\s-]+$/.test(s)) return false;
+  const digits = s.replace(/\D/g, "");
+  if (![8, 12, 13].includes(digits.length) || /^0+$/.test(digits)) return false;
+  // GS1: from the right, leaving out the check digit, weights 3, 1, 3, 1…
+  let sum = 0;
+  for (let i = digits.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += Number(digits[i]) * w;
+  return (10 - (sum % 10)) % 10 === Number(digits[digits.length - 1]);
+}
+
 /** Heuristic for showing "Ask Ferret": the search reads like a question. */
 export const looksLikeQuestion = (q: string) =>
   /\?\s*$/.test(q) || /^(how|what|when|where|which|who|why|is|are|does|do|did|can|should|was)\b/i.test(q.trim());

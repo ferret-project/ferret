@@ -7,6 +7,7 @@ import { lastSeenText } from "./lib/last-scanned";
 import type { ItemListing, LabelTarget, OwnLabel } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { barcodeVariants, isProductBarcode } from "@ferret/shared/utils";
 import { type Choice, ItemPicker } from "./Combobox";
 import { api } from "./lib/api";
 import { useCanEdit } from "./lib/auth";
@@ -150,12 +151,15 @@ export function LabelBadge({
   ownLabels = [],
   name,
   householdId,
+  barcode = null,
 }: {
   target: LabelTarget;
   code: string | null;
   ownLabels?: OwnLabel[];
   name: string;
   householdId: string;
+  /** A thing's barcode field: a product code given as a label is offered as its barcode instead. */
+  barcode?: string | null;
 }) {
   const canEdit = useCanEdit(householdId);
   const [open, setOpen] = useState(false);
@@ -173,7 +177,7 @@ export function LabelBadge({
         <span className="truncate">{shown ?? t`QR label`}</span>
       </button>
       {open && (
-        <LabelDialog target={target} code={code} ownLabels={ownLabels} name={name} householdId={householdId} canEdit={canEdit} onClose={() => setOpen(false)} />
+        <LabelDialog target={target} code={code} ownLabels={ownLabels} name={name} householdId={householdId} barcode={barcode} canEdit={canEdit} onClose={() => setOpen(false)} />
       )}
     </>
   );
@@ -217,12 +221,58 @@ function InUse({ error }: { error: Error & { details?: unknown } }) {
   );
 }
 
+/**
+ * "That's a product barcode": the code printed on every box of the product belongs in the thing's Barcode field, where
+ * lookups use it; a label is a code for this one thing. Saving it as the barcode is the first choice.
+ */
+function ProductCode(props: {
+  code: string;
+  name: string;
+  barcode: string | null;
+  saving: boolean;
+  onBarcode: () => void;
+  onLabel: () => void;
+  onCancel: () => void;
+}) {
+  const { code, name, barcode, saving } = props;
+  const digits = code.replace(/\D/g, "");
+  const already = barcode != null && barcodeVariants(barcode).some((b) => barcodeVariants(digits).includes(b));
+  return (
+    <div className="flex flex-col gap-2 rounded-box bg-base-200 p-3 text-sm" role="status">
+      <p className="text-base-content">
+        {already ? (
+          <Trans><span className="font-mono">{digits}</span> is already {name}'s barcode — scanning it opens {name}. A label is only needed for a code that belongs to this one thing, like an asset tag.</Trans>
+        ) : (
+          <Trans><span className="font-mono">{digits}</span> looks like a product barcode, the one printed on every box of it. Saved as {name}'s barcode, Ferret can look the product up with it, and scanning it opens {name}.</Trans>
+        )}
+      </p>
+      {!already && barcode && (
+        <p className="text-base-content/70"><Trans>It replaces the barcode it has now, <span className="font-mono">{barcode}</span>.</Trans></p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {!already && (
+          <button type="button" className="btn btn-primary" disabled={saving} onClick={props.onBarcode}>
+            <Trans>Save as its barcode</Trans>
+          </button>
+        )}
+        <button type="button" className="btn btn-soft" disabled={saving} onClick={props.onLabel}>
+          <Trans>Use it as a label anyway</Trans>
+        </button>
+        <button type="button" className="btn btn-text" onClick={props.onCancel}>
+          <Trans>Cancel</Trans>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function LabelDialog(props: {
   target: LabelTarget;
   code: string | null;
   ownLabels: OwnLabel[];
   name: string;
   householdId: string;
+  barcode: string | null;
   canEdit: boolean;
   onClose: () => void;
 }) {
@@ -234,6 +284,9 @@ function LabelDialog(props: {
   const [confirmOff, setConfirmOff] = useState(false);
   const [removing, setRemoving] = useState<OwnLabel | null>(null);
   const [scanning, setScanning] = useState(false);
+  // A maker's product code given as a label: asked first whether it's the thing's barcode instead.
+  const [product, setProduct] = useState<{ code: string; reset?: () => void } | null>(null);
+  const [barcode, setBarcode] = useState(props.barcode);
   const refresh = () =>
     Promise.all([["labels"], ["items"], ["item"]].map((key) => qc.invalidateQueries({ queryKey: [...key, householdId] })));
   const make = useMutation({
@@ -251,6 +304,26 @@ function LabelDialog(props: {
       return refresh();
     },
   });
+  const saveBarcode = useMutation({
+    mutationFn: (digits: string) => api.updateItem(target.itemId!, { barcode: digits }),
+    onSuccess: (it) => {
+      setBarcode(it.barcode ?? null);
+      product?.reset?.();
+      setProduct(null);
+      return refresh();
+    },
+  });
+  /** Use a code as a label — unless, on a thing, it's a product barcode: then ask first. */
+  function offer(typed: string, reset?: () => void) {
+    if (target.itemId && isProductBarcode(typed)) {
+      attach.reset();
+      saveBarcode.reset();
+      setProduct({ code: typed, reset });
+      return;
+    }
+    attach.mutate(typed, { onSuccess: reset });
+  }
+
   const takeOff = useMutation({
     mutationFn: () => api.clearLabel(code!),
     onSuccess: () => {
@@ -272,7 +345,7 @@ function LabelDialog(props: {
     e.preventDefault();
     const form = e.currentTarget;
     const typed = String(new FormData(form).get("code")).trim();
-    if (typed) attach.mutate(typed, { onSuccess: () => form.reset() });
+    if (typed) offer(typed, () => form.reset());
   }
 
   if (scanning) {
@@ -281,7 +354,7 @@ function LabelDialog(props: {
         onClose={() => setScanning(false)}
         onResult={(scanned) => {
           setScanning(false);
-          attach.mutate(scanned);
+          offer(scanned);
         }}
       />
     );
@@ -313,6 +386,11 @@ function LabelDialog(props: {
           <Trans>Scan it</Trans>
         </button>
       </div>
+      {product && <ProductCode code={product.code} name={name} barcode={barcode} saving={saveBarcode.isPending || attach.isPending}
+        onBarcode={() => saveBarcode.mutate(product.code.replace(/\D/g, ""))}
+        onLabel={() => attach.mutate(product.code, { onSuccess: () => { product.reset?.(); setProduct(null); } })}
+        onCancel={() => setProduct(null)} />}
+      {saveBarcode.isError && <p className="text-sm text-error">{saveBarcode.error.message}</p>}
       {attach.isError && <InUse error={attach.error} />}
     </form>
   );

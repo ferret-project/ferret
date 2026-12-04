@@ -382,7 +382,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
               {item.data.favorite && <span className="icon-[tabler--star-filled] text-warning size-5" aria-label={t`Favourite`} />}
             </h1>
             {/* Its QR label (and any labels people brought), beside its name — like a room's. */}
-            <LabelBadge target={{ itemId }} code={item.data.labelCode} ownLabels={item.data.ownLabels} name={item.data.name} householdId={householdId} />
+            <LabelBadge target={{ itemId }} code={item.data.labelCode} ownLabels={item.data.ownLabels} name={item.data.name} householdId={householdId} barcode={item.data.barcode} />
             <CopyItemLink itemId={itemId} />
             <a href={itemSheetHref(itemId)} className="tap badge badge-soft gap-1 border border-dashed border-base-content/30 text-base-content/70">
               <span className="icon-[tabler--file-export] size-4 shrink-0" />

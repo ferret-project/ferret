@@ -54,6 +54,11 @@ Ferret's own labels — and its code finds it in search. A code that's already o
 to whatever has it. Scanning a sticker Ferret doesn't know yet also offers **It's a label — put it on something I
 have**. (Rooms take Ferret's own labels.)
 
+**A label or the barcode?** The barcode the maker printed on the box (UPC, EAN, a book's ISBN) is the same on every
+copy of the product, so it goes in the thing's **Barcode** field: Ferret looks the product up with it, and scanning it
+opens the thing (or offers each one, if you have two). A label is a code for *this one thing*, like an asset tag. Give
+a product barcode as a label and Ferret asks first: **Save as its barcode**, or **Use it as a label anyway**.
+
 ## NFC tags {#nfc-tags}
 
 A label can also be an **NFC sticker**: tap it with a phone and it opens the thing, box or place, the same as
