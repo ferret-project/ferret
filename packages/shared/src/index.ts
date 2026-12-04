@@ -284,6 +284,8 @@ const itemFields = z.object({
     .describe("Values for its category's or template's extra fields, by their keys (list_categories shows them)"),
   templateId: z.string().min(1).optional().nullable().describe("The item template it's made from (list_categories), whose fields it then has"),
   collectionId: z.string().min(1).optional().nullable().describe("The collection it's part of (list_collections)"),
+  collectionNumber: z.number().min(-100000).max(1000000).optional().nullable().describe("Its place in its collection's order: a series' volume (3), an issue, a year (decimals sort between: 1.5)"),
+  collectionLabel: optionalText(40).describe('How its place reads when a number alone doesn\'t say it: "Annual 2", "Vol. 3"'),
   wanted: z.boolean().describe("On the want list: not owned yet — left out of totals, the report, stock and search unless asked for"),
   links: z.array(itemLink).max(10).optional().nullable().describe("Web links: the maker's page, the manual online… When updating, the full new list"),
   disposition: z
@@ -325,8 +327,8 @@ export type ItemInput = z.infer<typeof itemInput>;
 export const itemPatch = itemFields.partial();
 export type ItemPatch = z.infer<typeof itemPatch>;
 
-/** The orders a list can come in: last changed (the default), name, value, when bought, when added. */
-export const itemSorts = ["updated", "name", "value", "bought", "added", "scanned", "seen"] as const;
+/** The orders a list can come in: last changed (the default), name, value, when bought, when added… and a collection's order. */
+export const itemSorts = ["updated", "name", "value", "bought", "added", "scanned", "seen", "number"] as const;
 export type ItemSort = (typeof itemSorts)[number];
 
 export const listQuery = z.object({
@@ -1363,6 +1365,92 @@ export type KitUnpackInput = z.infer<typeof kitUnpackInput>;
 export const kitCheckedInput = z.object({ here: z.number().int().min(0), missing: z.number().int().min(0) });
 export type KitCheckedInput = z.infer<typeof kitCheckedInput>;
 
+// ── Reading (lib/reading.ts): each person's own, about book things ───────────────────────────────────────
+export const readingFormats = ["print", "ebook", "audio"] as const;
+export type ReadingFormat = (typeof readingFormats)[number];
+/** "abandoned" is "didn't finish". */
+export const readingStatuses = ["none", "reading", "finished", "abandoned"] as const;
+export type ReadingStatus = (typeof readingStatuses)[number];
+
+/**
+ * PUT /items/:id/reading: the person's own reading of a book thing — only what's sent changes. A status starts or
+ * ends a read (on `on`, default today); progress is for one format (default print) and starts a read if none is open.
+ */
+export const readingInput = z.object({
+  status: z.enum(readingStatuses).optional().describe("reading (started), finished, abandoned (didn't finish) or none"),
+  toRead: z.boolean().optional().describe("On the person's own to-read list (private)"),
+  rating: z.number().int().min(1).max(5).nullish().describe("1–5 stars, private to the person (null: none)"),
+  format: z.enum(readingFormats).optional().describe("Which copy: print (the thing), ebook or audio"),
+  percent: z.number().min(0).max(100).nullish(),
+  page: z.number().int().min(0).max(100000).nullish(),
+  seconds: z.number().int().min(0).max(1000000).nullish().describe("Where in the audiobook, in seconds"),
+  on: z.iso.date().optional().describe("The day it started or ended, yyyy-mm-dd (default today)"),
+});
+export type ReadingInput = z.infer<typeof readingInput>;
+
+/** PATCH /items/:id/reads/:readId: correct one read's dates, format or how it ended. */
+export const readPatch = z.object({
+  format: z.enum(readingFormats).optional(),
+  startedOn: z.iso.date().nullish(),
+  finishedOn: z.iso.date().nullish(),
+  outcome: z.enum(["finished", "abandoned"]).optional(),
+});
+export type ReadPatch = z.infer<typeof readPatch>;
+
+export interface ReadingProgress {
+  format: ReadingFormat;
+  percent: number | null;
+  page: number | null;
+  seconds: number | null;
+  /** "hand", or the reading server it came from. */
+  source: string;
+  updatedAt: string;
+}
+export interface ItemReadEntry {
+  id: string;
+  format: ReadingFormat;
+  startedOn: string | null;
+  finishedOn: string | null;
+  outcome: "finished" | "abandoned";
+}
+/** GET /items/:id/reading: the person's own reading, and what the rest of the household is doing with it. */
+export interface ItemReading {
+  /** A book thing: an ISBN barcode, or a book or comic collectible. Others have no reading. */
+  isBook: boolean;
+  status: ReadingStatus;
+  toRead: boolean;
+  rating: number | null;
+  progress: ReadingProgress[];
+  /** Newest first; the open one (started, not finished) has no finishedOn. */
+  reads: ItemReadEntry[];
+  /** How many times the person finished it. */
+  timesRead: number;
+  /** Everyone else in the household who is reading it or has: status only (to-read and ratings are private). */
+  household: { name: string; status: ReadingStatus; format: ReadingFormat | null; finishedOn: string | null }[];
+}
+/** A book on the Reading screen: the thing (as a list shows it) and the person's reading of it. */
+export interface ReadingBook {
+  item: ItemListing;
+  status: ReadingStatus;
+  toRead: boolean;
+  /** The furthest along of its formats. */
+  progress: ReadingProgress | null;
+  finishedOn: string | null;
+  /** Who else is reading it now (names). */
+  alsoReading: string[];
+}
+/** GET /reading: the Reading screen's shelves, for the person asking. */
+export interface ReadingShelves {
+  continue: ReadingBook[];
+  toRead: ReadingBook[];
+  readThisYear: { year: number; count: number; books: ReadingBook[] };
+  /** Collections whose things have an order (a series, issues): owned and wanted. */
+  series: { id: string; name: string; owned: number; wanted: number; photoId: string | null }[];
+  recent: ReadingBook[];
+  /** Each person's books finished this year (the household sees counts). */
+  household: { name: string; count: number }[];
+}
+
 // ── Insurance export ────────────────────────────────────────────────────────
 /** One item as the insurance export lists it (CSV columns and the printable report). */
 export interface ExportRow {
@@ -1971,6 +2059,7 @@ export const WEBHOOK_EVENTS = [
   "loan.due",
   "kit.packed",
   "kit.unpacked",
+  "book.finished",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
@@ -3292,6 +3381,8 @@ export interface HouseholdSummary {
   urgent: number;
   /** On the shopping list. */
   toBuy: number;
+  /** Books the household finished this year (everyone's reads, in the household's time zone). */
+  booksReadThisYear: number;
 }
 
 // ── AI: filling in by itself, suggested maintenance, sorting, estimates, duplicates ──

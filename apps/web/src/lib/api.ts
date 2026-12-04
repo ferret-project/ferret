@@ -1,5 +1,9 @@
 import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSheet, SigningKey, TaskVideo, VideoHit, ItemFuelEconomyStatus, FuelEconomyStatus, DiskSpaceEntry, UpdateStatus,
   ItemDraft,
+  ItemReading,
+  ReadingInput,
+  ReadingShelves,
+  ReadPatch,
   Kit,
   KitSummary,
   KitPackInput,
@@ -618,6 +622,13 @@ export const api = {
   markAway: (id: string, note: string | null) => request<{ away: number }>(`/items/${id}/away`, { method: "POST", body: JSON.stringify({ note }) }),
   /** Put back: where it belongs again. */
   putBack: (id: string) => request<{ back: number }>(`/items/${id}/away`, { method: "DELETE" }),
+  /** The Reading screen's shelves, for the person asking (Reading.tsx). */
+  readingShelves: () => request<ReadingShelves>("/reading"),
+  /** The person's own reading of a book thing, and who else in the household is reading it. */
+  reading: (itemId: string) => request<ItemReading>(`/items/${itemId}/reading`),
+  setReading: (itemId: string, input: ReadingInput) => request<ItemReading>(`/items/${itemId}/reading`, { method: "PUT", body: JSON.stringify(input) }),
+  editRead: (itemId: string, readId: string, input: ReadPatch) => request<ItemReading>(`/items/${itemId}/reads/${readId}`, { method: "PATCH", body: JSON.stringify(input) }),
+  deleteRead: (itemId: string, readId: string) => request<ItemReading>(`/items/${itemId}/reads/${readId}`, { method: "DELETE" }),
   kits: () => request<{ data: KitSummary[] }>("/kits"),
   kit: (id: string) => request<Kit>(`/kits/${encodeURIComponent(id)}`),
   packKit: (id: string, input: KitPackInput) => request<Kit>(`/kits/${encodeURIComponent(id)}/pack`, { method: "POST", body: JSON.stringify(input) }),

@@ -104,7 +104,7 @@ export function itemFields({ item: it, locationPath, categoryPath, categoryField
   });
   return [
     categoryPath && `Category: ${categoryPath}`,
-    collectionName && `Collection: ${collectionName}`,
+    collectionName && `Collection: ${collectionName}${it.collectionLabel ? ` ${it.collectionLabel}` : it.collectionNumber != null ? ` #${it.collectionNumber} ${it.collectionNumber}` : ""}`,
     boxName && `In box: ${boxName}`,
     it.isContainer && `Box${contents.length ? ` holding: ${contents.join(", ")}` : " (empty)"}`,
     labelCodes.length && `Label: ${labelCodes.join(", ")}`,

@@ -176,6 +176,13 @@ export const item = sqliteTable(
     /** The collection it's part of (lib/collections.ts). */
     collectionId: text("collection_id").references((): AnySQLiteColumn => collection.id, { onDelete: "set null" }),
     /**
+     * Its place in its collection's order (lib/reading.ts for series): a number (real, so 1.5 sorts between 1 and 2) and,
+     * when a number alone doesn't say it, a label ("Annual 2", "Vol. 3"). Any collection can be in order — volumes of a
+     * series, coins by year, cards by number.
+     */
+    collectionNumber: real("collection_number"),
+    collectionLabel: text("collection_label"),
+    /**
      * On the want list: not owned yet (a collection's missing pieces). Left out by itemScope like gone things, so it's
      * in no totals, report, stock or search — unless asked for.
      */
@@ -1743,4 +1750,74 @@ export const appWebSession = sqliteTable(
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
   },
   (t) => [index("app_web_session_grant_idx").on(t.clientId, t.userId, t.referenceId)],
+);
+
+/**
+ * Reading (lib/reading.ts): each person's own, about a book thing (an ISBN barcode, or a book or comic collectible).
+ * Status, to-read and rating, one row per person per thing. To-read and rating are private to the person; status is
+ * what the household sees ("Anna is reading"). Never in the thing's history (household-visible and exported).
+ */
+export const itemReader = sqliteTable(
+  "item_reader",
+  {
+    householdId: householdId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => item.id, { onDelete: "cascade" }),
+    status: text("status").$type<"none" | "reading" | "finished" | "abandoned">().notNull().default("none"),
+    toRead: integer("to_read", { mode: "boolean" }).notNull().default(false),
+    /** 1–5, private. */
+    rating: integer("rating"),
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId] }), index("item_reader_household_idx").on(t.householdId, t.userId, t.status)],
+);
+
+/**
+ * Where a person is in a book, per format: the printed copy (by hand), the e-book or the audiobook (by hand, or from the
+ * reading server). Percent, a page, or a position in seconds for audio.
+ */
+export const readingProgress = sqliteTable(
+  "reading_progress",
+  {
+    householdId: householdId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => item.id, { onDelete: "cascade" }),
+    format: text("format").$type<"print" | "ebook" | "audio">().notNull(),
+    percent: real("percent"),
+    page: integer("page"),
+    seconds: integer("seconds"),
+    /** "hand" or the reading server's kind it came from. */
+    source: text("source").notNull().default("hand"),
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId, t.format] })],
+);
+
+/** One read of a book by one person: when, in what format, and how it ended. Re-reads are more rows. */
+export const itemRead = sqliteTable(
+  "item_read",
+  {
+    id: id(),
+    householdId: householdId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => item.id, { onDelete: "cascade" }),
+    format: text("format").$type<"print" | "ebook" | "audio">().notNull(),
+    startedOn: text("started_on"), // yyyy-mm-dd, in the household's zone
+    finishedOn: text("finished_on"),
+    outcome: text("outcome").$type<"finished" | "abandoned">().notNull().default("finished"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [index("item_read_person_idx").on(t.householdId, t.userId, t.finishedOn), index("item_read_item_idx").on(t.itemId)],
 );

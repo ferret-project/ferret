@@ -15,7 +15,7 @@ import { ReadLabel } from "./ReadLabel";
 import { api } from "./lib/api";
 import { CategoryPicker, CustomFieldInputs, flattenCategories, TagInput, useCategories } from "./Catalog";
 import { mergeFields, TemplatePicker, useTemplates } from "./Templates";
-import { CollectionFields } from "./Collections";
+import { CollectionFields, type InCollection } from "./Collections";
 import { type Choice, ItemPicker, PlacePicker } from "./Combobox";
 import { usePlaces } from "./lib/places";
 import { placeFromScan } from "./lib/scan-place";
@@ -167,7 +167,12 @@ export function ItemEditor({
   const categories = useCategories(householdId);
   const templates = useTemplates(householdId);
   const [templateId, setTemplateId] = useState<string | null>(item.templateId ?? null);
-  const [inCollection, setInCollection] = useState({ collectionId: item.collectionId ?? null, wanted: item.wanted ?? false });
+  const [inCollection, setInCollection] = useState<InCollection>({
+    collectionId: item.collectionId ?? null,
+    wanted: item.wanted ?? false,
+    collectionNumber: item.collectionNumber ?? null,
+    collectionLabel: item.collectionLabel ?? null,
+  });
   // The chosen category's extra fields (its parents' included), then the template's.
   const fields = mergeFields(
     flattenCategories(categories.data ?? []).find((c) => c.id === categoryId)?.allFields ?? [],

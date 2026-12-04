@@ -165,7 +165,7 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
   const items = useQuery({
     queryKey: ["items", householdId, "collection", id, show, page],
     queryFn: () =>
-      api.listItems(undefined, { collectionId: id, wanted: show === "wanted" ? "only" : undefined, sort: "name", dir: "asc", limit: COLLECTION_PAGE, offset: page * COLLECTION_PAGE }),
+      api.listItems(undefined, { collectionId: id, wanted: show === "wanted" ? "only" : undefined, sort: "number", dir: "asc", limit: COLLECTION_PAGE, offset: page * COLLECTION_PAGE }),
     placeholderData: (previous) => previous, // keep the page showing while the next one loads
   });
   const total = items.data?.total ?? 0;
@@ -302,7 +302,7 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
                   <div className="p-3">
                     <p className="line-clamp-2 text-sm font-medium text-base-content">{it.name}</p>
                     <p className="text-xs text-base-content/70">
-                      {[fields[0] && it.customFields?.[fields[0].key], it.quantity > 1 && `×${it.quantity}`, it.valueCents != null && money(it.valueCents * Math.max(it.quantity, 1))]
+                      {[collectionPlace(it), fields[0] && it.customFields?.[fields[0].key], it.quantity > 1 && `×${it.quantity}`, it.valueCents != null && money(it.valueCents * Math.max(it.quantity, 1))]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
@@ -334,6 +334,7 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
                       <a href={itemHref(it.id)} className="link link-hover font-medium">
                         {it.name}
                       </a>
+                      {collectionPlace(it) && <span className="ms-2 text-sm text-base-content/70">{collectionPlace(it)}</span>}
                     </td>
                     {fields.map((f) => (
                       <td key={f.key}>
@@ -594,15 +595,19 @@ function AddToCollection(props: { householdId: string; collection: CollectionSum
   );
 }
 
-/** The item editor's collection choice (collections are few: a plain select) and "on the want list". */
-export function CollectionFields(props: {
-  householdId: string;
+/** The item editor's collection choice (collections are few: a plain select), "on the want list", and its place in the collection's order. */
+export interface InCollection {
   collectionId: string | null;
   wanted: boolean;
-  onChange: (next: { collectionId: string | null; wanted: boolean }) => void;
-}) {
+  collectionNumber: number | null;
+  collectionLabel: string | null;
+}
+export function CollectionFields(props: InCollection & { householdId: string; onChange: (next: InCollection) => void }) {
   const collections = useCollections(props.householdId);
+  const [numberText, setNumberText] = useState(props.collectionNumber != null ? String(props.collectionNumber) : "");
   if (!collections.data?.length && !props.collectionId) return null;
+  const { householdId: _h, onChange, ...current } = props;
+  const change = (patch: Partial<InCollection>) => onChange({ ...current, ...patch });
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:items-end">
       <div>
@@ -613,7 +618,7 @@ export function CollectionFields(props: {
           id="item-collection"
           className="select"
           value={props.collectionId ?? ""}
-          onChange={(e) => props.onChange({ collectionId: e.target.value || null, wanted: e.target.value ? props.wanted : false })}
+          onChange={(e) => change({ collectionId: e.target.value || null, wanted: e.target.value ? props.wanted : false })}
         >
           <option value="">{t`None`}</option>
           {collections.data?.map((c) => (
@@ -625,12 +630,54 @@ export function CollectionFields(props: {
       </div>
       {props.collectionId && (
         <label className="flex h-11 cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={props.wanted} onChange={(e) => props.onChange({ collectionId: props.collectionId, wanted: e.target.checked })} />
+          <input type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={props.wanted} onChange={(e) => change({ wanted: e.target.checked })} />
           <Trans>On the want list (don't have it yet)</Trans>
         </label>
       )}
+      {props.collectionId && (
+        <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+          <div>
+            <label className="label-text" htmlFor="item-collection-number">
+              <Trans>Number in the collection</Trans>
+            </label>
+            <input
+              id="item-collection-number"
+              className="input"
+              inputMode="decimal"
+              placeholder={t`e.g. 3`}
+              value={numberText}
+              onChange={(e) => {
+                setNumberText(e.target.value);
+                const n = Number.parseFloat(e.target.value.replace(",", "."));
+                change({ collectionNumber: e.target.value.trim() === "" || Number.isNaN(n) ? null : n });
+              }}
+            />
+          </div>
+          <div>
+            <label className="label-text" htmlFor="item-collection-label">
+              <Trans>Shown as (optional)</Trans>
+            </label>
+            <input
+              id="item-collection-label"
+              className="input"
+              maxLength={40}
+              placeholder={t`e.g. Vol. 3, Annual 2`}
+              value={props.collectionLabel ?? ""}
+              onChange={(e) => change({ collectionLabel: e.target.value.trim() ? e.target.value : null })}
+            />
+          </div>
+          <p className="col-span-2 text-xs text-base-content/70">
+            <Trans>The collection lists its things in this order — a series' volumes, issues, years.</Trans>
+          </p>
+        </div>
+      )}
     </div>
   );
+}
+
+/** "#3", or its label ("Vol. 3"): a thing's place in its collection, or null. */
+export function collectionPlace(it: Pick<ItemListing, "collectionNumber" | "collectionLabel">) {
+  return it.collectionLabel ?? (it.collectionNumber != null ? `#${it.collectionNumber}` : null);
 }
 
 /** On a thing's page: which collection it's in, and — on the want list — "Got it". */

@@ -351,6 +351,7 @@ describe("MCP server", () => {
       "list_warranties",
       "lookup_barcode",
       "paperless_inbox",
+      "reading",
       "recently_deleted",
       "replacement_forecast",
       "rooms_to_review",
@@ -538,5 +539,36 @@ describe("where things came from", () => {
     expect(await names("/api/v1/items?origin=app")).toEqual(["Lamp"]);
     expect(await names("/api/v1/items?origin=claude&q=lamp")).toEqual([]);
     expect((await call("list_items", { origin: "claude" })).json().items.map((i: { name: string }) => i.name)).toEqual(["Kettle"]);
+  });
+});
+
+describe("MCP reading", () => {
+  it("reading and set_reading: the person's own; a read-only key (a viewer's always is) only reads", async () => {
+    const { app, db, user } = await setup();
+    const ann = await user("ann");
+    const bob = await user("bob");
+    const book = await ann.addItem({ name: "Dune", brand: "Frank Herbert", barcode: "9780441172719" });
+    const { call, client } = await connect(app, (await makeKey(ann)).key);
+    expect((await call("set_reading", { itemId: book.id, format: "audio", percent: 30 })).json()).toMatchObject({ status: "reading", progress: [{ format: "audio", percent: 30 }] });
+    expect((await call("reading")).json().reading).toMatchObject([{ id: book.id, name: "Dune", by: "Frank Herbert", percent: 30, format: "audio" }]);
+    await call("set_reading", { itemId: book.id, status: "finished", on: "2026-02-03" });
+    expect((await call("reading", { itemId: book.id })).json()).toMatchObject({ status: "finished", timesRead: 1, reads: [{ format: "audio", finishedOn: "2026-02-03" }] });
+    expect((await client.listTools()).tools.map((t) => t.name)).toEqual(expect.arrayContaining(["reading", "set_reading"]));
+
+    const reader = (await connect(app, (await makeKey(ann, { name: "Reader", readOnly: true })).key)).client;
+    const readerTools = (await reader.listTools()).tools.map((t) => t.name);
+    expect(readerTools).toContain("reading");
+    expect(readerTools).not.toContain("set_reading");
+
+    // Bob, a viewer in Ann's household, with a key there: it reads (he keeps his reading in the app).
+    const bobId = (await db.query.user.findFirst({ where: (u, { eq }) => eq(u.name, "bob") }))!.id;
+    await db.insert(member).values({ id: crypto.randomUUID(), organizationId: ann.householdId, userId: bobId, role: "viewer", createdAt: new Date() });
+    const bobKey = (await (await bob.as("/api/v1/api-keys", { method: "POST", headers: { "x-household-id": ann.householdId }, body: JSON.stringify({ name: "Bob's Claude" }) })).json()) as { key: string };
+    const viewer = await connect(app, bobKey.key);
+    const viewerTools = (await viewer.client.listTools()).tools.map((t) => t.name);
+    expect(viewerTools).toContain("reading");
+    expect(viewerTools).not.toContain("set_reading");
+    await bob.as(`/api/v1/items/${book.id}/reading`, { method: "PUT", headers: { "x-household-id": ann.householdId }, body: JSON.stringify({ status: "reading" }) });
+    expect((await call("reading", { itemId: book.id })).json().household).toMatchObject([{ name: "bob", status: "reading" }]);
   });
 });

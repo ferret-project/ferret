@@ -15,6 +15,7 @@
  * - "Forgot password?" by email, only when Ferret can send email, behind a front
  *   that never says who has an account — lib/password-reset.ts.
  */
+import { forgetReading } from "./lib/reading";
 import { passkey } from "@better-auth/passkey";
 import { hashToken, MAGIC_LINK_TTL_S, magicLinkFront } from "./lib/magic-link";
 import { apiKey } from "@better-auth/api-key";
@@ -435,6 +436,8 @@ export async function withdrawFrom(db: Db, householdId: string, userId: string) 
     .update(schema.shareLink)
     .set({ revokedAt: new Date() })
     .where(and(eq(schema.shareLink.householdId, householdId), eq(schema.shareLink.createdBy, userId), isNull(schema.shareLink.revokedAt)));
+  // Their reading there is theirs alone: it goes with them (lib/reading.ts).
+  await forgetReading(db, householdId, userId);
 }
 
 const INVITE_ONLY = "Ferret is invite-only — ask someone in your household for an invitation link";

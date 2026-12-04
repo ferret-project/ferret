@@ -94,6 +94,7 @@ export default defineConfig({
             { text: "Finding things", link: "/guide/finding-things" },
             { text: "Room review and last seen", link: "/guide/room-review" },
             { text: "Kits and away", link: "/guide/kits" },
+            { text: "Reading", link: "/guide/reading" },
             { text: "AI helpers", link: "/guide/ai" },
             { text: "Lending and borrowing", link: "/guide/lending" },
             { text: "Past things", link: "/guide/past-things" },

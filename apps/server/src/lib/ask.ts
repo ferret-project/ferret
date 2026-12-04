@@ -93,6 +93,8 @@ export async function askInventory(
   results: { data: { id: string; name: string }[]; hits: Record<string, SearchHit> },
   /** Documents of the house, its rooms and its tasks whose words match the question (lib/attachments.ts searchFiles). */
   files: (Pick<FileHit, "id" | "filename" | "of" | "snippet"> & { analysis: { text?: string; description?: string } | null })[] = [],
+  /** The asker's own reading, one source per book, for questions about reading (lib/reading.ts readingSources). */
+  reading: { item: { id: string; name: string }; text: string }[] = [],
 ): Promise<AskAnswer> {
   const sources: Source[] = [];
   const total = sourceChars(deps.contextTokens, isProcedureQuestion(question));
@@ -123,6 +125,7 @@ export async function askInventory(
     budget -= text.length;
     sources.push({ ...source, text, n: sources.length + 1 });
   };
+  for (const r of reading) add(r);
   if (WARRANTY_QUESTION.test(question)) {
     const rows = await deps.db
       .select({ warranty, itemName: item.name })

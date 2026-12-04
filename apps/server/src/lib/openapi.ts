@@ -85,6 +85,8 @@ import {
   kitPackInput,
   kitUnpackInput,
   kitCheckedInput,
+  readingInput,
+  readPatch,
 } from "@ferret/shared";
 import { z } from "zod";
 import { BROWSER_EVENTS } from "./analytics";
@@ -181,6 +183,11 @@ export const OPERATIONS: Operation[] = [
   { method: "post", path: "/kits/{id}/pack", tag: "Kits & away", summary: "Pack these things (none: everything not packed yet) — each is away with the kit, with an optional note", body: kitPackInput, writes: true, returns: "Kit" },
   { method: "post", path: "/kits/{id}/unpack", tag: "Kits & away", summary: "Unpack these things (none: everything packed with the kit) — each back where it belongs", body: kitUnpackInput, writes: true, returns: "Kit" },
   { method: "post", path: "/kits/{id}/checked", tag: "Kits & away", summary: "A check of the kit finished (each thing marked with /items/{id}/seen or /missing as it was ticked)", body: kitCheckedInput, writes: true, returns: "Kit" },
+  { method: "get", path: "/reading", tag: "Reading", summary: "The Reading screen for the person asking: reading now, to read, read this year, series (numbered collections), recently added books, and how many books each person finished this year", returns: "ReadingShelves" },
+  { method: "get", path: "/items/{id}/reading", tag: "Reading", summary: "Your reading of a book thing (an ISBN barcode, or a book or comic collectible): status, to-read, rating, progress by format, each read — and the household's status on it", returns: "ItemReading" },
+  { method: "put", path: "/items/{id}/reading", tag: "Reading", summary: "Your reading of a book: start, finish, didn't finish, progress (by format), to-read, rating — only what's sent changes", description: "Each person's own: viewers may, read-only keys can't. Finishing sends the book.finished webhook.", body: readingInput, returns: "ItemReading" },
+  { method: "patch", path: "/items/{id}/reads/{readId}", tag: "Reading", summary: "Correct one of your reads of a book: its dates, format, or how it ended", description: "Each person's own: viewers may, read-only keys can't.", body: readPatch, returns: "ItemReading" },
+  { method: "delete", path: "/items/{id}/reads/{readId}", status: 200, tag: "Reading", summary: "Remove one of your reads of a book", description: "Each person's own: viewers may, read-only keys can't.", returns: "ItemReading" },
   { method: "post", path: "/items/{id}/videos", status: 201, tag: "Items", summary: "Add a how-to video to a thing from a YouTube link (the same video twice is the one already there); GET /items/{id} lists them as `videos`", body: taskVideoInput, writes: true, returns: "TaskVideo" },
   { method: "delete", path: "/items/{id}/videos/{videoId}", tag: "Items", summary: "Remove a how-to video from a thing (`videoId` is the video's own id)", writes: true, returns: "{ ok: true }" },
   { method: "get", path: "/items/{id}/history", tag: "Items", summary: "What happened to an item, newest first: added, edits (what changed), moves, photos, warranties, maintenance, stock (?limit=, ?offset=)", returns: "{ data: ItemHistoryEntry[], more }" },

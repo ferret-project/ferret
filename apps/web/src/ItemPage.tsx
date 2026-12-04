@@ -9,6 +9,7 @@ import { AwayBanner, MissingBanner, SeenLine } from "./Tracking";
 import { LifespanLine } from "./Replacements";
 import { ItemRepairs, OwnershipCard, ReplacedLine } from "./Repairs";
 import { UsageCard } from "./Usage";
+import { ReadingCard } from "./Reading";
 import { TopBar } from "./Nav";
 import { ItemSearch } from "./ItemSearch";
 import { ITEM_SEARCH_EVENT } from "./Search";
@@ -689,6 +690,8 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       <StockCard item={item.data} householdId={householdId} canEdit={canEdit && !item.data.disposition} />
       {/* Its bags, filters…: things of their own, with stock and where to buy them; and the ones its manual lists. */}
       <PartsCard item={item.data} householdId={householdId} canEdit={canEdit && !item.data.disposition} />
+      {/* A book (ISBN or a book/comic): the person's own reading — viewers keep theirs too. */}
+      <ReadingCard item={item.data} householdId={householdId} />
       <UsageCard item={item.data} householdId={householdId} canEdit={canEdit && !item.data.disposition} />
       {/* HomeKit / Matter setup codes: shown on request, with their QR for the Home app. */}
       <PairingCard itemId={itemId} householdId={householdId} canEdit={canEdit} />

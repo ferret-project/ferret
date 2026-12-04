@@ -42,6 +42,7 @@ import {
 import { amazonCartUrl, youtubeWatchUrl } from "@ferret/shared/utils";
 import { itemVideosOf } from "../lib/videos";
 import { type AuthInfo, createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import * as reading from "../lib/reading";
 import { registerPrompts } from "./prompts";
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -667,6 +668,60 @@ function buildServer(v: McpCaller) {
         return listed.connected ? { connected: true, documents: listed.data.map(view) } : { connected: false };
       }),
   );
+
+  server.registerTool(
+    "reading",
+    {
+      title: "What I'm reading",
+      description:
+        "The person's own reading among the household's books (a book is a thing with an ISBN, or a book or comic from its catalog): what they're reading now (with how far, and in which format: print, ebook, audio), their to-read list, and what they finished this year with when. For \"what am I reading?\", \"what's on my list?\", \"how many books have I read this year?\". With itemId: their reading of that one book — every read with its dates — and who else in the household is reading it or has. To-read and ratings are private to the person. Changes nothing.",
+      inputSchema: z.object({ itemId: z.string().min(1).optional().describe("One book: an item id from search_inventory") }),
+      annotations: read,
+    },
+    async ({ itemId }) =>
+      run(async () => {
+        if (!itemId) return compact(await reading.readingSummary(v));
+        const r = await reading.getReading(v, itemId);
+        if (!r.isBook) return { isBook: false };
+        return compact({
+          status: r.status === "abandoned" ? "didn't finish" : r.status,
+          toRead: r.toRead || undefined,
+          rating: r.rating ?? undefined,
+          progress: r.progress.map((p) => compact({ format: p.format, percent: p.percent ?? undefined, page: p.page ?? undefined, seconds: p.seconds ?? undefined })),
+          reads: r.reads.map((x) => compact({ format: x.format, startedOn: x.startedOn ?? undefined, finishedOn: x.finishedOn ?? undefined, outcome: x.outcome === "abandoned" ? "didn't finish" : undefined })),
+          timesRead: r.timesRead || undefined,
+          household: r.household.map((h) => compact({ name: h.name, status: h.status === "abandoned" ? "didn't finish" : h.status, format: h.format ?? undefined, finishedOn: h.finishedOn ?? undefined })),
+        });
+      }),
+  );
+
+  if (!v.readOnly) {
+    server.registerTool(
+      "set_reading",
+      {
+        title: "Update what I'm reading",
+        description:
+          "Records the person's own reading of one of the household's books after they say so: started it (status reading), finished it, didn't finish it (abandoned), or not reading it after all (none); how far they are (percent, page, or seconds into an audiobook) in a format (print, ebook, audio — progress alone starts a read); on their to-read list or not; a 1–5 rating (private). on: the day it started or ended, yyyy-mm-dd (default today). It's theirs alone and never in the thing's history. Returns their reading of it.",
+        inputSchema: z.object({
+          itemId: z.string().min(1).describe("The book: an item id from search_inventory"),
+          status: z.enum(["none", "reading", "finished", "abandoned"]).optional(),
+          format: z.enum(["print", "ebook", "audio"]).optional(),
+          percent: z.number().min(0).max(100).optional(),
+          page: z.number().int().min(0).max(100000).optional(),
+          seconds: z.number().int().min(0).max(1000000).optional(),
+          toRead: z.boolean().optional(),
+          rating: z.number().int().min(1).max(5).nullable().optional(),
+          on: z.iso.date().optional(),
+        }),
+        annotations: write,
+      },
+      async ({ itemId, ...input }) =>
+        run(async () => {
+          const r = await reading.setReading(v, itemId, input);
+          return compact({ status: r.status === "abandoned" ? "didn't finish" : r.status, toRead: r.toRead || undefined, timesRead: r.timesRead || undefined, progress: r.progress.map((p) => compact({ format: p.format, percent: p.percent ?? undefined, page: p.page ?? undefined, seconds: p.seconds ?? undefined })) });
+        }),
+    );
+  }
 
   registerPrompts(server, v);
   if (v.readOnly) return server;

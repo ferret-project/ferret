@@ -3,6 +3,7 @@
  * tools (mcp/tools.ts) both do, so the app and Claude always agree. Every
  * function acts for one caller in one household and filters by its householdId.
  */
+import { readingSources } from "./reading";
 import { analyzeUnread, filesToCopy, removeFilesOf, searchFiles, shareFiles } from "./attachments";
 import { sightingsOf } from "./sightings";
 import { trackingSummary } from "./room-reviews";
@@ -483,6 +484,8 @@ const SORTS = {
   added: item.createdAt,
   scanned: sql`(select ${itemSighting.at} from ${itemSighting} where ${itemSighting.itemId} = ${item.id} and ${itemSighting.kind} = 'scanned')`,
   seen: sql`coalesce((select max(${itemSighting.at}) from ${itemSighting} where ${itemSighting.itemId} = ${item.id}), ${item.createdAt})`,
+  /** A collection's order (a series' volumes): unnumbered last, by name. */
+  number: item.collectionNumber,
 } as const;
 
 export async function listItems(
@@ -722,6 +725,9 @@ export async function searchItems(
   return { data: rows, total: rows.length, limit, offset: 0, hits: Object.fromEntries(rows.map((r) => [r.id, hits[r.id]!])), ...(checking ? { checking } : {}), ...(suggestion ? { suggestion } : {}) };
 }
 
+/** A question about the asker's reading or listening. */
+const READING_QUESTION = /\b(read|reading|reread|books?|novels?|finish(ed)?|listen(ed|ing)?|audiobooks?|to-read)\b/i;
+
 /** Ask Ferret: a question answered from the household's own items and documents, with sources. */
 export async function ask(v: Caller, question: string) {
   const model = v.deps.chat ?? v.deps.ai; // the stronger text model, when there is one
@@ -733,7 +739,9 @@ export async function ask(v: Caller, question: string) {
   const files = await searchFiles(v, question, ASK_FILES);
   try {
     const onModel = () => recordUsage(v, "ai.ask", 1, plan); // counted only when the model is asked
-    return await askInventory({ db: v.db, model, timeZone: v.timeZone, contextTokens: await askContextTokens(v.db), onModel }, v.householdId, question, results, files);
+    // About reading ("what was I reading last spring?"): the asker's own reads, never anyone else's.
+    const reads = READING_QUESTION.test(question) ? await readingSources(v) : [];
+    return await askInventory({ db: v.db, model, timeZone: v.timeZone, contextTokens: await askContextTokens(v.db), onModel }, v.householdId, question, results, files, reads);
   } catch (err) {
     console.warn(`Ask Ferret failed: ${String(err)}`);
     throw new HTTPException(503, { message: "Ferret couldn't answer right now — try again in a moment" });
@@ -1123,6 +1131,10 @@ async function describeChanges(
       (await v.db.select({ id: collection.id, name: collection.name }).from(collection).where(and(eq(collection.householdId, v.householdId), inList(collection.id, ids)))).map((c) => [c.id, c.name]),
     );
     out.push(now.collectionId ? `added to the ${names.get(now.collectionId) ?? "a"} collection` : `taken out of the ${names.get(was.collectionId!) ?? "its"} collection`);
+  }
+  if ((was.collectionNumber ?? null) !== (now.collectionNumber ?? null) || (was.collectionLabel ?? null) !== (now.collectionLabel ?? null)) {
+    const place = now.collectionLabel ?? (now.collectionNumber != null ? `#${now.collectionNumber}` : null);
+    out.push(place ? `number in its collection: ${place}` : "no number in its collection");
   }
   if (was.wanted !== now.wanted) out.push(now.wanted ? "on the want list" : "got it — off the want list");
   if (was.templateId !== now.templateId) out.push(now.templateId ? "template changed" : "template removed");

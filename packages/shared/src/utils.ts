@@ -390,3 +390,14 @@ export function sheetPartsFrom(raw: string | null | undefined): Set<ItemSheetPar
   if (raw == null) return new Set(itemSheetParts);
   return new Set(raw.split(",").filter((p): p is ItemSheetPart => (itemSheetParts as readonly string[]).includes(p)));
 }
+
+/** An ISBN-13 that is a book's: 978…, or 979 then 1–9 (979-0… is ISMN, printed music). */
+export function isBookBarcode(barcode: string | null | undefined) {
+  const digits = (barcode ?? "").replace(/[\s-]/g, "");
+  return /^(978\d|979[1-9])\d{9}$/.test(digits);
+}
+
+/** A book thing (the Reading card shows on it): an ISBN barcode, or a book or comic collectible. */
+export function isBookThing(it: { barcode?: string | null; collectible?: { kind?: string } | null }) {
+  return isBookBarcode(it.barcode) || it.collectible?.kind === "book" || it.collectible?.kind === "comic";
+}

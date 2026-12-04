@@ -55,6 +55,7 @@ export type Route =
   | { name: "review"; locationId: string }
   | { name: "misplaced" }
   | { name: "kits" }
+  | { name: "reading" }
   | { name: "kit"; id: string }
   | { name: "replacements" }
   | { name: "coverage" }
@@ -168,6 +169,8 @@ export const MISPLACED_HREF = "#/misplaced";
 /** Kits: tags used as kits — Pack, Unpack, Check the kit (Kits.tsx); one kit. */
 export const KITS_HREF = "#/kits";
 export const kitHref = (id: string) => `${KITS_HREF}/${encodeURIComponent(id)}`;
+/** The person's reading: Continue, To read, Read this year, Series (Reading.tsx). */
+export const READING_HREF = "#/reading";
 /** Photos and receipts read before they're added (Inbox.tsx). */
 export const INBOX_HREF = "#/inbox";
 

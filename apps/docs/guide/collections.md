@@ -14,7 +14,9 @@ everything you add to it starts from that template.
 
 On the collection, **+ Add**: **I have it** or **I'm looking for it**, its name, the template's details, how many, and
 what it's worth. Tick **Add another after this one** to go through a stack quickly. You can also put any thing in a
-collection from its editor (**Collection**, and **On the want list**).
+collection from its editor (**Collection**, and **On the want list**). **Number in the collection** puts it in order
+— a series' volumes, a run of issues, years — and **Shown as** says how (*Vol. 3*, *Annual 2*); a collection lists
+numbered things in that order, the rest after them by name.
 
 ## The collection's page
 

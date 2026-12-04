@@ -189,7 +189,7 @@ export async function notDuplicate(v: Caller, x: string, y: string) {
 const MERGE_FIELDS = [
   "description", "brand", "model", "serialNumber", "barcode", "condition", "purchaseDate", "returnBy", "purchasePriceCents",
   "valueCents", "replacementCents", "notes", "heir", "categoryId", "locationId", "containerItemId", "usageUnit", "minQuantity",
-  "partOfItemId",
+  "partOfItemId", "collectionNumber", "collectionLabel",
 ] as const;
 
 /** Every column in the schema that points at an item's id (the item table's own box column included). */

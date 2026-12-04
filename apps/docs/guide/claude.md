@@ -96,7 +96,8 @@ With a full key, Claude can find things (by words and meaning, and from receipts
 photos, add and change things — one at a time or many at once — and look after places, categories, QR labels,
 warranties and claims, maintenance (and pass on how-to videos), recalls, stock and the shopping list, lending,
 collections, insurance limits, [room reviews](./room-review) (*"found the passport"*, *"let's go through the garage"*),
-[kits](./kits) (*"I've packed the camping kit"*, *"the cooler's in the car"*), and your
+[kits](./kits) (*"I've packed the camping kit"*, *"the cooler's in the car"*), your own [reading](./reading)
+(*"I finished Dune last night"*, *"what am I reading?"*), and your
 [Paperless inbox](./paperless) (*"what's waiting from Paperless?"*, *"put the fridge manual on the fridge"*).
 With a **read-only** key it only gets the tools that look and ask; with **no removing**, everything but `remove`, and
 it's told no if it tries to mark something gone. A few things stay in the app: managing keys,

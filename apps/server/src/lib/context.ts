@@ -164,6 +164,16 @@ export const requireWriter = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
+/**
+ * For a person's own rows that change nothing of the household's (reading: lib/reading.ts): viewers may, read-only keys
+ * may not — and a key that can't delete can't remove those either.
+ */
+export const requireOwnWriter = createMiddleware<AppEnv>(async (c, next) => {
+  if (c.var.apiKey?.readOnly) throw new HTTPException(403, { message: "This API key is read-only" });
+  if (c.var.apiKey?.noDelete && c.req.method === "DELETE") throw new HTTPException(403, { message: NO_DELETE });
+  await next();
+});
+
 /** The inventory service's view of this request. */
 export const callerOf = (c: Context<AppEnv>): Caller => ({
   deps: c.var.deps,

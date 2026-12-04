@@ -30,6 +30,7 @@ import { PaperlessInbox } from "./Paperless";
 import { Inbox } from "./Inbox";
 import { Misplaced, RoomReviewScreen, RoomsToReview } from "./Tracking";
 import { KitScreen, Kits } from "./Kits";
+import { ReadingScreen } from "./Reading";
 import { Replacements } from "./Replacements";
 import { Coverage } from "./PayOff";
 import { ItemPage } from "./ItemPage";
@@ -503,6 +504,7 @@ const routeTree = rootRoute.addChildren([
     screen("review", "reviews", ({ householdId }) => <RoomsToReview householdId={householdId} />),
     screen("misplaced", "misplaced", ({ householdId }) => <Misplaced householdId={householdId} />),
     screen("kits", "kits", ({ householdId }) => <Kits householdId={householdId} />),
+    screen("reading", "reading", ({ householdId }) => <ReadingScreen householdId={householdId} />),
     screen("replacements", "replacements", ({ householdId }) => <Replacements householdId={householdId} />),
     screen("ai-filled", "ai-filled", ({ householdId }) => <AiFilled householdId={householdId} />),
     screen("to-confirm", "to-confirm", ({ householdId }) => <ToConfirm householdId={householdId} />),

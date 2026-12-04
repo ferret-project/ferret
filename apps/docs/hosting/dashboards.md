@@ -5,11 +5,12 @@ attention, and what's on the shopping list. Dashboards ask `GET /api/v1/summary`
 [API key](../guide/claude#the-api); it answers counts and the total only, never what anything is or where:
 
 ```json
-{ "household": "Our house", "things": 412, "valueCents": 3864500, "currency": "USD", "needsAttention": 3, "urgent": 1, "toBuy": 2 }
+{ "household": "Our house", "things": 412, "valueCents": 3864500, "currency": "USD", "needsAttention": 3, "urgent": 1, "toBuy": 2, "booksReadThisYear": 7 }
 ```
 
 Make a **read-only** key for it (Settings → Claude & API), bound to the household you want to see. `needsAttention`
-is everything in the bell; `urgent` is the part of it that's due or overdue.
+is everything in the bell; `urgent` is the part of it that's due or overdue; `booksReadThisYear` counts the books
+anyone in the household finished this year ([Reading](../guide/reading)).
 
 ## Heimdall
 

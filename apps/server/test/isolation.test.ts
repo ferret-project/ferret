@@ -129,6 +129,9 @@ async function annHousehold() {
   await make("PATCH", `/api/v1/tags/${secretTag.id}`, { kit: true });
   await make("POST", `/api/v1/kits/${secretTag.id}/pack`, { note: `${SECRET} trip` });
   await make("POST", `/api/v1/items/${filters.id}/away`, { note: `${SECRET} car` });
+  // A book she's reading (lib/reading.ts).
+  const book = await ann.addItem({ name: `${SECRET} novel`, barcode: "9780441172719" });
+  const read = (await make<{ reads: { id: string }[] }>("PUT", `/api/v1/items/${book.id}/reading`, { status: "reading", rating: 5 })).reads[0]!;
 
   const deliveries = await make<{ data: { id: string }[] }>("GET", `/api/v1/webhooks/${hook.id}/deliveries`);
   // Ann's id for each kind of thing, by the path segment before it.
@@ -162,6 +165,7 @@ async function annHousehold() {
     "paperless/documents": "41",
     inbox: waiting.id,
     kits: tags.data.find((g) => g.name.startsWith(SECRET))!.id,
+    reads: read.id,
   };
   const params: Record<string, string> = { ruleId: rule.id, pairingId: pairing.id, code: codes[0]!, n: "0", name: "x", locationId: shelf.id, itemId: box.id, deliveryId: deliveries.data[0]!.id, videoId: video.id };
   // What Bob sends with every write: plausible fields of his own, then the same with one of Ann's things in each

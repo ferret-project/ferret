@@ -36,6 +36,8 @@ import { fileOwnerQuery, usageReadingInput, itemsBulk, reviewItemBody, repairInp
   kitPackInput,
   kitUnpackInput,
   kitCheckedInput,
+  readingInput,
+  readPatch,
 } from "@ferret/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
@@ -46,7 +48,7 @@ import { z } from "zod";
 import { attachment, item, user, warranty } from "../db/schema";
 import { dismissSuggestedPart, itemParts } from "../lib/parts";
 import { countEvent } from "../lib/analytics";
-import { type AppEnv, body, callerOf, householdAccess, requireHousehold, requireSession, requireUser, requireWriter } from "../lib/context";
+import { type AppEnv, body, callerOf, householdAccess, requireHousehold, requireSession, requireOwnWriter, requireUser, requireWriter } from "../lib/context";
 import { languageOf, setLanguage } from "../lib/language";
 import * as svc from "../lib/inventory";
 import { ownLabelsOf } from "../lib/own-labels";
@@ -62,6 +64,7 @@ import { itemHistory } from "../lib/history";
 import { markMissing, markSeen } from "../lib/sightings";
 import { markAway, markBack } from "../lib/away";
 import { getKit, kitChecked, listKits, packKit, unpackKit } from "../lib/kits";
+import { deleteRead, editRead, getReading, readingShelves, setReading } from "../lib/reading";
 import { itemLifespan, replacementForecast } from "../lib/lifespans";
 import * as repairs from "../lib/repairs";
 import { repairGuideFor } from "../lib/repair-guides";
@@ -128,6 +131,7 @@ inventory.use("/room-reviews/*", requireUser, requireHousehold);
 inventory.use("/room-reviews", requireUser, requireHousehold);
 inventory.use("/kits/*", requireUser, requireHousehold);
 inventory.use("/kits", requireUser, requireHousehold);
+inventory.use("/reading", requireUser, requireHousehold);
 inventory.use("/replacements", requireUser, requireHousehold);
 inventory.use("/recently-viewed", requireUser, requireHousehold);
 inventory.use("/dashboard-layout", requireUser, requireHousehold);
@@ -287,6 +291,14 @@ inventory.get("/kits/:id", async (c) => c.json(await getKit(callerOf(c), c.req.p
 inventory.post("/kits/:id/pack", requireWriter, async (c) => c.json(await packKit(callerOf(c), c.req.param("id"), await body(c.req.raw, kitPackInput))));
 inventory.post("/kits/:id/unpack", requireWriter, async (c) => c.json(await unpackKit(callerOf(c), c.req.param("id"), await body(c.req.raw, kitUnpackInput))));
 inventory.post("/kits/:id/checked", requireWriter, async (c) => c.json(await kitChecked(callerOf(c), c.req.param("id"), await body(c.req.raw, kitCheckedInput))));
+// ── Reading (lib/reading.ts): each person's own — viewers too, read-only keys not ────────────────────────────
+inventory.get("/reading", async (c) => c.json(await readingShelves(callerOf(c))));
+inventory.get("/items/:id/reading", async (c) => c.json(await getReading(callerOf(c), c.req.param("id"))));
+inventory.put("/items/:id/reading", requireOwnWriter, async (c) => c.json(await setReading(callerOf(c), c.req.param("id"), await body(c.req.raw, readingInput))));
+inventory.patch("/items/:id/reads/:readId", requireOwnWriter, async (c) =>
+  c.json(await editRead(callerOf(c), c.req.param("id"), c.req.param("readId"), await body(c.req.raw, readPatch))),
+);
+inventory.delete("/items/:id/reads/:readId", requireOwnWriter, async (c) => c.json(await deleteRead(callerOf(c), c.req.param("id"), c.req.param("readId"))));
 // ── Recently viewed (lib/recently-viewed.ts): each person's own, for the dashboard ──────────────────────────
 /** A thing's page opened: viewers too (it changes nothing of the household's). */
 inventory.post("/items/:id/viewed", async (c) => {
