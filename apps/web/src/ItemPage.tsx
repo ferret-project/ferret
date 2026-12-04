@@ -54,7 +54,7 @@ import { BikeIndexCard } from "./Bikes";
 import { MarketListingsCard } from "./Ebay";
 import { GradedCard } from "./Graded";
 import { DeviceSupport } from "./DeviceSupport";
-import { Suggestions } from "./Suggestions";
+import { Suggestions, SuggestionsBringBack } from "./Suggestions";
 import { Warranties } from "./Warranties";
 import { ItemLinks, manualSearchUrl } from "./Links";
 import { PartOfLine, PartsCard } from "./Parts";
@@ -139,6 +139,10 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
   const removeWarranty = useMutation({ mutationFn: api.deleteWarranty, onSuccess: refreshWarranties });
   const dismiss = useMutation({
     mutationFn: (ids: string[]) => Promise.all(ids.map(api.dismissSuggestions)),
+    onSuccess: refreshAttachments,
+  });
+  const bringBack = useMutation({
+    mutationFn: (ids: string[]) => Promise.all(ids.map(api.undismissSuggestions)),
     onSuccess: refreshAttachments,
   });
   const tasks = useQuery({
@@ -518,6 +522,17 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
           onAddWarranty={(w) => addWarranty.mutate(w)}
           onDismiss={(ids) => dismiss.mutate(ids)}
           busy={applySuggestion.isPending || dismiss.isPending || addWarranty.isPending || addTask.isPending}
+        />
+      )}
+      {canEdit && attachments.data && (
+        <SuggestionsBringBack
+          householdId={householdId}
+          item={item.data}
+          attachments={attachments.data.data}
+          warranties={warranties.data?.data ?? []}
+          tasks={tasks.data?.data ?? []}
+          onBringBack={(ids) => bringBack.mutate(ids)}
+          busy={bringBack.isPending}
         />
       )}
       {applySuggestion.isError && <div className="alert alert-soft alert-error">{applySuggestion.error.message}</div>}

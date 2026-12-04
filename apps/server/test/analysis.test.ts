@@ -202,6 +202,11 @@ describe("photo analysis", () => {
 
     expect((await pat.as(`/api/v1/attachments/${id}/dismiss-suggestions`, { method: "POST" })).status).toBe(204);
     expect((await pat.attachments(itemId))[0]!.suggestionsDismissedAt).not.toBeNull();
+    // Brought back as they were, without asking the model again.
+    expect((await pat.as(`/api/v1/attachments/${id}/dismiss-suggestions`, { method: "DELETE" })).status).toBe(204);
+    expect((await pat.attachments(itemId))[0]!.suggestionsDismissedAt).toBeNull();
+    expect(ai.calls).toHaveLength(1);
+    await pat.as(`/api/v1/attachments/${id}/dismiss-suggestions`, { method: "POST" });
 
     const again = await pat.as(`/api/v1/attachments/${id}/analyze`, { method: "POST" });
     expect(again.status).toBe(202);

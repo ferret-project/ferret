@@ -54,6 +54,8 @@ Two ways of adding don't use the inbox:
 
 Each suggestion shows a small picture of the photo or document it was read from (tap it to see it bigger), so you
 can tell which photo was which, whatever the phone named it.
+**Dismiss** hides them; changed your mind? **Show the suggestions from your files**, where the card was, brings them
+back as they were (it's there while they'd still tell you something new).
 
 ## Photos and documents on an item
 

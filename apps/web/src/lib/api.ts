@@ -891,6 +891,7 @@ export const api = {
   deleteAttachment: (id: string) => request<void>(`/attachments/${id}`, { method: "DELETE" }),
   analyzeAttachment: (id: string) => request<Attachment>(`/attachments/${id}/analyze`, { method: "POST" }),
   dismissSuggestions: (id: string) => request<void>(`/attachments/${id}/dismiss-suggestions`, { method: "POST" }),
+  undismissSuggestions: (id: string) => request<void>(`/attachments/${id}/dismiss-suggestions`, { method: "DELETE" }),
   listClaims: (filter: { itemId?: string; open?: boolean } = {}) => {
     const params = new URLSearchParams();
     if (filter.itemId) params.set("itemId", filter.itemId);

@@ -556,10 +556,11 @@ async function serveAttachment(c: Context<AppEnv>, variant: "original" | "thumbn
 /** Analyses an attachment again (after a failure, or to have it read afresh). */
 inventory.post("/attachments/:id/analyze", requireWriter, async (c) => c.json(await analyzeAgain(callerOf(c), c.req.param("id")), 202));
 
-inventory.post("/attachments/:id/dismiss-suggestions", requireWriter, async (c) => {
+/** Hide a file's suggestions (POST), or bring them back (DELETE: "Show the suggestions from your files"). */
+inventory.on(["POST", "DELETE"], "/attachments/:id/dismiss-suggestions", requireWriter, async (c) => {
   const [row] = await c.var.db
     .update(attachment)
-    .set({ suggestionsDismissedAt: new Date() })
+    .set({ suggestionsDismissedAt: c.req.method === "DELETE" ? null : new Date() })
     .where(
       and(eq(attachment.id, c.req.param("id")), eq(attachment.householdId, c.var.householdId), isNull(attachment.deletedAt)),
     )

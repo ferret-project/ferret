@@ -326,6 +326,7 @@ export const OPERATIONS: Operation[] = [
   { method: "post", path: "/attachments/{id}/main", tag: "Photos & documents", summary: "Make it the item's main photo", description: "Its picture in lists, and first on its page.", writes: true },
   { method: "post", path: "/attachments/{id}/analyze", tag: "Photos & documents", summary: "Read it again (vision model / docling)", writes: true, returns: "Attachment" },
   { method: "post", path: "/attachments/{id}/dismiss-suggestions", status: 204, tag: "Photos & documents", summary: "Hide its suggestions", writes: true },
+  { method: "delete", path: "/attachments/{id}/dismiss-suggestions", status: 204, tag: "Photos & documents", summary: "Bring its hidden suggestions back (without reading the file again)", writes: true },
   { method: "delete", path: "/attachments/{id}", tag: "Photos & documents", summary: "Remove a photo or document", writes: true },
 
   // ── Places ─────────────────────────────────────────────────────────────────

@@ -136,6 +136,30 @@ export function pendingSuggestions(item: Item, attachments: Attachment[], warran
   return { rows, warranty, sources, receipt };
 }
 
+/** Dismissed suggestions that would still say something new: "Show the suggestions from your files", where the card was. */
+export function SuggestionsBringBack(props: {
+  householdId: string;
+  item: Item;
+  attachments: Attachment[];
+  warranties: Warranty[];
+  tasks: MaintenanceTask[];
+  onBringBack: (attachmentIds: string[]) => void;
+  busy: boolean;
+}) {
+  const categories = useCategories(props.householdId);
+  const hidden = props.attachments.filter((a) => a.suggestionsDismissedAt && a.analysisStatus === "done" && a.analysis);
+  if (!hidden.length) return null;
+  const paths = new Map(flattenCategories(categories.data ?? []).map((c) => [c.id, c.path]));
+  const still = pendingSuggestions(props.item, hidden.map((a) => ({ ...a, suggestionsDismissedAt: null })), props.warranties, props.tasks, paths);
+  if (!still.rows.length && !still.warranty && !still.receipt) return null;
+  return (
+    <button type="button" className="btn btn-text btn-sm self-start text-base-content/70" disabled={props.busy} onClick={() => props.onBringBack(hidden.map((a) => a.id))}>
+      <span className="icon-[tabler--sparkles] size-4" aria-hidden />
+      <Trans>Show the suggestions from your files</Trans>
+    </button>
+  );
+}
+
 export function Suggestions(props: {
   householdId: string;
   item: Item;
