@@ -19,10 +19,16 @@ and its things as they are.
 Tap **Pack**, say what it's for if you like (*Yellowstone trip*), and tap **Packed** on each thing as it goes in, or
 **Pack all that are left**. **3 of 12 packed** shows how far you are, and **Undo** takes one back out.
 
+![A kit's page: Camping, 1 of 5 packed for Yellowstone, last checked 2 days ago, with Pack the rest, Unpack and Check the kit, and each thing with where it is](/screenshots/kit-light.webp){.shot .light-only}
+![A kit's page: Camping, 1 of 5 packed for Yellowstone, last checked 2 days ago, with Pack the rest, Unpack and Check the kit, and each thing with where it is](/screenshots/kit-dark.webp){.shot .dark-only}
+
 A packed thing doesn't move: its place stays where it belongs, so Ferret knows where it goes back. Instead its page
 says *Packed for Camping (Yellowstone trip) since Dec 10* and *It goes back in Home › Garage*. Search and
 [Ask Ferret](./finding-things) know too, so *where's the headlamp?* gets *packed for Camping*, not the garage. A box
 packs what's in it along with it.
+
+![A packed thing's page: Packed for Camping (Yellowstone) since Dec 2, it goes back in Test House › Garage, with Put back](/screenshots/away-light.webp){.shot .light-only}
+![A packed thing's page: Packed for Camping (Yellowstone) since Dec 2, it goes back in Test House › Garage, with Put back](/screenshots/away-dark.webp){.shot .dark-only}
 
 ## Unpacking
 
