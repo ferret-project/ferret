@@ -108,6 +108,9 @@ export interface CollectionSummary {
   costCents: number;
   /** A photo to show it by (its most valuable thing's). */
   photoId: string | null;
+  /** Of its things (owned or wanted), how many are trading cards, and coins or records — for Scan cards / Update values. */
+  cards: number;
+  coins: number;
 }
 
 // ── Item templates: a kind of thing with its own fields (coins, trading cards, dolls…) ───────────────────────

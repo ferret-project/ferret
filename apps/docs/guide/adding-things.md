@@ -227,7 +227,8 @@ value yourself.
 
 A card's page shows today's price, with **Update its value** when it has changed. A collection's **Update values**
 lists every card whose price has moved and updates them in one go. Prices only change when you tap that; Ferret
-never changes a value on its own.
+never changes a value on its own. A collection shows **Scan cards** and **Update values** once it has cards in it
+(Scan cards also while it's still empty), never on a shelf of books.
 
 ## LEGO, coins and comics
 

@@ -185,6 +185,10 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
   const c = collection.data;
   const template = templates.data?.find((tpl) => tpl.id === c?.templateId);
   const fields = template?.fields ?? [];
+  // Only where they fit what's in it: Scan cards for cards (or a collection still empty), Update values for cards, coins, records.
+  const scanCards = cardsOn && Boolean(c && (c.cards > 0 || c.owned + c.wanted === 0));
+  const valueCards = cardsOn && Boolean(c?.cards);
+  const valueCoins = coinsOn && Boolean(c?.coins);
   const pct = c ? complete(c) : null;
 
   return (
@@ -217,13 +221,13 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
                 </div>
                 {canEdit && (
                   <div className="flex flex-wrap gap-2">
-                    {cardsOn && (
+                    {scanCards && (
                       <a className="btn btn-soft btn-sm" href={scanCardsHref({ collectionId: id })}>
                         <span className="icon-[tabler--cards] size-4" />
                         <Trans>Scan cards</Trans>
                       </a>
                     )}
-                    {(cardsOn || coinsOn) && (
+                    {(valueCards || valueCoins) && (
                       <>
                         <button type="button" className="btn btn-soft btn-sm" onClick={() => setValuing(true)}>
                           <span className="icon-[tabler--refresh] size-4" />
@@ -363,7 +367,7 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
           <Pager page={page} pages={Math.ceil(total / COLLECTION_PAGE)} total={total} onPage={setPage} size={COLLECTION_PAGE} />
         )}
       </main>
-      {valuing && <UpdateCardValues collectionId={id} cards={cardsOn} coins={coinsOn} onClose={() => setValuing(false)} />}
+      {valuing && <UpdateCardValues collectionId={id} cards={valueCards} coins={valueCoins} onClose={() => setValuing(false)} />}
       {editing && c && <CollectionDialog householdId={householdId} collection={c} onClose={() => setEditing(false)} onSaved={() => (setEditing(false), void refresh())} />}
       {adding && c && <AddToCollection householdId={householdId} collection={c} wanted={show === "wanted"} onClose={() => setAdding(false)} onSaved={() => (setAdding(false), void refresh())} />}
     </div>

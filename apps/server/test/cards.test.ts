@@ -137,6 +137,8 @@ describe("trading cards", () => {
     const binder = await json<{ id: string }>(send(ann, "POST", "/api/v1/collections", { name: "Binder" }));
     await ann.addItem({ name: "Pikachu", valueCents: 10, collectionId: binder.id, card: { game: "pokemon", id: PIKACHU.id } });
     await ann.addItem({ name: "Not a card", collectionId: binder.id });
+    // The collection says what it holds (Scan cards and Update values show only where they fit).
+    expect(await json(ann.as(`/api/v1/collections/${binder.id}`))).toMatchObject({ owned: 2, cards: 1, coins: 0 });
     const first = await json<{ data: CardValue[]; checking: number }>(ann.as(`/api/v1/cards/values?collectionId=${binder.id}`));
     expect(first).toMatchObject({ checking: 1, data: [{ name: "Pikachu", valueCents: 10, price: null }] });
     await jobs.drain();

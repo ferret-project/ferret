@@ -39,6 +39,8 @@ export async function listCollections(v: Caller): Promise<CollectionSummary[]> {
       pieces: sql<number>`coalesce(sum(max(${item.quantity}, 1)), 0)`,
       value: sql<number>`coalesce(sum(coalesce(${item.valueCents}, ${item.purchasePriceCents}) * max(${item.quantity}, 1)), 0)`,
       cost: sql<number>`coalesce(sum(${item.purchasePriceCents} * max(${item.quantity}, 1)), 0)`,
+      cards: sql<number>`coalesce(sum(${item.card} is not null), 0)`,
+      coins: sql<number>`coalesce(sum(json_extract(${item.collectible}, '$.kind') in ('coin', 'record')), 0)`,
     })
     .from(item)
     .where(and(itemScope(v, { wanted: "include" }), inList(item.collectionId, rows.map((r) => r.id))))
@@ -69,6 +71,8 @@ export async function listCollections(v: Caller): Promise<CollectionSummary[]> {
       valueCents: Number(owned?.value ?? 0),
       costCents: Number(owned?.cost ?? 0),
       photoId: photoOf.get(r.id)?.photoId ?? null,
+      cards: Number(owned?.cards ?? 0) + Number(wanted?.cards ?? 0),
+      coins: Number(owned?.coins ?? 0) + Number(wanted?.coins ?? 0),
     };
   });
 }
