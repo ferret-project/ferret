@@ -13,7 +13,7 @@
  * - A daily AI budget (DEMO_AI_PER_DAY calls, everyone together), and DEMO_PAUSED, the off switch.
  */
 import { deleteHouseholds } from "./deletion";
-import { addDays, itemInput, loanInput, locationInput, maintenanceInput, propertyInput, providerInput, today } from "@ferret/shared";
+import { addDays, collectionInput, itemInput, loanInput, locationInput, maintenanceInput, propertyInput, providerInput, today } from "@ferret/shared";
 import { and, eq, like, lt, sql } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
@@ -29,9 +29,11 @@ import type { AppEnv } from "./context";
 import type { FileStore } from "./files";
 import { setHouseholdTimeZone } from "./household-time";
 import { type Caller, createItem, createLocation, createProperty, itemChanged } from "./inventory";
+import { createCollection } from "./collections";
 import { createLoan } from "./loans";
 import { createTask } from "./maintenance";
 import { createProvider } from "./providers";
+import { setReading } from "./reading";
 import { isServerAdmin, setServerAdmin } from "./server-admin";
 import { type DemoPart, isOff, partsOff } from "./demo-switches";
 import { inList } from "./sql";
@@ -139,6 +141,10 @@ async function plantHousehold(p: DemoParts, demoId: string) {
     return sub ? categories.find((c) => c.parentId === parent?.id && c.name === sub)?.id : parent?.id;
   };
 
+  // Collections for the books' series, in order.
+  const series = new Map<string, string>();
+  for (const name of new Set(DEMO_ITEMS.flatMap((d) => (d.series ? [d.series.name] : [])))) series.set(name, (await createCollection(v, collectionInput.parse({ name }))).id);
+
   const items = new Map<string, string>();
   // Boxes first, so their contents can go in them.
   for (const d of [...DEMO_ITEMS].sort((a, b) => Number(!!b.isContainer) - Number(!!a.isContainer))) {
@@ -158,7 +164,10 @@ async function plantHousehold(p: DemoParts, demoId: string) {
         purchasePriceCents: d.priceCents,
         valueCents: d.valueCents,
         isContainer: d.isContainer,
-        locationId: d.inBox ? undefined : places.get(d.place),
+        locationId: d.inBox || d.wanted ? undefined : places.get(d.place),
+        wanted: d.wanted,
+        collectionId: d.series ? series.get(d.series.name) : undefined,
+        collectionNumber: d.series?.number,
         containerItemId: d.inBox ? items.get(d.inBox) : undefined,
         categoryId: d.category ? categoryId(d.category) : undefined,
       }),
@@ -176,6 +185,16 @@ async function plantHousehold(p: DemoParts, demoId: string) {
       await itemChanged(v, row.id);
     }
     await addSamples(v, p, d, row.id, on);
+  }
+
+  // The demo account's reading: one part way (an e-book), one finished, one to read.
+  for (const d of DEMO_ITEMS) {
+    const r = d.reading;
+    if (!r) continue;
+    const id = items.get(d.name)!;
+    if ("percent" in r) await setReading(v, id, { status: "reading", format: "ebook", on: addDays(on, -14) }).then(() => setReading(v, id, { format: "ebook", percent: r.percent }));
+    else if ("finishedDaysAgo" in r) await setReading(v, id, { status: "finished", format: "print", on: addDays(on, -r.finishedDaysAgo) });
+    else await setReading(v, id, { toRead: true });
   }
 
   const providers = new Map<string, string>();

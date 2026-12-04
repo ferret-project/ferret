@@ -163,6 +163,9 @@ If you **already have it**, Ferret says so instead of making a second one: **Add
 count of the thing you have (it shows in its history), and **Add as a separate item** makes a new one — say, the same
 drill for the cabin. If several of your things have that code, pick which one to add to.
 
+![From the barcode on a book: two covers, one already among its photos and ticked, with Bigger and Dismiss](/screenshots/from-barcode-light.webp){.shot .light-only}
+![From the barcode on a book: two covers, one already among its photos and ticked, with Bigger and Dismiss](/screenshots/from-barcode-dark.webp){.shot .dark-only}
+
 On a thing's page, **From the barcode** offers what the databases say that the thing doesn't have yet — the name,
 brand, a typical price, the description (**More** shows all of it) — each with **Apply**, and their photos or covers:
 tap one to add it (**Bigger** shows them large). One already among its photos is ticked. **Dismiss** hides the card;

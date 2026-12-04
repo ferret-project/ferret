@@ -1430,6 +1430,8 @@ export interface ItemReading {
   timesRead: number;
   /** Everyone else in the household who is reading it or has: status only (to-read and ratings are private). */
   household: { name: string; status: ReadingStatus; format: ReadingFormat | null; finishedOn: string | null }[];
+  /** Reading it: where to pick it up on a book server (as ReadingBook.open), for Continue in Kavita. */
+  open?: { url: string; server: string; format: "ebook" | "comic" | "audio" | "pdf" };
 }
 /** A book on the Reading screen: the thing (as a list shows it) and the person's reading of it. */
 export interface ReadingBook {

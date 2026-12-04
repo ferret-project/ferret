@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config";
-import { attachment, item, member, organization, user } from "../src/db/schema";
+import { attachment, collection, item, itemReader, member, organization, user } from "../src/db/schema";
 import { AiBudgetSpent, budgeted, demoNotifier, ensureDemo, resetDemo } from "../src/lib/demo";
 import { serverAdmin } from "../src/lib/server-admin";
 import { DEMO_HOUSEHOLD, DEMO_ITEMS } from "../src/demo/household";
@@ -50,6 +50,10 @@ describe("the public demo", { timeout: 30_000 }, () => {
     expect((await serverAdmin(t.db))?.email).toBe("admin@demo.test");
     const items = await t.db.select({ id: item.id }).from(item).where(eq(item.householdId, t.made.householdId));
     expect(items).toHaveLength(DEMO_ITEMS.length);
+    // Books: the Discworld series in order, and the demo account reading one, finished one, one to read.
+    expect((await t.db.select({ name: collection.name }).from(collection).where(eq(collection.householdId, t.made.householdId))).map((c) => c.name)).toEqual(["Discworld"]);
+    const reads = await t.db.select({ status: itemReader.status, toRead: itemReader.toRead }).from(itemReader).where(eq(itemReader.householdId, t.made.householdId));
+    expect(reads.map((r) => (r.toRead ? "to read" : r.status)).sort()).toEqual(["finished", "reading", "to read"]);
     expect(await ensureDemo(t.parts)).toEqual(t.made);
 
     // The shared house is the demo account's alone; the admin has a household of their own.

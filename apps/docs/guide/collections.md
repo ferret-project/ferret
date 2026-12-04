@@ -41,6 +41,9 @@ Claude can see your collections too: *"which Morgan dollars am I still missing?"
 
 ## A book or comic series
 
+![The series panel: 48 Discworld books on Hardcover, You have 2 of 48, Tell me when a new one comes out, and the missing ones with Want](/screenshots/series-light.webp){.shot .light-only}
+![The series panel: 48 Discworld books on Hardcover, You have 2 of 48, Tell me when a new one comes out, and the missing ones with Want](/screenshots/series-dark.webp){.shot .dark-only}
+
 A collection can be a series in **Hardcover** (books) or **Comic Vine** (comics) — on its page, **Find its series…**,
 then **This one**. It needs the server admin to have connected Hardcover, or saved a Comic Vine key, in
 **Settings → Server**.

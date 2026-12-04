@@ -69,6 +69,13 @@ export interface DemoItem {
   warrantyProvider?: string;
   /** Its photo: `demo-samples/photos/<name>.webp` in the demo's files (lib/demo.ts); left out when it isn't there. */
   photo?: string;
+  /** A book's collection and its place in it (a series, in order). */
+  series?: { name: string; number: number };
+  /** On the want list, not owned yet. */
+  wanted?: boolean;
+  /** The demo account's own reading of a book (lib/reading.ts): reading it (an e-book part way), finished some days ago,
+   * or on their to-read list. */
+  reading?: { percent: number } | { finishedDaysAgo: number } | { toRead: true };
   /** A receipt from the day it was bought (demo/receipts.ts): the thing itself, then `extras`; or just `lines`. */
   receipt?: { store: DemoStore; extras?: { text: string; cents: number }[]; lines?: { text: string; cents: number }[]; footer?: string[] };
 }
@@ -89,6 +96,12 @@ export const DEMO_ITEMS: DemoItem[] = [
   { name: "Turntable", place: "Living room", category: "Electronics/Audio", brand: "Audio-Technica", model: "AT-LP120XUSB", serialNumber: "AT2207155", boughtDaysAgo: 560, priceCents: 34_900, valueCents: 26_000, photo: "record-player", receipt: { store: STORES.electronics, extras: [{ text: "Record cleaning kit", cents: 2_499 }] } },
   { name: "Classical guitar", place: "Living room", category: "Art & collectibles", brand: "Córdoba", model: "C5", serialNumber: "C5-1840221", boughtDaysAgo: 1900, priceCents: 34_900, valueCents: 30_000, condition: "good", photo: "guitar" },
   { name: "Floor lamp", place: "Living room", category: "Furniture", description: "Brass tripod, linen shade", boughtDaysAgo: 650, priceCents: 18_900, valueCents: 12_000, photo: "floor-lamp" },
+  // Books: a series in order (one still wanted), and the demo account's reading.
+  { name: "The Colour of Magic", place: "Living room", brand: "Terry Pratchett", barcode: "9780060855925", boughtDaysAgo: 700, priceCents: 999, series: { name: "Discworld", number: 1 }, reading: { finishedDaysAgo: 12 } },
+  { name: "Equal Rites", place: "Living room", brand: "Terry Pratchett", series: { name: "Discworld", number: 3 }, wanted: true },
+  { name: "Mort", place: "Living room", brand: "Terry Pratchett", barcode: "9780061020681", boughtDaysAgo: 40, priceCents: 1_099, series: { name: "Discworld", number: 4 }, reading: { percent: 45 } },
+  { name: "Dune", place: "Bedroom", brand: "Frank Herbert", barcode: "9780441172719", boughtDaysAgo: 20, priceCents: 1_199, reading: { toRead: true } },
+  { name: "Frankenstein", place: "Bedroom", brand: "Mary Shelley", barcode: "9780141439471", boughtDaysAgo: 400, priceCents: 899 },
   // Office
   { name: "Laptop", place: "Office", category: "Electronics/Computers", brand: "Apple", model: "MacBook Pro 14″ M4", serialNumber: "C02FK3XYQ6L4", boughtDaysAgo: 150, priceCents: 199_900, valueCents: 175_000, warrantyEndsIn: 215, warrantyProvider: "AppleCare+", tags: ["insured"], photo: "laptop", receipt: { store: STORES.electronics, extras: [{ text: "AppleCare+ for MacBook Pro 14in", cents: 27_900 }] } },
   { name: "Monitor", place: "Office", category: "Electronics/Computers", brand: "Dell", model: "U2723QE", serialNumber: "CN0F3K2T", boughtDaysAgo: 600, priceCents: 57_999, valueCents: 38_000, photo: "monitor" },

@@ -324,7 +324,7 @@ describe("each person's own Kavita: progress and mark read", () => {
     const frank = await ann.addItem({ name: "Frankenstein", brand: "Mary Shelley", barcode: "9780141439471" });
     const server = (await (await send(ann, "POST", "/api/v1/reading-servers", { kind: "kavita", url: "http://books.example", key: "house-key" })).json()) as { id: string };
     await env.jobs.drain();
-    return { ...env, replay, ann, dracula, frank, server };
+    return { ...env, replay, ann, dracula, frank, server, person };
   }
   const send = (u: TestUser, method: string, path: string, body?: unknown) => u.as(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
 
@@ -354,6 +354,43 @@ describe("each person's own Kavita: progress and mark read", () => {
     expect(open.url).toMatch(/^http:\/\/books\.example\/library\/\d+\/series\/\d+\/book\/\d+$/);
     // Never shown: the key.
     expect(JSON.stringify(await (await send(ann, "GET", "/api/v1/reading-servers")).json())).not.toContain("anns-key");
+  });
+
+  it("a number typed by hand stays until they read further there; the first time, a server that's further wins", async () => {
+    const { ann, jobs, dracula, frank, server, person } = await kavitaHousehold();
+    type Reading = { progress: { format: string; percent: number; source: string }[]; open?: { server: string } };
+    const reading = async (id: string) => (await (await send(ann, "GET", `/api/v1/items/${id}/reading`)).json()) as Reading;
+    // Dracula is at 30% on Kavita; Ann says 50% here first (she read on another device). Frankenstein: 10% (Kavita's 0).
+    await send(ann, "PUT", `/api/v1/items/${dracula.id}/reading`, { format: "ebook", percent: 50 });
+    await send(ann, "PUT", `/api/v1/reading-servers/${server.id}/me`, { key: "anns-key" });
+    await jobs.drain();
+    expect((await reading(dracula.id)).progress).toEqual([expect.objectContaining({ format: "ebook", percent: 50, source: "hand" })]);
+    // Read again, Kavita unchanged: still hers.
+    await send(ann, "POST", `/api/v1/reading-servers/${server.id}/me/sync`);
+    expect((await reading(dracula.id)).progress[0]).toMatchObject({ percent: 50, source: "hand" });
+    // She reads on in Kavita (20 of 33 pages): newer, so it takes over — even though it's past hers by little.
+    for (const r of person) r.body = r.body.replaceAll('\"pagesRead\":10', '\"pagesRead\":20');
+    await send(ann, "POST", `/api/v1/reading-servers/${server.id}/me/sync`);
+    const after = await reading(dracula.id);
+    expect(after.progress[0]).toMatchObject({ format: "ebook", source: "kavita" });
+    expect(after.progress[0]!.percent).toBeCloseTo(60.6, 1);
+    // Reading it: its page offers to carry on in Kavita.
+    expect(after.open).toMatchObject({ server: "Kavita" });
+    expect((await reading(frank.id)).open).toBeUndefined();
+    // The Reading screen: Dracula on Continue isn't also under Recently added.
+    const shelves = (await (await send(ann, "GET", "/api/v1/reading")).json()) as { continue: { item: { id: string } }[]; recent: { item: { id: string } }[] };
+    expect(shelves.continue.map((b) => b.item.id)).toContain(dracula.id);
+    expect(shelves.recent.map((b) => b.item.id)).toEqual([frank.id]);
+  });
+
+  it("the first time, a server that's further along than a typed number wins", async () => {
+    const { ann, jobs, dracula, server } = await kavitaHousehold();
+    await send(ann, "PUT", `/api/v1/items/${dracula.id}/reading`, { format: "ebook", percent: 10 });
+    await send(ann, "PUT", `/api/v1/reading-servers/${server.id}/me`, { key: "anns-key" });
+    await jobs.drain();
+    const r = (await (await send(ann, "GET", `/api/v1/items/${dracula.id}/reading`)).json()) as { progress: { percent: number; source: string }[] };
+    expect(r.progress[0]).toMatchObject({ source: "kavita" });
+    expect(r.progress[0]!.percent).toBeCloseTo(30.3, 1);
   });
 
   it("finishing a book in Ferret marks it read on Kavita; not reading it after all marks it unread", async () => {

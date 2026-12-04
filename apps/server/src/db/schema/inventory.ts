@@ -1800,6 +1800,9 @@ export const readingProgress = sqliteTable(
     seconds: integer("seconds"),
     /** "hand" or the reading server's kind it came from. */
     source: text("source").notNull().default("hand"),
+    /** The server's number when it was last read (lib/reading-servers.ts): a number typed by hand stays until the
+     * server's moves on from this — the person read there since. */
+    serverPercent: real("server_percent"),
     updatedAt: timestamps.updatedAt,
   },
   (t) => [primaryKey({ columns: [t.userId, t.itemId, t.format] })],

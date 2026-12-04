@@ -27,6 +27,18 @@ const serverName = (source: string) => KIND_LABEL[source as keyof typeof KIND_LA
 const formatDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 /** "Anna is reading it", "Sam finished it on Mar 3, 2026". */
+/** "Reading since Dec 3", "Finished Nov 2", "Stopped Oct 1" — then its format. */
+function readLine(read: ItemReading["reads"][number]) {
+  const when = read.finishedOn
+    ? read.outcome === "abandoned"
+      ? t`Stopped ${ph({ date: formatDate(read.finishedOn) })}`
+      : t`Finished ${ph({ date: formatDate(read.finishedOn) })}`
+    : read.startedOn
+      ? t`Reading since ${ph({ date: formatDate(read.startedOn) })}`
+      : t`Reading now`;
+  return `${when} · ${t(FORMAT[read.format])}`;
+}
+
 function householdLine(p: ItemReading["household"][number]) {
   const name = p.name;
   if (p.status === "reading") return t`${ph({ name })} is reading it`;
@@ -94,7 +106,10 @@ export function ReadingCard({ item, householdId, canEdit }: { item: { id: string
               <HelpLink page="guide/reading.html" label={t`Reading`} />
             </h2>
             <p className="text-sm text-base-content/70">
-              {[t(STATUS[r.status]), r.timesRead > 1 ? plural(r.timesRead, { one: "read # time", other: "read # times" }) : null].filter(Boolean).join(" · ")}
+              {/* The read it's on (or ended with) says the status itself: "Reading since Dec 3 · E-book". */}
+              {[r.status !== "none" && r.reads[0] ? readLine(r.reads[0]) : t(STATUS[r.status]), r.timesRead > 1 ? plural(r.timesRead, { one: "read # time", other: "read # times" }) : null]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           </div>
           <Stars rating={r.rating} onRate={(rating) => set.mutate({ rating })} busy={set.isPending} />
@@ -107,9 +122,16 @@ export function ReadingCard({ item, householdId, canEdit }: { item: { id: string
               {r.timesRead > 0 ? <Trans>Read it again</Trans> : <Trans>Start reading</Trans>}
             </button>
           )}
+          {r.status === "reading" && r.open && (
+            // Pick it up where you left off, on the server (as Continue on the Reading screen).
+            <a href={r.open.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+              <span className={`${r.open.format === "audio" ? "icon-[tabler--headphones]" : "icon-[tabler--player-play-filled]"} size-4`} aria-hidden />
+              {r.open.format === "audio" ? t`Listen in ${ph({ server: r.open.server })}` : t`Read in ${ph({ server: r.open.server })}`}
+            </a>
+          )}
           {r.status === "reading" && (
             <>
-              <button type="button" className="btn btn-primary btn-sm" disabled={set.isPending} onClick={() => set.mutate({ status: "finished" })}>
+              <button type="button" className={`btn btn-sm ${r.open ? "btn-soft btn-primary" : "btn-primary"}`} disabled={set.isPending} onClick={() => set.mutate({ status: "finished" })}>
                 <span className="icon-[tabler--check] size-4" />
                 <Trans>Finished it</Trans>
               </button>
@@ -237,29 +259,21 @@ export function ReadingCard({ item, householdId, canEdit }: { item: { id: string
             </button>
             {progress && progress.source !== "hand" && (
               <p className="basis-full text-xs text-base-content/70">
-                {t`${ph({ server: serverName(progress.source) })} keeps your place in this one: its number replaces yours the next time your progress there is read.`}
+                {t`${ph({ server: serverName(progress.source) })} keeps your place in this one: once you read on there, its number takes over again.`}
               </p>
             )}
           </form>
         )}
         {r.reads.length > 0 && (
-          <div className="flex flex-col gap-1">
-            <h3 className="text-sm font-semibold text-base-content/70">
-              <Trans>Your reads</Trans>
-            </h3>
-            <ul className="divide-y divide-base-300">
+          // Folded: the newest is already the status line; here to see earlier ones, or take a read off.
+          <details className="group text-sm">
+            <summary className="tap cursor-pointer text-base-content/70 hover:text-base-content">
+              {plural(r.reads.length, { one: "Your read", other: "Your # reads" })}
+            </summary>
+            <ul className="mt-1 divide-y divide-base-300">
               {r.reads.map((read) => (
                 <li key={read.id} className="flex min-h-11 flex-wrap items-center gap-2 py-1 text-sm">
-                  <span className="min-w-0 flex-1">
-                    {read.finishedOn
-                      ? read.outcome === "abandoned"
-                        ? t`Stopped ${ph({ date: formatDate(read.finishedOn) })}`
-                        : t`Finished ${ph({ date: formatDate(read.finishedOn) })}`
-                      : read.startedOn
-                        ? t`Reading since ${ph({ date: formatDate(read.startedOn) })}`
-                        : t`Reading now`}
-                    <span className="text-base-content/70"> · {t(FORMAT[read.format])}</span>
-                  </span>
+                  <span className="min-w-0 flex-1">{readLine(read)}</span>
                   {removing === read.id ? (
                     <span className="flex gap-1">
                       <button type="button" className="btn btn-text btn-sm" onClick={() => setRemoving(null)}>
@@ -277,7 +291,7 @@ export function ReadingCard({ item, householdId, canEdit }: { item: { id: string
                 </li>
               ))}
             </ul>
-          </div>
+          </details>
         )}
 
         {r.household.length > 0 && (
@@ -429,7 +443,7 @@ function Shelf({ title, books }: { title: string; books: ReadingBook[] }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-sm font-semibold text-base-content/70">{title}</h2>
-      <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]">
         {books.map((b) => (
           <li key={b.item.id} className="relative">
             {(b.open || b.keptBy?.length) && (

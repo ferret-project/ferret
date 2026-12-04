@@ -12,14 +12,23 @@ Scan the barcode on the back to add one: Ferret fills in the title, author and c
 
 ## On a book's page
 
+![A book's Your reading card: reading since Dec 3, Read in Kavita, Finished it, its copies on the book servers and the e-book's progress from Kavita](/screenshots/book-reading-light.webp){.shot .light-only}
+![A book's Your reading card: reading since Dec 3, Read in Kavita, Finished it, its copies on the book servers and the e-book's progress from Kavita](/screenshots/book-reading-dark.webp){.shot .dark-only}
+
+Under the title, the read you're on says where you are: *Reading since Dec 3 · E-book* (or *Finished Nov 2*).
+
 - **Start reading** (or **Read it again**): a read starts today.
+- **Read in Kavita** (🎧 **Listen in Audiobookshelf**): while you're reading a book that's on one of your
+  [book servers](#your-book-servers), opens it there at your place.
 - **How far are you?** (or **Update** beside the bar): where you are, for the printed copy, the e-book or the
-  audiobook. Saving progress starts a read if you hadn't. Under the bar it says where the number came from — *You set
-  it* or *From Kavita* — and a server's number replaces yours the next time it's read.
+  audiobook. Saving progress starts a read if you hadn't, and a read started as the printed copy becomes an e-book or
+  audiobook read when that's what you give progress for (unless the printed copy has progress of its own). Under the
+  bar it says where the number came from — *You set it* or *From Kavita*. The newer number wins: one you typed stays
+  until you read on in Kavita.
 - **Finished it** or **Didn't finish**: ends the read today.
 - **Want to read**: puts it on your to-read list.
 - **Stars**: your rating; tap the same star again to clear it.
-- **Your reads**: each time you read it, with when it ended. **×** removes one (it asks first).
+- **Your reads** (folded under the card): each time you read it, with when it ended. **×** removes one (it asks first).
 
 Under that, you see who else in the household is reading it or has (*Anna is reading it*). Your to-read list and
 ratings are yours alone, and none of it goes in the thing's history.
@@ -27,6 +36,9 @@ ratings are yours alone, and none of it goes in the thing's history.
 Viewers keep their own reading too — it's the one thing a viewer can change.
 
 ## The Reading screen
+
+![The Reading screen: Continue with a play button on each cover, books read this year, and the Discworld series, 2 of 48](/screenshots/reading-light.webp){.shot .light-only}
+![The Reading screen: Continue with a play button on each cover, books read this year, and the Discworld series, 2 of 48](/screenshots/reading-dark.webp){.shot .dark-only}
 
 **Reading** (in the menu under Lists) is your shelf:
 
@@ -37,7 +49,7 @@ Viewers keep their own reading too — it's the one thing a viewer can change.
 - **To read**: your list.
 - **Books read this year**: what you've finished since January.
 - **Series**: [collections](./collections) whose books are numbered.
-- **Recently added**: the household's newest books.
+- **Recently added**: the household's newest books (those you're reading are under Continue instead).
 - **The household this year**: how many books each person finished.
 
 ## Series
@@ -47,6 +59,9 @@ it's **Shown as**: *Vol. 3*) in its editor, and the collection lists them in ord
 collection's want list.
 
 ## Your book servers
+
+![Book servers in Settings: Calibre, Kavita and Komga, each with its titles and when it was synced, and your own progress coming from Kavita](/screenshots/book-servers-light.webp){.shot .light-only}
+![Book servers in Settings: Calibre, Kavita and Komga, each with its titles and when it was synced, and your own progress coming from Kavita](/screenshots/book-servers-dark.webp){.shot .dark-only}
 
 If your e-books, comics or audiobooks live on a server of their own, connect it in **Household & settings → Household →
 Book servers**, and each book you own shows its copies there, with a button to read or listen on that server.
@@ -95,7 +110,8 @@ made for your own user). Then:
 - **What you read or listen to there shows in your reading**: part way through is your e-book or audiobook progress,
   and finishing it there marks it finished here. It's read every few hours, when you open the Reading screen, and when
   you tap the refresh button on *Your progress comes from here* — or the small one beside a book's bar, which reads it
-  for that book's server right away. The server wins for where you are.
+  for that book's server right away. The newer number wins: a number you typed in Ferret stays until you read on
+  there; the first time, the server's wins if it's further along.
 - **Finished it** in Ferret marks it finished there, and *Not reading it* marks it unfinished again.
 
 Only titles that found one of your books count. Your key is yours alone — no one else in the household sees or uses it,

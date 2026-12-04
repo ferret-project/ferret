@@ -508,7 +508,23 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       {canEdit && <VehicleSuggestions item={item.data} householdId={householdId} />}
       {/* A book (ISBN or a book/comic): the person's own reading — viewers keep theirs too. */}
       <ReadingCard item={item.data} householdId={householdId} canEdit={canEdit} />
-      {canEdit && !item.data.card && !item.data.collectible && <ProductBringBack item={item.data} householdId={householdId} />}
+      {canEdit && (
+        // What was dismissed, to bring back: the barcode's card and the files' suggestions, side by side (hidden when neither).
+        <div className="-mt-2 flex flex-wrap gap-x-2 empty:hidden">
+          {!item.data.card && !item.data.collectible && <ProductBringBack item={item.data} householdId={householdId} />}
+          {attachments.data && (
+            <SuggestionsBringBack
+              householdId={householdId}
+              item={item.data}
+              attachments={attachments.data.data}
+              warranties={warranties.data?.data ?? []}
+              tasks={tasks.data?.data ?? []}
+              onBringBack={(ids) => bringBack.mutate(ids)}
+              busy={bringBack.isPending}
+            />
+          )}
+        </div>
+      )}
       <FuelEconomyCard item={item.data} canEdit={canEdit} />
       {canEdit && attachments.data && (
         <Suggestions
@@ -522,17 +538,6 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
           onAddWarranty={(w) => addWarranty.mutate(w)}
           onDismiss={(ids) => dismiss.mutate(ids)}
           busy={applySuggestion.isPending || dismiss.isPending || addWarranty.isPending || addTask.isPending}
-        />
-      )}
-      {canEdit && attachments.data && (
-        <SuggestionsBringBack
-          householdId={householdId}
-          item={item.data}
-          attachments={attachments.data.data}
-          warranties={warranties.data?.data ?? []}
-          tasks={tasks.data?.data ?? []}
-          onBringBack={(ids) => bringBack.mutate(ids)}
-          busy={bringBack.isPending}
         />
       )}
       {applySuggestion.isError && <div className="alert alert-soft alert-error">{applySuggestion.error.message}</div>}

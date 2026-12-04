@@ -105,6 +105,19 @@ describe("reading", () => {
     expect((await history(ann, book.id)).join(" ")).not.toMatch(/read|finished/i);
   });
 
+  it("a read started as a printed copy takes the format its progress is given in — unless the print has progress too", async () => {
+    const { ann } = await household();
+    const dune = await ann.addItem({ name: "Dune", barcode: "9780441172719" });
+    await reading(ann, dune.id, { status: "reading" });
+    let r = await reading(ann, dune.id, { format: "ebook", percent: 20 });
+    expect(r.reads).toMatchObject([{ format: "ebook", finishedOn: null }]);
+    // Reading both: the print has its own place, so the read keeps its format.
+    const emma = await ann.addItem({ name: "Emma", barcode: "9780141439587" });
+    await reading(ann, emma.id, { format: "print", percent: 30 });
+    r = await reading(ann, emma.id, { format: "audio", percent: 5 });
+    expect(r.reads).toMatchObject([{ format: "print", finishedOn: null }]);
+  });
+
   it("the Reading screen: reading now, to read, read this year, series, recently added, and each person's count", async () => {
     const { ann, bob, asAnn } = await household();
     const year = new Date().getFullYear();
@@ -127,7 +140,7 @@ describe("reading", () => {
     expect(s.readThisYear).toMatchObject({ year, count: 1 });
     expect(s.readThisYear.books.map((b) => [b.item.name, b.finishedOn])).toEqual([["Saga Vol. 1", `${year}-01-15`]]);
     expect(s.series).toMatchObject([{ id: saga.id, name: "Saga", owned: 1, wanted: 1, total: null, followed: false }]);
-    expect(s.recent.map((b) => b.item.name)).toEqual(["Saga Vol. 1", "Emma", "Dune"]); // books only, newest first
+    expect(s.recent.map((b) => b.item.name)).toEqual(["Saga Vol. 1", "Emma"]); // books only, newest first — Dune is on Continue
     expect(s.household.map((h) => [h.name, h.count]).sort()).toEqual([["ann", 1], ["bob", 1]]);
   });
 

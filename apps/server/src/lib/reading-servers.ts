@@ -530,9 +530,10 @@ const linkedOn = (db: Deps["db"], serverId: string, itemId?: string) =>
     .where(and(eq(readingSource.serverId, serverId), isNotNull(readingSource.itemId), isNull(readingSource.goneSince), itemId ? eq(readingSource.itemId, itemId) : undefined));
 
 /**
- * One person's progress on one server into their own reading: the server wins for where they are. Finished there →
- * finished here (a read in that format); part way → their e-book or audiobook progress (a read starts if none is open). Titles
- * not linked to a book stay on the server.
+ * One person's progress on one server into their own reading. Finished there → finished here (a read in that format);
+ * part way → their e-book or audiobook progress (a read starts if none is open). The newer number wins: one the
+ * person typed stays until the server's moves on from what it said last time (they read there since); the first time,
+ * the server's wins only if it's further. Titles not linked to a book stay on the server.
  */
 export async function syncProgress(deps: Deps, files: FileStore, serverId: string, userId: string, now = new Date()) {
   const [server] = await deps.db.select().from(readingServer).where(eq(readingServer.id, serverId));
@@ -552,8 +553,15 @@ export async function syncProgress(deps: Deps, files: FileStore, serverId: strin
       );
       // Their progress here, by thing and format (an audiobook's is "audio", e-books' and comics' "ebook").
       const here = new Map(
-        (await deps.db.select().from(readingProgress).where(and(eq(readingProgress.userId, userId), inList(readingProgress.itemId, itemIds)))).map((p) => [`${p.itemId}:${p.format}`, p.percent]),
+        (await deps.db.select().from(readingProgress).where(and(eq(readingProgress.userId, userId), inList(readingProgress.itemId, itemIds)))).map((p) => [`${p.itemId}:${p.format}`, p]),
       );
+      /** What the server said, kept to tell next time whether they've read there since. */
+      const remember = (itemId: string, format: "ebook" | "audio", percent: number) =>
+        deps.db
+          .update(readingProgress)
+          .set({ serverPercent: percent })
+          .where(and(eq(readingProgress.userId, userId), eq(readingProgress.itemId, itemId), eq(readingProgress.format, format)));
+      const same = (a: number | null | undefined, b: number) => a != null && Math.round(a) === Math.round(b);
       for (const t of titles) {
         const p = progress.get(t.externalId);
         if (!p) continue;
@@ -561,12 +569,21 @@ export async function syncProgress(deps: Deps, files: FileStore, serverId: strin
         const status = statuses.get(itemId) ?? "none";
         try {
           const format = t.format === "audio" ? "audio" : "ebook";
+          const known = here.get(`${itemId}:${format}`);
+          const target = p.finished ? 100 : p.percent;
+          // Typed by hand: kept unless the server has moved since it was last read (or, never read before, is further).
+          if (known?.source === "hand" && (known.serverPercent != null ? same(known.serverPercent, target) : (known.percent ?? 0) >= target)) {
+            if (!same(known.serverPercent, target)) await remember(itemId, format, target);
+            continue;
+          }
           if (p.finished) {
             if (status === "finished") continue;
             await setReading(v, itemId, { status: "finished", format }, server.kind);
           } else {
-            const known = here.get(`${itemId}:${format}`);
-            if (known != null && Math.round(known) === Math.round(p.percent)) continue;
+            if (same(known?.percent, p.percent)) {
+              if (known && !same(known.serverPercent, target)) await remember(itemId, format, target);
+              continue;
+            }
             await setReading(
               v,
               itemId,
@@ -574,6 +591,7 @@ export async function syncProgress(deps: Deps, files: FileStore, serverId: strin
               server.kind,
             );
           }
+          await remember(itemId, format, target);
           updated++;
         } catch (err) {
           if (!(err instanceof HTTPException)) throw err; // a linked thing that isn't a book any more: skipped

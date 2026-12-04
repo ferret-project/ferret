@@ -70,15 +70,20 @@ export async function getReading(v: Caller, itemId: string): Promise<ItemReading
     .from(itemRead)
     .where(and(eq(itemRead.householdId, v.householdId), eq(itemRead.userId, v.userId), eq(itemRead.itemId, itemId)))
     .orderBy(desc(sql`coalesce(${itemRead.finishedOn}, '9999')`), desc(itemRead.createdAt));
+  const status = mine?.status ?? "none";
+  // Reading it: where to pick it up on a book server (Continue in Kavita), as the Reading screen's Continue does.
+  const latest = [...progress].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+  const open = status === "reading" ? (await withOpen<Pick<ReadingBook, "progress" | "open" | "keptBy"> & { item: { id: string } }>(v, [{ item: { id: itemId }, progress: latest ? progressOut(latest) : null }]))[0]?.open : undefined;
   return {
     isBook: true,
-    status: mine?.status ?? "none",
+    status,
     toRead: mine?.toRead ?? false,
     rating: mine?.rating ?? null,
     progress: progress.map(progressOut),
     reads: reads.map(readOut),
     timesRead: reads.filter((r) => r.outcome === "finished" && r.finishedOn).length,
     household: await othersReading(v, itemId),
+    ...(open ? { open } : {}),
   };
 }
 
@@ -150,6 +155,19 @@ export async function setReading(v: Caller, itemId: string, input: ReadingInput,
       await v.db.delete(itemRead).where(eq(itemRead.id, open.id));
     }
     status = next;
+  }
+
+  // Progress in another format than the open read's (started as a printed copy, now reading the e-book): the read takes
+  // that format, unless it has progress of its own in its first one (then the person reads both).
+  if (hasProgress && input.format && status === "reading") {
+    const open = await openRead(v, itemId);
+    if (open && open.format !== format) {
+      const [own] = await v.db
+        .select({ format: readingProgress.format })
+        .from(readingProgress)
+        .where(and(eq(readingProgress.userId, v.userId), eq(readingProgress.itemId, itemId), eq(readingProgress.format, open.format)));
+      if (!own) await v.db.update(itemRead).set({ format }).where(eq(itemRead.id, open.id));
+    }
   }
 
   const set = {
@@ -240,7 +258,7 @@ const SHELF = 24;
  * Continue's "pick it up" link: the book's copy in the format the person is furthest along in, on the server their
  * progress came from first, then one that keeps their place (their own key), then any — with a link to open.
  */
-async function withOpen(v: Caller, books: ReadingBook[]): Promise<ReadingBook[]> {
+async function withOpen<B extends { item: { id: string }; progress: ReadingBook["progress"]; open?: ReadingBook["open"]; keptBy?: ReadingBook["keptBy"] }>(v: Caller, books: B[]): Promise<B[]> {
   if (!books.length) return books;
   const copies = await v.db
     .select({ source: readingSource, kind: readingServer.kind, name: readingServer.name, url: readingServer.url, serverId: readingServer.id })
@@ -327,7 +345,7 @@ export async function readingShelves(v: Caller): Promise<ReadingShelves> {
       .from(itemRead)
       .where(and(eq(itemRead.householdId, v.householdId), eq(itemRead.userId, v.userId), eq(itemRead.outcome, "finished"), gte(itemRead.finishedOn, yearStart)))
       .orderBy(desc(itemRead.finishedOn)),
-    v.db.select().from(item).where(and(itemScope(v), bookCondition)).orderBy(desc(item.createdAt), desc(sql`${item}.rowid`)).limit(SHELF),
+    v.db.select().from(item).where(and(itemScope(v), bookCondition)).orderBy(desc(item.createdAt), desc(sql`${item}.rowid`)).limit(SHELF * 2),
     v.db
       .select({ name: user.name, n: sql<number>`count(*)` })
       .from(itemRead)
@@ -359,7 +377,8 @@ export async function readingShelves(v: Caller): Promise<ReadingShelves> {
     toRead: await asBooks(v, await itemsInOrder(v, toRead.map((r) => r.itemId))),
     readThisYear: { year, count: finished.length, books: await asBooks(v, await itemsInOrder(v, finishedIds.slice(0, SHELF))) },
     series,
-    recent: await asBooks(v, recent),
+    // Books already on Continue aren't shown again under Recently added.
+    recent: await asBooks(v, recent.filter((r) => !reading.some((x) => x.itemId === r.id)).slice(0, SHELF)),
     household: counts.map((c) => ({ name: c.name, count: Number(c.n) })).sort((a, b) => b.count - a.count),
   };
 }
