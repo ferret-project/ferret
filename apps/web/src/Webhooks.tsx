@@ -28,6 +28,7 @@ const EVENT_GROUPS: { label: MessageDescriptor; events: { event: WebhookEvent; l
       { event: "kit.packed", label: msg`A kit is packed (some or all of it)` },
       { event: "kit.unpacked", label: msg`A kit is unpacked (some or all of it)` },
       { event: "book.finished", label: msg`Someone finishes a book` },
+      { event: "library.synced", label: msg`New titles come in from a book server` },
     ],
   },
   {

@@ -167,7 +167,7 @@ function doc(r: Record<string, unknown>): PaperlessDoc {
 }
 
 /** A connection error in words: an untrusted certificate is the usual one with a home Paperless. */
-function unreachable(err: Error) {
+export function unreachable(err: Error) {
   const code = (err as NodeJS.ErrnoException).code ?? "";
   if (/UNABLE_TO_GET_ISSUER_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE|SELF_SIGNED_CERT|DEPTH_ZERO_SELF_SIGNED/.test(code)) {
     return "its certificate isn't trusted — the server admin can add its certificate authority in Settings → Server → Certificates";

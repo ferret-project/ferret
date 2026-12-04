@@ -9,6 +9,7 @@ import { isBookThing } from "@ferret/shared/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { HelpLink } from "./HelpLink";
+import { BookCopies } from "./ReadingServers";
 import { api } from "./lib/api";
 import { collectionHref, itemHref } from "./lib/route";
 import { TopBar } from "./Nav";
@@ -32,7 +33,7 @@ function householdLine(p: ItemReading["household"][number]) {
 
 // ── On a book thing's page ──────────────────────────────────────────────────
 
-export function ReadingCard({ item, householdId }: { item: { id: string; name: string; barcode?: string | null; collectible?: { kind?: string } | null }; householdId: string }) {
+export function ReadingCard({ item, householdId, canEdit }: { item: { id: string; name: string; barcode?: string | null; collectible?: { kind?: string } | null }; householdId: string; canEdit: boolean }) {
   const book = isBookThing(item);
   const qc = useQueryClient();
   const reading = useQuery({ queryKey: ["reading", householdId, item.id], queryFn: () => api.reading(item.id), enabled: book });
@@ -196,6 +197,8 @@ export function ReadingCard({ item, householdId }: { item: { id: string; name: s
             </ul>
           </div>
         )}
+
+        <BookCopies itemId={item.id} householdId={householdId} canEdit={canEdit} />
 
         {r.household.length > 0 && (
           <ul className="flex flex-col gap-1 text-sm text-base-content/70">

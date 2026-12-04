@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import * as schema from "../src/db/schema";
 import type { Paperless } from "../src/ports";
 import { OPERATIONS } from "../src/lib/openapi";
-import { FakeAi, FakeDownloader, FakeNotifier, FakeProducts, MemoryVectors, pdf, photo, setup } from "./helpers";
+import { FakeAi, FakeDownloader, FakeNotifier, FakeProducts, MemoryVectors, pdf, photo, recorded, ReplayReadingServers, setup } from "./helpers";
 
 const SECRET = "ANNSECRET";
 const json = async <T>(res: Response | Promise<Response>) => (await (await res).json()) as T;
@@ -39,7 +39,7 @@ function annsPaperless(): Paperless {
 
 async function annHousehold() {
   // The optional services on, so their routes (and search by meaning, through the vector store) really run.
-  const t = await setup({ ai: new FakeAi(), vectors: new MemoryVectors(), notifier: new FakeNotifier(), downloader: new FakeDownloader(), products: new FakeProducts(), webhooks: { post: async () => ({ status: 200 }) }, paperless: annsPaperless() });
+  const t = await setup({ ai: new FakeAi(), vectors: new MemoryVectors(), notifier: new FakeNotifier(), downloader: new FakeDownloader(), products: new FakeProducts(), webhooks: { post: async () => ({ status: 200 }) }, paperless: annsPaperless(), readingServers: new ReplayReadingServers(recorded("calibre-9.19.0")) });
   const ann = await t.user("ann");
   const bob = await t.user("bob");
   const make = async <T = { id: string }>(method: string, url: string, body?: object): Promise<T> => {
@@ -132,6 +132,11 @@ async function annHousehold() {
   // A book she's reading (lib/reading.ts).
   const book = await ann.addItem({ name: `${SECRET} novel`, barcode: "9780441172719" });
   const read = (await make<{ reads: { id: string }[] }>("PUT", `/api/v1/items/${book.id}/reading`, { status: "reading", rating: 5 })).reads[0]!;
+  // Her Calibre, with a copy of a book of hers on it (lib/reading-servers.ts).
+  const shelfBook = await ann.addItem({ name: `${SECRET} Frankenstein`, barcode: "9780141439471" });
+  const server = await make<{ id: string }>("POST", "/api/v1/reading-servers", { kind: "calibre", url: "http://books.example" });
+  await t.jobs.drain();
+  const copy = (await make<{ linked: { id: string }[] }>("GET", `/api/v1/items/${shelfBook.id}/reading-sources`)).linked[0]!;
 
   const deliveries = await make<{ data: { id: string }[] }>("GET", `/api/v1/webhooks/${hook.id}/deliveries`);
   // Ann's id for each kind of thing, by the path segment before it.
@@ -166,8 +171,9 @@ async function annHousehold() {
     inbox: waiting.id,
     kits: tags.data.find((g) => g.name.startsWith(SECRET))!.id,
     reads: read.id,
+    "reading-servers": server.id,
   };
-  const params: Record<string, string> = { ruleId: rule.id, pairingId: pairing.id, code: codes[0]!, n: "0", name: "x", locationId: shelf.id, itemId: box.id, deliveryId: deliveries.data[0]!.id, videoId: video.id };
+  const params: Record<string, string> = { ruleId: rule.id, pairingId: pairing.id, code: codes[0]!, n: "0", name: "x", locationId: shelf.id, itemId: box.id, deliveryId: deliveries.data[0]!.id, videoId: video.id, sourceId: copy.id };
   // What Bob sends with every write: plausible fields of his own, then the same with one of Ann's things in each
   // reference — one at a time, so a reference that's refused can't hide one that isn't checked.
   const base = {

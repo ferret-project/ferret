@@ -87,6 +87,7 @@ import {
   kitCheckedInput,
   readingInput,
   readPatch,
+  readingServerInput,
 } from "@ferret/shared";
 import { z } from "zod";
 import { BROWSER_EVENTS } from "./analytics";
@@ -188,6 +189,15 @@ export const OPERATIONS: Operation[] = [
   { method: "put", path: "/items/{id}/reading", tag: "Reading", summary: "Your reading of a book: start, finish, didn't finish, progress (by format), to-read, rating — only what's sent changes", description: "Each person's own: viewers may, read-only keys can't. Finishing sends the book.finished webhook.", body: readingInput, returns: "ItemReading" },
   { method: "patch", path: "/items/{id}/reads/{readId}", tag: "Reading", summary: "Correct one of your reads of a book: its dates, format, or how it ended", description: "Each person's own: viewers may, read-only keys can't.", body: readPatch, returns: "ItemReading" },
   { method: "delete", path: "/items/{id}/reads/{readId}", status: 200, tag: "Reading", summary: "Remove one of your reads of a book", description: "Each person's own: viewers may, read-only keys can't.", returns: "ItemReading" },
+  { method: "get", path: "/items/{id}/reading-sources", tag: "Reading", summary: "A book thing's copies on the household's reading servers (Calibre, Kavita, Komga, OPDS feeds) — each with its page there — and titles that might be it", returns: "ItemReadingSources" },
+  { method: "post", path: "/items/{id}/reading-sources/{sourceId}", status: 200, tag: "Reading", summary: "This title on a reading server is this book: link it", writes: true, returns: "ItemReadingSources" },
+  { method: "delete", path: "/items/{id}/reading-sources/{sourceId}", status: 200, tag: "Reading", summary: "Not this book: unlink the title, and never link it to this thing again", writes: true, returns: "ItemReadingSources" },
+  { method: "get", path: "/reading-servers", tag: "Reading", summary: "The household's e-book, comic and audiobook servers (never their sign-in), and whether this server can connect to them", returns: "{ available, local, data: ReadingServerSummary[] }" },
+  { method: "post", path: "/reading-servers", status: 201, tag: "Reading", summary: "Connect a reading server: its kind, address and sign-in (a key, or a user name and password); checked with it first, then its catalog is read", auth: "session", body: readingServerInput, writes: true, returns: "ReadingServerSummary & { checked }" },
+  { method: "put", path: "/reading-servers/{id}", tag: "Reading", summary: "Change a reading server's address, name or sign-in (left out: the saved one stays)", auth: "session", body: readingServerInput, writes: true, returns: "ReadingServerSummary & { checked }" },
+  { method: "delete", path: "/reading-servers/{id}", status: 204, tag: "Reading", summary: "Disconnect a reading server: its sign-in and titles go; things keep their reading", auth: "session", writes: true },
+  { method: "post", path: "/reading-servers/{id}/sync", tag: "Reading", summary: "Read a reading server's catalog now (it's read every few hours anyway)", writes: true, returns: "{ added, linked, server: ReadingServerSummary }" },
+  { method: "get", path: "/reading-servers/titles", tag: "Reading", summary: "The household's titles on reading servers with this ISBN (`?isbn=`), linked or not — for \"already on Kavita\" on a scan", returns: "{ data: ReadingSourceView[] }" },
   { method: "post", path: "/items/{id}/videos", status: 201, tag: "Items", summary: "Add a how-to video to a thing from a YouTube link (the same video twice is the one already there); GET /items/{id} lists them as `videos`", body: taskVideoInput, writes: true, returns: "TaskVideo" },
   { method: "delete", path: "/items/{id}/videos/{videoId}", tag: "Items", summary: "Remove a how-to video from a thing (`videoId` is the video's own id)", writes: true, returns: "{ ok: true }" },
   { method: "get", path: "/items/{id}/history", tag: "Items", summary: "What happened to an item, newest first: added, edits (what changed), moves, photos, warranties, maintenance, stock (?limit=, ?offset=)", returns: "{ data: ItemHistoryEntry[], more }" },

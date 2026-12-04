@@ -1,4 +1,5 @@
 import type { ItemListing, ItemOrigin, MissingDetail, SearchHit } from "@ferret/shared";
+import { AlreadyOnServers } from "./ReadingServers";
 import { NewVersion } from "./NewVersion";
 import { LanguageChoice } from "./Language";
 import { DeleteAccountDialog } from "./DeleteForGood";
@@ -13,7 +14,7 @@ import { NotFound } from "./NotFound";
 import { DemoCounts, DemoNote, DemoSignIn } from "./Demo";
 import { HumanCheck, type HumanCheckHandle } from "./HumanCheck";
 import { InstallOffer } from "./Install";
-import { looksLikeQuestion } from "@ferret/shared/utils";
+import { isBookBarcode, looksLikeQuestion } from "@ferret/shared/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "./lib/api";
@@ -1582,6 +1583,7 @@ function UnknownBarcode({ code, onDone, locationId }: { code: string; onDone: ()
             <span className="icon-[tabler--barcode] me-1 inline-block size-4 align-[-3px]" />
             <Trans>Is it this?</Trans>
           </p>
+          {isBookBarcode(code) && <AlreadyOnServers isbn={code} />}
           <div className="flex items-center gap-3">
             {match.images[0] ? (
               <img src={match.images[0]} alt="" referrerPolicy="no-referrer" className="size-16 shrink-0 rounded-field bg-white object-contain" />

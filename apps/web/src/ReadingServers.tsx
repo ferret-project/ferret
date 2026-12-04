@@ -1,0 +1,340 @@
+/**
+ * The household's e-book, comic and audiobook servers (server: lib/reading-servers.ts): Settings → Household's
+ * "Book servers" card (connect, sync, disconnect), a book's copies on them on its page ("Also on Kavita", Open), and
+ * "Already on Calibre" when an ISBN is scanned. Ferret only reads their catalogs; books open on the server itself.
+ */
+import type { ReadingServerInput, ReadingServerKind, ReadingServerSummary, ReadingSourceView } from "@ferret/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+import { HelpLink } from "./HelpLink";
+import { api } from "./lib/api";
+import { t, ph, plural, msg } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
+import type { MessageDescriptor } from "@lingui/core";
+
+const KINDS: { kind: ReadingServerKind; label: string; signIn: "key" | "password" | "optional-password" | "key-or-password"; hint: MessageDescriptor }[] = [
+  { kind: "calibre", label: "Calibre", signIn: "optional-password", hint: msg`Calibre's content server (Connect/share → Start Content server). A user name and password only if you turned sign-in on (Basic, not Digest).` },
+  { kind: "kavita", label: "Kavita", signIn: "key", hint: msg`Your API key: Kavita → Settings → Account → API Key.` },
+  { kind: "komga", label: "Komga", signIn: "key-or-password", hint: msg`An API key (Komga → Account → API keys), or your email and password.` },
+  { kind: "calibre-web", label: "Calibre-Web", signIn: "password", hint: msg`Your user name and password (OPDS must be on: Admin → Edit Basic Configuration → Feature Configuration).` },
+  { kind: "calibre-web-automated", label: "Calibre-Web-Automated", signIn: "password", hint: msg`Your user name and password.` },
+  { kind: "booklore", label: "BookLore", signIn: "password", hint: msg`An OPDS user (BookLore → Settings → OPDS) and its password.` },
+  { kind: "opds", label: "OPDS", signIn: "optional-password", hint: msg`The feed's own address, and a user name and password if it asks for one.` },
+];
+// not translated
+const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.kind, k.label])) as Record<ReadingServerKind, string>;
+
+const FORMAT: Record<ReadingSourceView["format"], MessageDescriptor> = { ebook: msg`E-book`, comic: msg`Comic`, audio: msg`Audiobook`, pdf: msg`PDF` };
+
+const whenText = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : null);
+
+// ── Settings → Household ────────────────────────────────────────────────────
+
+export function ReadingServersCard({ householdId, canManage }: { householdId: string; canManage: boolean }) {
+  const qc = useQueryClient();
+  const state = useQuery({ queryKey: ["reading-servers", householdId], queryFn: api.readingServers });
+  const [editing, setEditing] = useState<ReadingServerSummary | "new" | null>(null);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["reading-servers", householdId] });
+  if (!state.data?.available) return null;
+  const servers = state.data.data;
+  if (!servers.length && !canManage) return null;
+  return (
+    <section className="card" aria-labelledby="reading-servers-title">
+      <div className="card-body gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64 space-y-1">
+            <h2 id="reading-servers-title" className="card-title flex items-center gap-2 text-base">
+              <span className="icon-[tabler--books] size-5 text-primary" />
+              <Trans>Book servers</Trans>
+              <HelpLink page="guide/reading.html#your-book-servers" label={t`Book servers`} />
+            </h2>
+            <p className="text-sm text-base-content/70">
+              <Trans>Your e-books and comics on Calibre, Kavita, Komga or another OPDS server show on the books you own here, with a link to read them there. Ferret only reads their catalogs.</Trans>
+            </p>
+          </div>
+          {canManage && !editing && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing("new")}>
+              <Trans>Connect…</Trans>
+            </button>
+          )}
+        </div>
+        {servers.map((s) =>
+          editing !== "new" && editing?.id === s.id ? null : <ServerRow key={s.id} server={s} canManage={canManage} onChange={() => setEditing(s)} onChanged={refresh} />,
+        )}
+        {editing && (
+          <ServerForm
+            server={editing === "new" ? null : editing}
+            local={state.data.local}
+            onDone={() => {
+              setEditing(null);
+              refresh();
+            }}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ServerRow({ server: s, canManage, onChange, onChanged }: { server: ReadingServerSummary; canManage: boolean; onChange: () => void; onChanged: () => void }) {
+  const [confirmOff, setConfirmOff] = useState(false);
+  const sync = useMutation({ mutationFn: () => api.syncReadingServer(s.id), onSuccess: onChanged });
+  const off = useMutation({ mutationFn: () => api.removeReadingServer(s.id), onSuccess: onChanged });
+  const error = sync.error ?? off.error;
+  return (
+    <div className="flex flex-col gap-2 rounded-box border border-base-300 p-3 text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-medium">
+          {s.name}
+          <span className="ms-2 font-normal text-base-content/70">
+            {[s.name === KIND_LABEL[s.kind] ? null : KIND_LABEL[s.kind], s.version].filter(Boolean).join(" ")}
+            {s.name === KIND_LABEL[s.kind] && !s.version ? "" : " · "}
+            {s.host}
+          </span>
+        </p>
+        <p className="text-base-content/70">
+          {[
+            s.titles != null ? plural(s.titles, { one: "# title", other: "# titles" }) : null,
+            plural(s.linked, { one: "# on your books", other: "# on your books" }),
+            s.toCheck ? plural(s.toCheck, { one: "# to check", other: "# to check" }) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+      <p className="text-base-content/70">
+        {s.lastSyncAt ? t`Last read ${ph({ when: whenText(s.lastSyncAt) ?? "" })}` : t`Reading its catalog…`}
+        {s.signIn.kind === "password" ? ` · ${t`signed in as ${ph({ user: s.signIn.username })}`}` : ""}
+      </p>
+      {s.lastError && <div className="alert alert-soft alert-warning py-2 text-sm">{s.lastError}</div>}
+      {canManage && (
+        <div className="flex flex-wrap justify-end gap-2">
+          {confirmOff ? (
+            <>
+              <span className="self-center"><Trans>Disconnect? Its titles go from your books; your reading stays.</Trans></span>
+              <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(false)}>
+                <Trans>Keep</Trans>
+              </button>
+              <button type="button" className="btn btn-error btn-soft btn-sm" disabled={off.isPending} onClick={() => off.mutate()}>
+                <Trans>Disconnect</Trans>
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(true)}>
+                <Trans>Disconnect…</Trans>
+              </button>
+              <button type="button" className="btn btn-soft btn-sm" onClick={onChange}>
+                <Trans>Change…</Trans>
+              </button>
+              <button type="button" className="btn btn-soft btn-primary btn-sm" disabled={sync.isPending} onClick={() => sync.mutate()}>
+                {sync.isPending && <span className="loading loading-spinner loading-xs" />}
+                <Trans>Sync now</Trans>
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {error && <div className="alert alert-soft alert-error text-sm">{error.message}</div>}
+    </div>
+  );
+}
+
+function ServerForm({ server, local, onDone, onCancel }: { server: ReadingServerSummary | null; local: boolean; onDone: () => void; onCancel: () => void }) {
+  const [kind, setKind] = useState<ReadingServerKind>(server?.kind ?? "calibre");
+  const [usePassword, setUsePassword] = useState(server?.signIn.kind === "password");
+  const info = KINDS.find((k) => k.kind === kind)!;
+  const save = useMutation({
+    mutationFn: (input: ReadingServerInput) => (server ? api.updateReadingServer(server.id, input) : api.connectReadingServer(input)),
+    onSuccess: onDone,
+  });
+  const askKey = info.signIn === "key" || (info.signIn === "key-or-password" && !usePassword);
+  const askPassword = info.signIn === "password" || (info.signIn === "key-or-password" && usePassword) || (info.signIn === "optional-password" && usePassword);
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const text = (n: string) => String(f.get(n) ?? "").trim();
+    save.mutate({
+      kind,
+      url: text("url"),
+      ...(text("name") ? { name: text("name") } : {}),
+      ...(askKey && text("key") ? { key: text("key") } : {}),
+      ...(askPassword && text("username") ? { username: text("username"), password: String(f.get("password") ?? "") } : {}),
+    });
+  }
+  return (
+    <form className="flex flex-col gap-3 rounded-box border border-base-300 p-3" onSubmit={onSubmit}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label-text" htmlFor="rs-kind">
+            <Trans>Server</Trans>
+          </label>
+          <select id="rs-kind" className="select" value={kind} onChange={(e) => setKind(e.target.value as ReadingServerKind)}>
+            {KINDS.map((k) => (
+              <option key={k.kind} value={k.kind}>
+                {k.kind === "opds" ? t`Another OPDS feed` : k.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label-text" htmlFor="rs-name">
+            <Trans>Name (optional)</Trans>
+          </label>
+          <input id="rs-name" name="name" className="input" maxLength={60} defaultValue={server?.name ?? ""} placeholder={info.label} />
+        </div>
+      </div>
+      <div>
+        <label className="label-text" htmlFor="rs-url">
+          <Trans>Address</Trans>
+        </label>
+        <input id="rs-url" name="url" type="url" className="input" required defaultValue={server?.url ?? ""} placeholder="https://books.example.com" />
+        {!local && (
+          <p className="mt-1 text-xs text-base-content/70">
+            <Trans>An address on this server's own network can only be connected by whoever runs this Ferret.</Trans>
+          </p>
+        )}
+      </div>
+      <p className="text-sm text-base-content/70">{t(info.hint)}</p>
+      {(info.signIn === "key-or-password" || info.signIn === "optional-password") && (
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={usePassword} onChange={(e) => setUsePassword(e.target.checked)} />
+          {info.signIn === "key-or-password" ? <Trans>Sign in with a user name and password instead</Trans> : <Trans>It asks for a user name and password</Trans>}
+        </label>
+      )}
+      {askKey && (
+        <div>
+          <label className="label-text" htmlFor="rs-key">
+            <Trans>API key</Trans>
+          </label>
+          <input id="rs-key" name="key" type="password" autoComplete="off" className="input" required={!server || server.signIn.kind !== "key"} placeholder={server?.signIn.kind === "key" ? t`Saved — leave empty to keep it` : ""} />
+        </div>
+      )}
+      {askPassword && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label-text" htmlFor="rs-user">
+              <Trans>User name</Trans>
+            </label>
+            <input id="rs-user" name="username" autoComplete="off" className="input" required defaultValue={server?.signIn.kind === "password" ? server.signIn.username : ""} />
+          </div>
+          <div>
+            <label className="label-text" htmlFor="rs-password">
+              <Trans>Password</Trans>
+            </label>
+            <input id="rs-password" name="password" type="password" autoComplete="off" className="input" placeholder={server?.signIn.kind === "password" ? t`Saved — leave empty to keep it` : ""} />
+          </div>
+          <p className="text-xs text-base-content/70 sm:col-span-2">
+            <Trans>A user of its own for Ferret, allowed only to read, is best. Ferret keeps it sealed and never shows it again.</Trans>
+          </p>
+        </div>
+      )}
+      {save.isError && <div className="alert alert-soft alert-error text-sm">{save.error.message}</div>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn btn-text" onClick={onCancel}>
+          <Trans>Cancel</Trans>
+        </button>
+        <button className="btn btn-primary" disabled={save.isPending}>
+          {save.isPending && <span className="loading loading-spinner loading-sm" />}
+          {server ? <Trans>Save</Trans> : <Trans>Connect</Trans>}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// ── On a book's page ────────────────────────────────────────────────────────
+
+/** "Also on Kavita (E-book)" with Open, and titles that might be this book ("Is this it?"). */
+export function BookCopies({ itemId, householdId, canEdit }: { itemId: string; householdId: string; canEdit: boolean }) {
+  const qc = useQueryClient();
+  const key = ["reading-sources", householdId, itemId];
+  const copies = useQuery({ queryKey: key, queryFn: () => api.itemReadingSources(itemId) });
+  const done = (data: Awaited<ReturnType<typeof api.itemReadingSources>>) => qc.setQueryData(key, data);
+  const link = useMutation({ mutationFn: (sourceId: string) => api.linkReadingSource(itemId, sourceId), onSuccess: done });
+  const refuse = useMutation({ mutationFn: (sourceId: string) => api.refuseReadingSource(itemId, sourceId), onSuccess: done });
+  const c = copies.data;
+  if (!c || (!c.linked.length && !c.maybe.length)) return null;
+  const error = link.error ?? refuse.error;
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold text-base-content/70">
+        <Trans>Your copies</Trans>
+      </h3>
+      <ul className="flex flex-col gap-2">
+        {c.linked.map((s) => (
+          <li key={s.id} className="flex min-h-11 flex-wrap items-center gap-2 text-sm">
+            <span className="icon-[tabler--device-tablet] size-4 shrink-0 text-base-content/50" aria-hidden />
+            <span className="min-w-0 flex-1">
+              {t`${ph({ format: t(FORMAT[s.format]) })} on ${ph({ server: s.server })}`}
+              {s.goneSince && <span className="text-base-content/70"> · {t`no longer on ${ph({ server: s.server })}`}</span>}
+            </span>
+            {s.url && !s.goneSince && (
+              <a className="btn btn-soft btn-sm" href={s.url} target="_blank" rel="noopener noreferrer">
+                {t`Open in ${ph({ server: s.server })}`}
+                <span className="icon-[tabler--external-link] size-4" aria-hidden />
+              </a>
+            )}
+            {canEdit && (
+              <button type="button" className="btn btn-text btn-sm" disabled={refuse.isPending} onClick={() => refuse.mutate(s.id)}>
+                <Trans>Not this book</Trans>
+              </button>
+            )}
+          </li>
+        ))}
+        {c.maybe.map((s) => (
+          <li key={s.id} className="flex min-h-11 flex-wrap items-center gap-2 text-sm">
+            <span className="icon-[tabler--help-circle] size-4 shrink-0 text-base-content/50" aria-hidden />
+            <span className="min-w-0 flex-1">
+              {t`Is this it? ${ph({ title: s.title })}${ph({ by: s.authors.length ? ` — ${s.authors.join(", ")}` : "" })} (${ph({ format: t(FORMAT[s.format]) })} on ${ph({ server: s.server })})`}
+            </span>
+            {canEdit && (
+              <>
+                <button type="button" className="btn btn-soft btn-primary btn-sm" disabled={link.isPending} onClick={() => link.mutate(s.id)}>
+                  <Trans>It's this book</Trans>
+                </button>
+                <button type="button" className="btn btn-text btn-sm" disabled={refuse.isPending} onClick={() => refuse.mutate(s.id)}>
+                  <Trans>No</Trans>
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {error && <div className="alert alert-soft alert-error text-sm">{error.message}</div>}
+    </div>
+  );
+}
+
+// ── Scanning an ISBN ────────────────────────────────────────────────────────
+
+function alreadyOn(s: ReadingSourceView) {
+  const server = s.server;
+  if (s.format === "audio") return t`Already on ${ph({ server })} as an audiobook`;
+  if (s.format === "comic") return t`Already on ${ph({ server })} as a comic`;
+  if (s.format === "pdf") return t`Already on ${ph({ server })} as a PDF`;
+  return t`Already on ${ph({ server })} as an e-book`;
+}
+
+/** "Already on Calibre as an e-book": a scanned ISBN the household's servers have. */
+export function AlreadyOnServers({ isbn }: { isbn: string }) {
+  const titles = useQuery({ queryKey: ["reading-titles", isbn], queryFn: () => api.readingTitles(isbn), staleTime: 60_000, retry: false });
+  const list = titles.data?.data ?? [];
+  if (!list.length) return null;
+  return (
+    <ul className="flex flex-col gap-1 text-sm" role="status">
+      {list.map((s) => (
+        <li key={s.id} className="flex flex-wrap items-center gap-2">
+          <span className="icon-[tabler--books] size-4 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1">{alreadyOn(s)}</span>
+          {s.url && (
+            <a className="link link-primary tap" href={s.url} target="_blank" rel="noopener noreferrer">
+              {t`Open in ${ph({ server: s.server })}`}
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}

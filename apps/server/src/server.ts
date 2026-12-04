@@ -67,6 +67,7 @@ import { OpenAiSpeech } from "./adapters/local/speech";
 import { docsScriptHashes, mountDocs, mountWebApp } from "./adapters/local/web";
 import { markAuthProxy, proxyList, withClientAddress } from "./adapters/local/proxy";
 import { NodePaperless } from "./adapters/local/paperless";
+import { NodeReadingServers } from "./adapters/local/reading-servers";
 import { NodeTls } from "./adapters/local/certificates";
 import { applyCertificates, certificatesStamp } from "./lib/certificates";
 import { oidcProblem } from "./lib/sso";
@@ -193,6 +194,7 @@ const deps = {
   webhooks: new NodeWebhookSender(),
   // Not watched either: a household's own Paperless failing is its connection's trouble (Settings, its bell).
   paperless: new NodePaperless(),
+  readingServers: new NodeReadingServers(),
   homeAssistant: new HomeAssistantWebSocket(),
   recalls: watched(db, "recalls", recalls),
   vehicles: watched(db, "vehicles", vehicles),

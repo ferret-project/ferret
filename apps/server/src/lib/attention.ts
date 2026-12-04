@@ -27,6 +27,7 @@ import { PARTS_AHEAD_DAYS, shoppingList } from "./stock";
 import { type Caller, itemScope, listWarranties } from "./inventory";
 import { listMaintenance } from "./maintenance";
 import { inboxCount, syncTrouble } from "./paperless";
+import { readingServerTrouble } from "./reading-servers";
 import { listLoans } from "./loans";
 import { listRecalls } from "./recalls";
 import { coverageChecks } from "./coverage";
@@ -333,6 +334,10 @@ export async function needsAttention(v: Caller, tr: Tr = translator(undefined, n
   if (paperlessTrouble) {
     out.push({ kind: "paperless", severity: "soon", id: "paperless-trouble", title: tr("Ferret can't reach Paperless"), detail: paperlessTrouble.error, itemId: null, date: null, href: "#/settings" });
   }
+  // Reading servers (lib/reading-servers.ts): one that has failed for a day.
+  for (const trouble of await readingServerTrouble(v)) {
+    out.push({ kind: "library", severity: "soon", id: `library-trouble-${trouble.name}`, title: tr("Ferret can't reach {name}", { name: trouble.name }), detail: trouble.error, itemId: null, date: null, href: "#/settings" });
+  }
   const duplicates = await duplicateCount(v);
   if (duplicates) {
     out.push({ kind: "ai", severity: "soon", id: "duplicates", title: tr("{count, plural, one {# possible duplicate} other {# possible duplicates}}", { count: duplicates }), detail: tr("The same thing added twice? Merge or keep both"), itemId: null, date: null, href: "#/duplicates" });
@@ -487,7 +492,7 @@ export async function needsAttention(v: Caller, tr: Tr = translator(undefined, n
   }
 
   // Urgent first; then by kind (things with a deadline before things waiting on someone); then soonest.
-  const order: Record<AttentionItem["kind"], number> = { backup: 0, service: 0, recall: 1, maintenance: 2, return: 3, loan: 3, warranty: 4, support: 4, shopping: 5, coverage: 6, claim: 7, review: 8, roomscan: 8, paperless: 8, ai: 9, seen: 10 };
+  const order: Record<AttentionItem["kind"], number> = { backup: 0, service: 0, recall: 1, maintenance: 2, return: 3, loan: 3, warranty: 4, support: 4, shopping: 5, coverage: 6, claim: 7, review: 8, roomscan: 8, paperless: 8, library: 8, ai: 9, seen: 10 };
   return out.sort(
     (a, b) =>
       (a.severity === b.severity ? 0 : a.severity === "urgent" ? -1 : 1) ||

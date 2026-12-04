@@ -1821,3 +1821,101 @@ export const itemRead = sqliteTable(
   },
   (t) => [index("item_read_person_idx").on(t.householdId, t.userId, t.finishedOn), index("item_read_item_idx").on(t.itemId)],
 );
+
+/**
+ * A household's e-book, comic or audiobook server (lib/reading-servers.ts): Calibre, Kavita, Komga, Audiobookshelf,
+ * Calibre-Web (and its forks), BookLore, or any OPDS feed. Its catalog comes in as `reading_source` rows matched to
+ * book things. The sign-in (a key, or a username and password) is sealed with the household key; the address isn't
+ * secret. Ferret only reads it, except "mark read" on a person's own action (with their own key).
+ */
+export const readingServer = sqliteTable(
+  "reading_server",
+  {
+    id: id(),
+    householdId: householdId(),
+    kind: text("kind").$type<"calibre" | "kavita" | "komga" | "audiobookshelf" | "calibre-web" | "calibre-web-automated" | "booklore" | "opds">().notNull(),
+    /** What people call it ("Kavita", "The family's Calibre"). */
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    /** JSON `{key}` or `{username, password}`, sealed; null when it needs no sign-in (Calibre's content server). */
+    signInSealed: text("sign_in_sealed"),
+    /** May be on the server's own network: connected by whoever runs this Ferret (the server admin). */
+    allowLocal: integer("allow_local", { mode: "boolean" }).notNull().default(false),
+    /** The server's version at the last check ("0.9.1.4"). */
+    version: text("version"),
+    /** How many titles the last full sync saw. */
+    titles: integer("titles"),
+    /** Titles that might be one of the household's books (more than one fits): linked with a tap. */
+    toCheck: integer("to_check").notNull().default(0),
+    lastSyncAt: integer("last_sync_at", { mode: "timestamp_ms" }),
+    lastError: text("last_error"),
+    /** Since when syncing has failed without a success (the bell, after a day). */
+    failingSince: integer("failing_since", { mode: "timestamp_ms" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [index("reading_server_household_idx").on(t.householdId)],
+);
+
+/** A person's own account on a household's reading server (their progress, "mark read"): their key, sealed. */
+export const readingServerPerson = sqliteTable(
+  "reading_server_person",
+  {
+    serverId: text("server_id")
+      .notNull()
+      .references(() => readingServer.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    householdId: householdId(),
+    signInSealed: text("sign_in_sealed").notNull(),
+    /** Their user name there, from the last check. */
+    remoteUser: text("remote_user"),
+    lastSyncAt: integer("last_sync_at", { mode: "timestamp_ms" }),
+    lastError: text("last_error"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.serverId, t.userId] })],
+);
+
+/**
+ * A title on a reading server: an EPUB, a comic issue, an audiobook. Linked to the book thing it's a copy of
+ * (`itemId`), or unlinked (it then shows only on an ISBN scan or a series page — never in search). A source never
+ * makes a thing. `refused` lists things a person said it isn't ("Not this book"), so a sync doesn't link it again.
+ */
+export const readingSource = sqliteTable(
+  "reading_source",
+  {
+    id: id(),
+    householdId: householdId(),
+    serverId: text("server_id")
+      .notNull()
+      .references(() => readingServer.id, { onDelete: "cascade" }),
+    /** The server's id for it (Kavita's chapter, Komga's book, an OPDS entry's id). */
+    externalId: text("external_id").notNull(),
+    format: text("format").$type<"ebook" | "comic" | "audio" | "pdf">().notNull(),
+    title: text("title").notNull(),
+    authors: text("authors", { mode: "json" }).$type<string[]>().notNull().default([]),
+    isbn: text("isbn"),
+    series: text("series"),
+    position: real("position"),
+    /** Its page on the server, from the server's address ("library/1/series/7"); null when there's none to open. */
+    openPath: text("open_path"),
+    /** Normalised "title|surname" — matching (lib/reading-match.ts). */
+    titleKey: text("title_key").notNull(),
+    itemId: text("item_id").references(() => item.id, { onDelete: "set null" }),
+    matchedBy: text("matched_by").$type<"isbn" | "title" | "series" | "tap">(),
+    /** Things a person said it isn't. */
+    refused: text("refused", { mode: "json" }).$type<string[]>().notNull().default([]),
+    lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }).notNull(),
+    /** No longer on the server since (dropped after 30 days). */
+    goneSince: integer("gone_since", { mode: "timestamp_ms" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("reading_source_server_external").on(t.serverId, t.externalId),
+    index("reading_source_item_idx").on(t.itemId),
+    index("reading_source_isbn_idx").on(t.householdId, t.isbn),
+    index("reading_source_title_idx").on(t.householdId, t.titleKey),
+  ],
+);

@@ -1,0 +1,45 @@
+[
+ {
+  "method": "GET",
+  "path": "status",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "body": "{\"app\":\"audiobookshelf\",\"serverVersion\":\"2.38.0\",\"isInit\":true,\"language\":\"en-us\",\"authMethods\":[\"local\"],\"authFormData\":{\"authLoginCustomMessage\":\"\"}}"
+ },
+ {
+  "method": "GET",
+  "path": "api/me",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "body": "{\"id\":\"faa29637-e49d-4d57-8125-521a663662db\",\"username\":\"admin\",\"email\":null,\"type\":\"root\",\"token\":\"<token>\",\"mediaProgress\":[],\"seriesHideFromContinueListening\":[],\"bookmarks\":[],\"isActive\":true,\"isLocked\":false,\"lastSeen\":1796341298557,\"createdAt\":1796338722187,\"permissions\":{\"download\":true,\"update\":true,\"delete\":true,\"upload\":true,\"createEreader\":true,\"accessAllLibraries\":true,\"accessAllTags\":true,\"accessExplicitContent\":true,\"selectedTagsNotAccessible\":false},\"librariesAccessible\":[],\"itemTagsSelected\":[],\"hasOpenIDLink\":false}"
+ },
+ {
+  "method": "GET",
+  "path": "api/libraries",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "body": "{\"libraries\":[{\"id\":\"56bed87c-d8f2-4bf1-b161-253814f08a07\",\"name\":\"Audiobooks\",\"folders\":[{\"id\":\"1c285474-aaed-41d1-a0a7-f0c7d6aceb8c\",\"fullPath\":\"/audiobooks\",\"libraryId\":\"56bed87c-d8f2-4bf1-b161-253814f08a07\",\"addedAt\":1796338780502}],\"displayOrder\":1,\"icon\":\"database\",\"mediaType\":\"book\",\"provider\":\"google\",\"settings\":{\"coverAspectRatio\":1,\"disableWatcher\":false,\"autoScanCronExpression\":null,\"skipMatchingMediaWithAsin\":false,\"skipMatchingMediaWithIsbn\":false,\"audiobooksOnly\":false,\"epubsAllowScriptedContent\":false,\"hideSingleBookSeries\":false,\"onlyShowLaterBooksInContinueSeries\":false,\"metadataPrecedence\":[\"folderStructure\",\"audioMetatags\",\"nfoFile\",\"txtFiles\",\"opfFile\",\"absMetadata\"],\"markAsFinishedPercentComplete\":null,\"markAsFinishedTimeRemaining\":10},\"lastScan\":1796340406364,\"lastScanVersion\":\"2.38.0\",\"createdAt\":1796338780499,\"lastUpdate\":1796340406364}]}"
+ },
+ {
+  "method": "GET",
+  "path": "api/libraries/56bed87c-d8f2-4bf1-b161-253814f08a07/items?limit=100&page=0",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "body": "{\"results\":[{\"id\":\"e6ff49ea-1042-4396-9092-74c14e35e4e3\",\"ino\":\"3312711\",\"oldLibraryItemId\":null,\"libraryId\":\"56bed87c-d8f2-4bf1-b161-253814f08a07\",\"folderId\":\"1c285474-aaed-41d1-a0a7-f0c7d6aceb8c\",\"path\":\"/audiobooks/H. G. Wells/The Time Machine\",\"relPath\":\"H. G. Wells/The Time Machine\",\"isFile\":false,\"mtimeMs\":1796338924804,\"ctimeMs\":1796338924804,\"birthtimeMs\":1796338905805,\"addedAt\":1796338937454,\"updatedAt\":1796341793315,\"isMissing\":false,\"isInvalid\":false,\"mediaType\":\"book\",\"media\":{\"id\":\"6315e921-9bd5-428a-beb3-2cd33383d3df\",\"metadata\":{\"title\":\"The Time Machine (Version 6)\",\"titleIgnorePrefix\":\"Time Machine (Version 6), The\",\"subtitle\":null,\"authorName\":\"H. G. Wells\",\"authorNameLF\":\"Wells, H. G.\",\"narratorName\":\"\",\"seriesName\":\"\",\"genres\":[\"speech\"],\"publishedYear\":null,\"publishedDate\":null,\"publisher\":null,\"description\":\"https://archive.org/details/time_machine_v6_2008_librivox\",\"isbn\":\"9780141439976\",\"asin\":null,\"language\":null,\"explicit\":false,\"abridged\":false},\"coverPath\":\"/audiobooks/H. G. Wells/The Time Machine/cover.jpg\",\"tags\":[],\"numTracks\":17,\"numAudioFiles\":17,\"numChapters\":17,\"duration\":12463.274828,\"size\":99838614},\"numFiles\":18,\"size\":99949973}],\"total\":1,\"limit\":100,\"page\":0,\"sortDesc\":false,\"mediaType\":\"book\",\"minified\":false,\"collapseseries\":false,\"include\":\"\",\"offset\":0}"
+ },
+ {
+  "method": "GET",
+  "path": "api/me",
+  "status": 401,
+  "headers": {},
+  "body": "Unauthorized"
+ }
+]

@@ -1451,6 +1451,67 @@ export interface ReadingShelves {
   household: { name: string; count: number }[];
 }
 
+// ── Reading servers (lib/reading-servers.ts) ────────────────────────────────
+export const readingServerKinds = ["calibre", "kavita", "komga", "audiobookshelf", "calibre-web", "calibre-web-automated", "booklore", "opds"] as const;
+export type ReadingServerKind = (typeof readingServerKinds)[number];
+
+/** PUT /reading-servers (new) or PATCH /reading-servers/:id: the server, its address and how Ferret signs in. */
+export const readingServerInput = z.object({
+  kind: z.enum(readingServerKinds),
+  name: z.string().trim().min(1).max(60).optional(),
+  url: z.url().max(500),
+  /** Kavita, Komga, Audiobookshelf: an API key. Left out on a change: keep the one saved. */
+  key: z.string().trim().min(1).max(500).optional(),
+  /** Calibre, Komga and OPDS feeds: a user name and password (HTTP Basic). */
+  username: z.string().trim().min(1).max(200).optional(),
+  password: z.string().max(500).optional(),
+});
+export type ReadingServerInput = z.infer<typeof readingServerInput>;
+
+/** A household's reading server as Settings shows it (never its sign-in). */
+export interface ReadingServerSummary {
+  id: string;
+  kind: ReadingServerKind;
+  name: string;
+  url: string;
+  host: string;
+  /** How it signs in: a key, a user name (shown), or nothing. */
+  signIn: { kind: "key" } | { kind: "password"; username: string } | { kind: "none" };
+  version: string | null;
+  titles: number | null;
+  /** Its titles linked to things, and the ones that might be (more than one thing fits). */
+  linked: number;
+  toCheck: number;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+}
+
+/** A title on a reading server, as a thing's page or an ISBN scan shows it. */
+export interface ReadingSourceView {
+  id: string;
+  serverId: string;
+  /** The server's name ("Kavita"). */
+  server: string;
+  kind: ReadingServerKind;
+  format: "ebook" | "comic" | "audio" | "pdf";
+  title: string;
+  authors: string[];
+  series: string | null;
+  position: number | null;
+  /** Its page on the server, to open there; null when there's none. */
+  url: string | null;
+  /** No longer on the server since. */
+  goneSince: string | null;
+  matchedBy: "isbn" | "title" | "series" | "tap" | null;
+}
+
+/** GET /items/:id/reading-sources: its copies on the household's servers, and titles that might be it. */
+export interface ItemReadingSources {
+  linked: ReadingSourceView[];
+  maybe: ReadingSourceView[];
+}
+
 // ── Insurance export ────────────────────────────────────────────────────────
 /** One item as the insurance export lists it (CSV columns and the printable report). */
 export interface ExportRow {
@@ -1590,7 +1651,7 @@ export interface Label {
 // ── Needs attention (the bell) ──────────────────────────────────────────────
 /** Something to act on now; it disappears once it's dealt with (no read/unread state). */
 export interface AttentionItem {
-  kind: "maintenance" | "warranty" | "return" | "claim" | "review" | "roomscan" | "backup" | "shopping" | "loan" | "recall" | "coverage" | "service" | "ai" | "seen" | "paperless" | "support";
+  kind: "maintenance" | "warranty" | "return" | "claim" | "review" | "roomscan" | "backup" | "shopping" | "loan" | "recall" | "coverage" | "service" | "ai" | "seen" | "paperless" | "support" | "library";
   /** urgent: overdue / today; soon: coming up or waiting. */
   severity: "urgent" | "soon";
   /** The thing it's about (task, warranty, claim or item id; a backup's run id). */
@@ -2060,6 +2121,7 @@ export const WEBHOOK_EVENTS = [
   "kit.packed",
   "kit.unpacked",
   "book.finished",
+  "library.synced",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 

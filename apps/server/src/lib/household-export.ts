@@ -18,7 +18,7 @@ import { itemVideosOf, videosOf } from "./videos";
 import { formatMoney } from "@ferret/shared";
 import { listTemplates } from "./templates";
 import { listCollections } from "./collections";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { organization } from "../db/schema/auth";
 import {
@@ -49,6 +49,8 @@ import {
   itemReader,
   readingProgress,
   itemRead,
+  readingServer,
+  readingSource,
 } from "../db/schema";
 import { exportRows, toCsv } from "./export";
 import { pairingByItem } from "./pairing";
@@ -136,10 +138,13 @@ export async function householdData(v: Caller, root: string, householdName: stri
     v.db.select().from(repair).where(and(eq(repair.householdId, h), isNull(repair.deletedAt))).orderBy(asc(repair.repairedOn)),
   ]);
   // Reading is each person's own: only the downloader's rows go in (lib/reading.ts).
-  const [myReaders, myProgress, myReads] = await Promise.all([
+  const [myReaders, myProgress, myReads, servers, sources] = await Promise.all([
     v.db.select().from(itemReader).where(and(eq(itemReader.householdId, h), eq(itemReader.userId, v.userId))),
     v.db.select().from(readingProgress).where(and(eq(readingProgress.householdId, h), eq(readingProgress.userId, v.userId))),
     v.db.select().from(itemRead).where(and(eq(itemRead.householdId, h), eq(itemRead.userId, v.userId))).orderBy(asc(itemRead.createdAt)),
+    // The household's reading servers (never their sign-in) and the titles linked to things (lib/reading-servers.ts).
+    v.db.select().from(readingServer).where(eq(readingServer.householdId, h)),
+    v.db.select().from(readingSource).where(and(eq(readingSource.householdId, h), isNotNull(readingSource.itemId))),
   ]);
   const doers = [...new Set([...logs.map((l) => l.doneBy), ...moves.map((m) => m.userId), ...readings.map((r) => r.userId), ...sightings.map((x) => x.userId), ...reviews.map((r) => r.startedBy)].filter((id): id is string => !!id))];
   const people = doers.length ? await v.db.select({ id: user.id, name: user.name }).from(user).where(inList(user.id, doers)) : [];
@@ -277,6 +282,12 @@ export async function householdData(v: Caller, root: string, householdName: stri
         progress: myProgress.filter((p) => p.itemId === r.itemId).map((p) => ({ format: p.format, percent: p.percent, page: p.page, seconds: p.seconds, from: p.source, at: iso(p.updatedAt) })),
         reads: myReads.filter((x) => x.itemId === r.itemId).map((x) => ({ format: x.format, startedOn: x.startedOn, finishedOn: x.finishedOn, outcome: x.outcome })),
       })),
+    /** E-book, comic and audiobook servers the household connected (never how Ferret signs in to them). */
+    readingServers: servers.map((r) => ({ id: r.id, kind: r.kind, name: r.name, url: r.url })),
+    /** Titles on those servers that are copies of things here. */
+    readingSources: sources
+      .filter((r) => itemIds.has(r.itemId!))
+      .map((r) => ({ itemId: r.itemId, serverId: r.serverId, format: r.format, title: r.title, authors: r.authors, isbn: r.isbn, series: r.series, position: r.position })),
     /** Tags used as kits (things that go together: Pack, Unpack, Check the kit). */
     kits: tags.filter((t) => t.kit).map((t) => ({ name: t.name, checkedAt: t.kitCheckedAt ? iso(t.kitCheckedAt) : null })),
     providers: providers.map((p) => ({

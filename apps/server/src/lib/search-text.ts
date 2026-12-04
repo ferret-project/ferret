@@ -5,7 +5,7 @@
  */
 import { and, eq, isNull } from "drizzle-orm";
 import { type CategoryField, formatMoney } from "@ferret/shared";
-import { attachment, category, collection, householdSetting, item, itemTag, itemTemplate, label, location, ownLabel, property, tag, warranty } from "../db/schema";
+import { attachment, category, collection, householdSetting, item, itemTag, itemTemplate, label, location, ownLabel, property, readingServer, readingSource, tag, warranty } from "../db/schema";
 import type { Db } from "../ports";
 
 export type SearchDoc = NonNullable<Awaited<ReturnType<typeof loadSearchDoc>>>;
@@ -48,6 +48,8 @@ export async function loadSearchDoc(db: Db, itemId: string) {
       ? ((await db.select({ name: collection.name }).from(collection).where(eq(collection.id, it.collectionId)))[0]?.name ?? null)
       : null,
     tags: tags.map((t) => t.name),
+    // Its copies on the household's reading servers ("audiobook on Audiobookshelf"): "dune audiobook" finds it.
+    formats: await sourceWords(db, itemId),
     awayKitName: it.awaySince && it.awayKitId ? ((await db.select({ name: tag.name }).from(tag).where(eq(tag.id, it.awayKitId)))[0]?.name ?? null) : null,
     boxName: box?.name ?? null,
     contents: contents.map((c) => c.name),
@@ -56,6 +58,17 @@ export async function loadSearchDoc(db: Db, itemId: string) {
     warranties,
     currency: (await db.select({ currency: householdSetting.currency }).from(householdSetting).where(eq(householdSetting.householdId, it.householdId)))[0]?.currency ?? undefined,
   };
+}
+
+/** A book thing's copies on the household's reading servers, as words ("audiobook on Audiobookshelf"). */
+async function sourceWords(db: Db, itemId: string) {
+  const rows = await db
+    .select({ format: readingSource.format, server: readingServer.name })
+    .from(readingSource)
+    .innerJoin(readingServer, eq(readingServer.id, readingSource.serverId))
+    .where(and(eq(readingSource.itemId, itemId), isNull(readingSource.goneSince)));
+  const word = { ebook: "e-book", comic: "comic", audio: "audiobook", pdf: "PDF" } as const;
+  return [...new Set(rows.map((r) => `${word[r.format]} on ${r.server}`))];
 }
 
 /** A category's names from the top down, and the extra fields it and its parents define. */
@@ -97,7 +110,7 @@ export async function locationPath(db: Db, locationId: string | null) {
 }
 
 /** The item's own fields and location, as lines of text. */
-export function itemFields({ item: it, locationPath, categoryPath, categoryFields, collectionName, tags, awayKitName, boxName, contents, labelCodes, warranties, currency }: SearchDoc) {
+export function itemFields({ item: it, locationPath, categoryPath, categoryFields, collectionName, tags, formats, awayKitName, boxName, contents, labelCodes, warranties, currency }: SearchDoc) {
   const custom = Object.entries(it.customFields ?? {}).map(([key, value]) => {
     const field = categoryFields.find((f) => f.key === key);
     return `${field?.label ?? key}: ${value}${field?.unit ? ` ${field.unit}` : ""}`;
@@ -109,6 +122,7 @@ export function itemFields({ item: it, locationPath, categoryPath, categoryField
     it.isContainer && `Box${contents.length ? ` holding: ${contents.join(", ")}` : " (empty)"}`,
     labelCodes.length && `Label: ${labelCodes.join(", ")}`,
     tags.length && `Tags: ${tags.join(", ")}`,
+    formats.length && `Also: ${formats.join(", ")}`,
     ...custom,
     it.brand && `Brand: ${it.brand}`,
     it.model && `Model: ${it.model}`,

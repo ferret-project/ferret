@@ -42,9 +42,47 @@ A series is a [collection](./collections). Give each book its **Number in the co
 it's **Shown as**: *Vol. 3*) in its editor, and the collection lists them in order. Books you don't have yet go on the
 collection's want list.
 
+## Your book servers
+
+If your e-books and comics live on a server of their own, connect it in **Household & settings → Household → Book
+servers**, and each book you own shows its copies there, with a button to read it on that server.
+
+| Server | How Ferret signs in |
+| --- | --- |
+| **Calibre** (its content server) | Nothing, or a user name and password if you turned sign-in on — set its authentication to *Basic*, not *Digest* |
+| **Kavita** | Your API key (Kavita → Settings → Account) |
+| **Komga** | An API key (Komga → Account → API keys), or your email and password |
+| **Calibre-Web**, **Calibre-Web-Automated** | Your user name and password (OPDS must be on in Calibre-Web's settings) |
+| **BookLore** | An OPDS user (BookLore → Settings → OPDS) |
+| **Another OPDS feed** | The feed's address, and a user name and password if it asks |
+
+Ferret checks the address and sign-in straight away (*Kavita refused the sign-in — check the key*), then reads the
+server's catalog, and again every few hours, or when you tap **Sync now**. A user of its own for Ferret, allowed only
+to read, is best: Ferret keeps the key or password sealed, never shows it again, and never uses it through an API key or
+Claude. An address on your own network can only be connected by whoever runs this Ferret.
+
+Ferret only reads the catalog: it never downloads books, keeps covers or changes anything on the server.
+
+### How titles find your books
+
+- **By ISBN**: a title with the ISBN that's on your copy's barcode.
+- **By series and number**: an issue or volume with the same series and number as a thing numbered in a
+  [collection](./collections) of that name — comics often have no ISBN.
+- **By title and author**: the same title, and an author with the same surname, when exactly one of your books fits.
+  E-books often have another edition's ISBN, and OPDS feeds give none, so this is how most match.
+
+When more than one of your books has that title, the book's page asks **Is this it?** — tap **It's this book**, or
+**No**. A wrong match goes with **Not this book**, and Ferret won't make it again. A title that matches none of your
+books stays out of Ferret, except that **scanning its ISBN** says *Already on Kavita as an e-book* — handy in a shop.
+
+A title taken off the server shows as *no longer on Kavita*, and goes after 30 days. **Disconnect** removes the
+server's titles from your books; your own reading stays.
+
 ## Elsewhere
 
 - [Ask Ferret](./finding-things) knows your own reading: *what was I reading last spring?*, *have I read Dune?*
 - [Claude](./claude) can see and change your reading (*"I finished Dune last night"*); a read-only key only sees it.
-- [Home dashboards](../hosting/dashboards) get `booksReadThisYear`; [webhooks](./webhooks) get `book.finished`.
+- [Home dashboards](../hosting/dashboards) get `booksReadThisYear`; [webhooks](./webhooks) get `book.finished` and
+  `library.synced`.
+- Search finds a book by its copies too: *dune audiobook*, *frankenstein e-book*.
 - [Download everything](./download-everything) includes your own reading (not other people's).

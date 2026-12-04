@@ -9,6 +9,7 @@
  * Modal 15" (member rows), the new-key dialog from "Dashboard Modal 14" and the
  * one-time reveal from "Dashboard Modal 7"; behaviour is plain React.
  */
+import { ReadingServersCard } from "./ReadingServers";
 import { navigateTo } from "./lib/navigate";
 import { TopBar } from "./Nav";
 import type { ApiKeySummary, NewApiKey, OAuthGrantSummary } from "@ferret/shared";
@@ -107,6 +108,7 @@ export function Settings(props: { section: SettingsSection; householdName: strin
             <AmazonStoreCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <AiFillCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <PaperlessCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
+            <ReadingServersCard householdId={householdId} canManage={role !== "viewer"} />
             <DataExport householdName={householdName} householdId={householdId} />
             <SigningKeyCard householdId={householdId} />
             <DeleteHousehold householdName={householdName} />

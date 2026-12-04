@@ -32,6 +32,7 @@ const KIND: Record<AttentionItem["kind"], { icon: string; label: MessageDescript
   ai: { icon: "icon-[tabler--sparkles]", label: msg`Suggestion` },
   seen: { icon: "icon-[tabler--eye-check]", label: msg`Keeping track` },
   paperless: { icon: "icon-[tabler--file-import]", label: msg`Paperless` },
+  library: { icon: "icon-[tabler--books]", label: msg`Book servers` },
 };
 
 const hrefFor = (a: AttentionItem) =>

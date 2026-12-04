@@ -1,6 +1,10 @@
 import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSheet, SigningKey, TaskVideo, VideoHit, ItemFuelEconomyStatus, FuelEconomyStatus, DiskSpaceEntry, UpdateStatus,
   ItemDraft,
   ItemReading,
+  ItemReadingSources,
+  ReadingServerInput,
+  ReadingServerSummary,
+  ReadingSourceView,
   ReadingInput,
   ReadingShelves,
   ReadPatch,
@@ -622,6 +626,17 @@ export const api = {
   markAway: (id: string, note: string | null) => request<{ away: number }>(`/items/${id}/away`, { method: "POST", body: JSON.stringify({ note }) }),
   /** Put back: where it belongs again. */
   putBack: (id: string) => request<{ back: number }>(`/items/${id}/away`, { method: "DELETE" }),
+  /** The household's book servers (ReadingServers.tsx): never their sign-in. */
+  readingServers: () => request<{ available: boolean; local: boolean; data: ReadingServerSummary[] }>("/reading-servers"),
+  connectReadingServer: (input: ReadingServerInput) => request<ReadingServerSummary>("/reading-servers", { method: "POST", body: JSON.stringify(input) }),
+  updateReadingServer: (id: string, input: ReadingServerInput) => request<ReadingServerSummary>(`/reading-servers/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+  removeReadingServer: (id: string) => request<void>(`/reading-servers/${id}`, { method: "DELETE" }),
+  syncReadingServer: (id: string) => request<{ added: number; linked: number }>(`/reading-servers/${id}/sync`, { method: "POST" }),
+  /** A scanned ISBN on the household's servers ("Already on Kavita"). */
+  readingTitles: (isbn: string) => request<{ data: ReadingSourceView[] }>(`/reading-servers/titles?isbn=${encodeURIComponent(isbn)}`),
+  itemReadingSources: (itemId: string) => request<ItemReadingSources>(`/items/${itemId}/reading-sources`),
+  linkReadingSource: (itemId: string, sourceId: string) => request<ItemReadingSources>(`/items/${itemId}/reading-sources/${sourceId}`, { method: "POST" }),
+  refuseReadingSource: (itemId: string, sourceId: string) => request<ItemReadingSources>(`/items/${itemId}/reading-sources/${sourceId}`, { method: "DELETE" }),
   /** The Reading screen's shelves, for the person asking (Reading.tsx). */
   readingShelves: () => request<ReadingShelves>("/reading"),
   /** The person's own reading of a book thing, and who else in the household is reading it. */

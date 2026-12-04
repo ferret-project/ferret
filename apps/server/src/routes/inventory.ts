@@ -3,6 +3,7 @@
  * which the MCP tools call too, so the app and Claude always agree.
  * Accepts a session cookie or an API key (see lib/context.ts).
  */
+import { itemReadingSources, linkSource, refuseSource } from "../lib/reading-servers";
 import { recentlyViewed, recordView } from "../lib/recently-viewed";
 import { getDashboardLayout, setDashboardLayout } from "../lib/dashboard-layout";
 import { musicLookupsOn } from "../lib/products";
@@ -299,6 +300,10 @@ inventory.patch("/items/:id/reads/:readId", requireOwnWriter, async (c) =>
   c.json(await editRead(callerOf(c), c.req.param("id"), c.req.param("readId"), await body(c.req.raw, readPatch))),
 );
 inventory.delete("/items/:id/reads/:readId", requireOwnWriter, async (c) => c.json(await deleteRead(callerOf(c), c.req.param("id"), c.req.param("readId"))));
+// The thing's copies on the household's reading servers (lib/reading-servers.ts), and titles that might be it.
+inventory.get("/items/:id/reading-sources", async (c) => c.json(await itemReadingSources(callerOf(c), c.req.param("id"))));
+inventory.post("/items/:id/reading-sources/:sourceId", requireWriter, async (c) => c.json(await linkSource(callerOf(c), c.req.param("sourceId"), c.req.param("id"))));
+inventory.delete("/items/:id/reading-sources/:sourceId", requireWriter, async (c) => c.json(await refuseSource(callerOf(c), c.req.param("sourceId"), c.req.param("id"))));
 // ── Recently viewed (lib/recently-viewed.ts): each person's own, for the dashboard ──────────────────────────
 /** A thing's page opened: viewers too (it changes nothing of the household's). */
 inventory.post("/items/:id/viewed", async (c) => {

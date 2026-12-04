@@ -54,6 +54,7 @@ import { NEW_ACCOUNT_JOB, newAccountAlert } from "./new-account";
 import { UNLOCK_JOB, sendUnlockLink } from "./unlock";
 import { WEBHOOK_JOB, WEBHOOK_STATES_JOB, deliverWebhookJob, webhookStatesJob } from "../lib/webhooks";
 import { PAPERLESS_SYNC_JOB, connectedHouseholds, paperlessSyncJob } from "../lib/paperless";
+import { READING_SYNC_JOB, readingSyncJob, serversToSync } from "../lib/reading-servers";
 
 const SERVICE_ALERT_JOB = "service-errors.alert";
 
@@ -168,6 +169,7 @@ export function jobSchedule({
     handlers[WEBHOOK_STATES_JOB] = webhookStatesJob(deps);
   }
   if (deps.paperless) handlers[PAPERLESS_SYNC_JOB] = paperlessSyncJob(deps, files);
+  if (deps.readingServers) handlers[READING_SYNC_JOB] = readingSyncJob(deps, files);
   if (reminders) handlers[REMIND_JOB] = sendReminders({ ...deps, files, appUrl, remindHour: config.REMIND_HOUR, mailUrl });
   if (deps.releases) handlers[UPDATE_CHECK_JOB] = updateCheckJob(deps);
   if (deps.backups) handlers[BACKUP_JOB] = backupJob({ db, blobs: deps.blobs, ...deps.backups, filesKey: config.FILES_KEY, keep: config.BACKUP_KEEP });
@@ -191,6 +193,11 @@ export function jobSchedule({
   const hourly = async () => {
     if (reminders) await enqueue(REMIND_JOB);
     if (deps.webhooks) await enqueue(WEBHOOK_STATES_JOB); // what newly needs attention, to the webhooks that listen
+    // Each reading server not read for a few hours (lib/reading-servers.ts).
+    if (deps.readingServers) {
+      const servers = await serversToSync(db).catch(() => [] as string[]);
+      for (const serverId of servers) await jobs.enqueue(READING_SYNC_JOB, { serverId }).catch((err) => console.warn(`Couldn't queue a reading server sync: ${String(err)}`));
+    }
     if (deps.backups) {
       // One a day from BACKUP_HOUR; a failed one is tried again the next hour.
       const due = await backupDue(db, config.BACKUP_HOUR).catch((err) => console.warn(`Backup check failed: ${String(err)}`));

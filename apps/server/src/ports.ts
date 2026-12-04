@@ -570,6 +570,43 @@ export class PaperlessError extends Error {
   }
 }
 
+/** Where a household's reading server is (lib/reading-servers.ts), and whether it may be on the server's own network. */
+export interface ReadingServerTarget {
+  url: string;
+  /** Set up by whoever runs this Ferret (the server admin). */
+  allowLocal: boolean;
+}
+
+/** One answer from a reading server: whatever its status (the kind's client says what a 401 means there). */
+export interface ReadingServerAnswer {
+  status: number;
+  /** Lower-case names. */
+  headers: Record<string, string>;
+  body: Uint8Array;
+}
+
+/**
+ * Reaching a household's e-book, comic or audiobook server: one request at a time, to the address the household gave
+ * (paths are relative to it; a full link must be on the same server). What each kind of server answers is read in lib/reading-kinds.ts, so tests replay
+ * answers recorded from real servers. Redirects are answered, not followed (a key would go with them).
+ */
+export interface ReadingServers {
+  request(
+    target: ReadingServerTarget,
+    req: { method: "GET" | "POST"; path: string; headers?: Record<string, string>; body?: string; maxBytes?: number },
+  ): Promise<ReadingServerAnswer>;
+}
+
+/** Why a reading server couldn't be reached or read, in words a person can act on. */
+export class ReadingServerError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
 export interface Images {
   /**
    * The image no larger than `maxSize` px on its longest side, rotated upright
@@ -744,6 +781,8 @@ export interface Deps {
   webhooks?: WebhookSender;
   /** A household's Paperless-ngx (lib/paperless.ts). Absent: the Paperless connection is hidden. */
   paperless?: Paperless;
+  /** A household's e-book, comic and audiobook servers (lib/reading-servers.ts). Absent: Reading servers are hidden. */
+  readingServers?: ReadingServers;
   /** Barcode → product details (UPCitemdb), for naming scanned things. */
   products?: ProductLookup;
   /** Map pictures of properties' addresses (Apple Maps, needs a Maps key). */
