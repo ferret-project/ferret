@@ -3,10 +3,10 @@
  * one (its address and sign-in) is for writers with a real sign-in; everyone in the household sees the list (never a
  * sign-in).
  */
-import { readingServerInput } from "@ferret/shared";
+import { readingServerInput, readingServerMeInput } from "@ferret/shared";
 import { Hono } from "hono";
-import { type AppEnv, body, callerOf, requireHousehold, requireSession, requireUser, requireWriter } from "../lib/context";
-import { listReadingServers, removeReadingServer, saveReadingServer, sourcesForIsbn, syncReadingServer } from "../lib/reading-servers";
+import { type AppEnv, body, callerOf, requireHousehold, requireOwnWriter, requireSession, requireUser, requireWriter } from "../lib/context";
+import { connectMine, forgetMine, listReadingServers, removeReadingServer, saveReadingServer, sourcesForIsbn, syncProgress, syncReadingServer } from "../lib/reading-servers";
 import { notFound } from "../lib/inventory";
 import { isServerAdmin } from "../lib/server-admin";
 
@@ -38,3 +38,17 @@ readingServers.post("/:id/sync", requireWriter, async (c) => {
 });
 /** Scanning an ISBN: the household's titles with it ("Already on Kavita as an EPUB"). */
 readingServers.get("/titles", async (c) => c.json({ data: await sourcesForIsbn(callerOf(c), c.req.query("isbn") ?? "") }));
+/** The person's own account there (Kavita): their key, for their progress and "mark read". Their own: viewers too. */
+readingServers.put("/:id/me", requireSession, requireOwnWriter, async (c) => c.json(await connectMine(manager(c), c.req.param("id"), (await body(c.req.raw, readingServerMeInput)).key)));
+readingServers.delete("/:id/me", requireSession, requireOwnWriter, async (c) => {
+  await forgetMine(callerOf(c), c.req.param("id"));
+  return c.body(null, 204);
+});
+readingServers.post("/:id/me/sync", requireOwnWriter, async (c) => {
+  const v = manager(c);
+  const id = c.req.param("id");
+  const result = await syncProgress(c.var.deps, c.var.files, id, v.userId);
+  const server = (await listReadingServers(v)).find((s) => s.id === id);
+  if (!server) throw notFound("Reading server");
+  return c.json({ ...result, server });
+});

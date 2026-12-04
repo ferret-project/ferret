@@ -632,6 +632,10 @@ export const api = {
   updateReadingServer: (id: string, input: ReadingServerInput) => request<ReadingServerSummary>(`/reading-servers/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   removeReadingServer: (id: string) => request<void>(`/reading-servers/${id}`, { method: "DELETE" }),
   syncReadingServer: (id: string) => request<{ added: number; linked: number }>(`/reading-servers/${id}/sync`, { method: "POST" }),
+  /** The person's own account on a server (Kavita): their progress, and "mark read" there. */
+  connectMyReadingAccount: (id: string, key: string) => request<ReadingServerSummary>(`/reading-servers/${id}/me`, { method: "PUT", body: JSON.stringify({ key }) }),
+  forgetMyReadingAccount: (id: string) => request<void>(`/reading-servers/${id}/me`, { method: "DELETE" }),
+  syncMyReading: (id: string) => request<{ updated: number }>(`/reading-servers/${id}/me/sync`, { method: "POST" }),
   /** A scanned ISBN on the household's servers ("Already on Kavita"). */
   readingTitles: (isbn: string) => request<{ data: ReadingSourceView[] }>(`/reading-servers/titles?isbn=${encodeURIComponent(isbn)}`),
   itemReadingSources: (itemId: string) => request<ItemReadingSources>(`/items/${itemId}/reading-sources`),

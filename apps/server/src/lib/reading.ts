@@ -18,7 +18,7 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL }
 import { isBookBarcode, isBookThing } from "@ferret/shared/utils";
 import { HTTPException } from "hono/http-exception";
 import type { Db } from "../ports";
-import { item, itemRead, itemReader, readingProgress } from "../db/schema";
+import { item, itemRead, itemReader, readingProgress, readingServerPerson } from "../db/schema";
 import { user } from "../db/schema/auth";
 import { listCollections } from "./collections";
 import { todayFor } from "./household-time";
@@ -376,4 +376,6 @@ export async function forgetReading(db: Db, householdId: string, userId: string)
   await db.delete(itemReader).where(and(eq(itemReader.householdId, householdId), eq(itemReader.userId, userId)));
   await db.delete(readingProgress).where(and(eq(readingProgress.householdId, householdId), eq(readingProgress.userId, userId)));
   await db.delete(itemRead).where(and(eq(itemRead.householdId, householdId), eq(itemRead.userId, userId)));
+  // Their own keys on the household's book servers (lib/reading-servers.ts).
+  await db.delete(readingServerPerson).where(and(eq(readingServerPerson.householdId, householdId), eq(readingServerPerson.userId, userId)));
 }

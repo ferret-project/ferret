@@ -1,0 +1,69 @@
+[
+ {
+  "method": "GET",
+  "path": "api/Account",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "server": "Kestrel"
+  },
+  "body": "{\"id\": 1, \"username\": \"admin\", \"email\": \"reader@example.com\", \"roles\": [\"Admin\", \"Login\"], \"apiKey\": \"<key>\"}"
+ },
+ {
+  "method": "GET",
+  "path": "api/Series/volumes?seriesId=7",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "server": "Kestrel"
+  },
+  "body": "[{\"id\":7,\"minNumber\":-100000,\"maxNumber\":-100000,\"name\":\"-100000\",\"number\":-100000,\"pages\":33,\"pagesRead\":10,\"lastModifiedUtc\":\"2026-12-03T23:49:54.4047151\",\"createdUtc\":\"2026-12-03T22:45:47.7882886\",\"created\":\"2026-12-03T15:45:47.7882884\",\"lastModified\":\"2026-12-03T16:49:54.4047147\",\"seriesId\":7,\"chapters\":[{\"id\":7,\"range\":\"Dracula\",\"number\":\"-100000\",\"minNumber\":-100000,\"maxNumber\":-100000,\"sortOrder\":-100000,\"pages\":33,\"isSpecial\":true,\"title\":\"Dracula\",\"files\":[{\"id\":7,\"filePath\":\"/books/Bram Stoker/Dracula (6)/Dracula - Bram Stoker.epub\",\"pages\":33,\"bytes\":602993,\"format\":3,\"created\":\"2026-12-03T15:45:47.8007405\",\"extension\":\".epub\",\"koreaderHash\":\"EC13FF50E7D7EF8BBF8A823EA0A40D7B\"}],\"pagesRead\":10,\"totalReads\":0,\"lastReadingProgressUtc\":\"2026-12-04T04:20:34.7377161\",\"lastReadingProgress\":\"2026-12-03T21:20:34.737715\",\"coverImageLocked\":false,\"volumeId\":7,\"createdUtc\":\"2026-12-03T22:45:47.8006581\",\"lastModifiedUtc\":\"2026-12-03T23:49:54.4047906\",\"created\":\"2026-12-03T15:45:47.8006576\",\"releaseDate\":\"1995-10-01T00:00:00\",\"titleName\":\"Dracula\",\"summary\":\"\",\"ageRating\":0,\"wordCount\":131867,\"volumeTitle\":\"\",\"minHoursToRead\":4,\"maxHoursToRead\":13,\"avgHoursToRead\":6.55077,\"webLinks\":\"\",\"isbn\":\"9780141439846\",\"writers\":[{\"id\":7,\"name\":\"Bram Stoker\",\"coverImageLocked\":false,\"primaryColor\":null,\"secondaryColor\":null,\"coverImage\":null,\"aliases\":[],\"description\":null,\"asin\":null,\"aniListId\":0,\"malId\":0,\"hardcoverId\":null,\"webLinks\":[],\"roles\":[]}],\"coverArtists\":[],\"publishers\":[],\"characters\":[],\"pencillers\":[],\"inkers\":[],\"imprints\":[],\"colorists\":[],\"letterers\":[],\"editors\":[],\"translators\":[],\"teams\":[],\"locations\":[],\"genres\":[{\"id\":22,\"title\":\"horror tales\"},{\"id\":23,\"title\":\"gothic fiction\"},{\"id\":43,\"title\":\"epistolary fiction\"},{\"id\":44,\"title\":\"vampires -- fiction\"},{\"id\":45,\"title\":\"dracula\"},{\"id\":46,\"title\":\"count (fictitious character) -- fiction\"},{\"id\":47,\"title\":\"transylvania (romania) -- fiction\"},{\"id\":48,\"title\":\"whitby (england) -- fiction\"}],\"tags\":[],\"publicationStatus\":0,\"language\":\"en\",\"count\":0,\"totalCount\":1,\"languageLocked\":false,\"summaryLocked\":false,\"ageRatingLocked\":false,\"publicationStatusLocked\":false,\"genresLocked\":false,\"tagsLocked\":false,\"writerLocked\":false,\"characterLocked\":false,\"coloristLocked\":false,\"editorLocked\":false,\"inkerLocked\":false,\"imprintLocked\":false,\"lettererLocked\":false,\"pencillerLocked\":false,\"publisherLocked\":false,\"translatorLocked\":false,\"teamLocked\":false,\"locationLocked\":false,\"coverArtistLocked\":false,\"releaseDateLocked\":false,\"titleNameLocked\":false,\"sortOrderLocked\":false,\"coverImage\":\"v7_c7.png\",\"primaryColor\":\"#ED7022\",\"secondaryColor\":\"#E9AA3D\",\"format\":3,\"aniListId\":0,\"malId\":0,\"hardcoverId\":0,\"metronId\":0,\"comicVineId\":null,\"mangaBakaId\":0,\"cbrId\":0}],\"minHoursToRead\":4,\"maxHoursToRead\":13,\"avgHoursToRead\":6.55077,\"wordCount\":131867,\"coverImage\":\"v7_c7.png\",\"primaryColor\":\"#ED7022\",\"secondaryColor\":\"#E9AA3D\",\"aniListId\":0,\"malId\":0,\"hardcoverId\":0,\"metronId\":0,\"comicVineId\":null,\"mangaBakaId\":0,\"cbrId\":0}]"
+ },
+ {
+  "method": "GET",
+  "path": "api/Series/volumes?seriesId=3",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "server": "Kestrel"
+  },
+  "body": "[{\"id\":3,\"minNumber\":-100000,\"maxNumber\":-100000,\"name\":\"-100000\",\"number\":-100000,\"pages\":32,\"pagesRead\":0,\"lastModifiedUtc\":\"2026-12-03T23:49:54.4202493\",\"createdUtc\":\"2026-12-03T22:45:47.7576284\",\"created\":\"2026-12-03T15:45:47.7576283\",\"lastModified\":\"2026-12-03T16:49:54.4202487\",\"seriesId\":3,\"chapters\":[{\"id\":3,\"range\":\"Frankenstein; or, The modern Prometheus\",\"number\":\"-100000\",\"minNumber\":-100000,\"maxNumber\":-100000,\"sortOrder\":-100000,\"pages\":32,\"isSpecial\":true,\"title\":\"Frankenstein; or, The modern Prometheus\",\"files\":[{\"id\":3,\"filePath\":\"/books/Mary Wollstonecraft Shelley/Frankenstein; or, The modern Prometheus (1)/Frankenstein; or, The modern Prometheus - Mary Wollstonecraft Shelley.epub\",\"pages\":32,\"bytes\":440278,\"format\":3,\"created\":\"2026-12-03T15:45:47.7577374\",\"extension\":\".epub\",\"koreaderHash\":\"0FC406B708FF60E1C3C5C62CBDFBABD8\"}],\"pagesRead\":0,\"totalReads\":0,\"lastReadingProgressUtc\":\"0001-01-01T00:00:00\",\"lastReadingProgress\":\"0001-01-01T00:00:00\",\"coverImageLocked\":false,\"volumeId\":3,\"createdUtc\":\"2026-12-03T22:45:47.7577108\",\"lastModifiedUtc\":\"2026-12-03T23:49:54.4203445\",\"created\":\"2026-12-03T15:45:47.7577107\",\"releaseDate\":\"1993-10-01T00:00:00\",\"titleName\":\"Frankenstein; or, The modern Prometheus\",\"summary\":\"\",\"ageRating\":0,\"wordCount\":69612,\"volumeTitle\":\"\",\"minHoursToRead\":2,\"maxHoursToRead\":7,\"avgHoursToRead\":3.4581223,\"webLinks\":\"\",\"isbn\":\"9780141439471\",\"writers\":[{\"id\":3,\"name\":\"Mary Wollstonecraft Shelley\",\"coverImageLocked\":false,\"primaryColor\":null,\"secondaryColor\":null,\"coverImage\":null,\"aliases\":[],\"description\":null,\"asin\":null,\"aniListId\":0,\"malId\":0,\"hardcoverId\":null,\"webLinks\":[],\"roles\":[]}],\"coverArtists\":[],\"publishers\":[],\"characters\":[],\"pencillers\":[],\"inkers\":[],\"imprints\":[],\"colorists\":[],\"letterers\":[],\"editors\":[],\"translators\":[],\"teams\":[],\"locations\":[],\"genres\":[{\"id\":21,\"title\":\"science fiction\"},{\"id\":22,\"title\":\"horror tales\"},{\"id\":23,\"title\":\"gothic fiction\"},{\"id\":24,\"title\":\"scientists -- fiction\"},{\"id\":25,\"title\":\"monsters -- fiction\"},{\"id\":26,\"title\":\"frankenstein\"},{\"id\":27,\"title\":\"victor (fictitious character) -- fiction\"},{\"id\":28,\"title\":\"frankenstein's monster (fictitious character) -- fiction\"}],\"tags\":[],\"publicationStatus\":0,\"language\":\"en\",\"count\":0,\"totalCount\":1,\"languageLocked\":false,\"summaryLocked\":false,\"ageRatingLocked\":false,\"publicationStatusLocked\":false,\"genresLocked\":false,\"tagsLocked\":false,\"writerLocked\":false,\"characterLocked\":false,\"coloristLocked\":false,\"editorLocked\":false,\"inkerLocked\":false,\"imprintLocked\":false,\"lettererLocked\":false,\"pencillerLocked\":false,\"publisherLocked\":false,\"translatorLocked\":false,\"teamLocked\":false,\"locationLocked\":false,\"coverArtistLocked\":false,\"releaseDateLocked\":false,\"titleNameLocked\":false,\"sortOrderLocked\":false,\"coverImage\":\"v3_c3.png\",\"primaryColor\":\"#3F472E\",\"secondaryColor\":\"#7C8A5B\",\"format\":3,\"aniListId\":0,\"malId\":0,\"hardcoverId\":0,\"metronId\":0,\"comicVineId\":null,\"mangaBakaId\":0,\"cbrId\":0}],\"minHoursToRead\":2,\"maxHoursToRead\":7,\"avgHoursToRead\":3.4581223,\"wordCount\":69612,\"coverImage\":\"v3_c3.png\",\"primaryColor\":\"#6C7B4B\",\"secondaryColor\":\"#3D462B\",\"aniListId\":0,\"malId\":0,\"hardcoverId\":0,\"metronId\":0,\"comicVineId\":null,\"mangaBakaId\":0,\"cbrId\":0}]"
+ },
+ {
+  "method": "POST",
+  "path": "api/Reader/mark-multiple-read",
+  "status": 200,
+  "headers": {
+   "server": "Kestrel"
+  },
+  "body": ""
+ },
+ {
+  "method": "GET",
+  "path": "api/Series/volumes?seriesId=3",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "server": "Kestrel"
+  },
+  "body": "[{\"id\":3,\"minNumber\":-100000,\"maxNumber\":-100000,\"name\":\"-100000\",\"number\":-100000,\"pages\":32,\"pagesRead\":32,\"lastModifiedUtc\":\"2026-12-03T23:49:54.4202493\",\"createdUtc\":\"2026-12-03T22:45:47.7576284\",\"created\":\"2026-12-03T15:45:47.7576283\",\"lastModified\":\"2026-12-03T16:49:54.4202487\",\"seriesId\":3,\"chapters\":[{\"id\":3,\"range\":\"Frankenstein; or, The modern Prometheus\",\"number\":\"-100000\",\"minNumber\":-100000,\"maxNumber\":-100000,\"sortOrder\":-100000,\"pages\":32,\"isSpecial\":true,\"title\":\"Frankenstein; or, The modern Prometheus\",\"files\":[{\"id\":3,\"filePath\":\"/books/Mary Wollstonecraft Shelley/Frankenstein; or, The modern Prometheus (1)/Frankenstein; or, The modern Prometheus - Mary Wollstonecraft Shelley.epub\",\"pages\":32,\"bytes\":440278,\"format\":3,\"created\":\"2026-12-03T15:45:47.7577374\",\"extension\":\".epub\",\"koreaderHash\":\"0FC406B708FF60E1C3C5C62CBDFBABD8\"}],\"pagesRead\":32,\"totalReads\":0,\"lastReadingProgressUtc\":\"2026-12-04T04:20:53.9399482\",\"lastReadingProgress\":\"2026-12-03T21:20:53.9399475\",\"coverImageLocked\":false,\"volumeId\":3,\"createdUtc\":\"2026-12-03T22:45:47.7577108\",\"lastModifiedUtc\":\"2026-12-03T23:49:54.4203445\",\"created\":\"2026-12-03T15:45:47.7577107\",\"releaseDate\":\"1993-10-01T00:00:00\",\"titleName\":\"Frankenstein; or, The modern Prometheus\",\"summary\":\"\",\"ageRating\":0,\"wordCount\":69612,\"volumeTitle\":\"\",\"minHoursToRead\":2,\"maxHoursToRead\":7,\"avgHoursToRead\":3.4581223,\"webLinks\":\"\",\"isbn\":\"9780141439471\",\"writers\":[{\"id\":3,\"name\":\"Mary Wollstonecraft Shelley\",\"coverImageLocked\":false,\"primaryColor\":null,\"secondaryColor\":null,\"coverImage\":null,\"aliases\":[],\"description\":null,\"asin\":null,\"aniListId\":0,\"malId\":0,\"hardcoverId\":null,\"webLinks\":[],\"roles\":[]}],\"coverArtists\":[],\"publishers\":[],\"characters\":[],\"pencillers\":[],\"inkers\":[],\"imprints\":[],\"colorists\":[],\"letterers\":[],\"editors\":[],\"translators\":[],\"teams\":[],\"locations\":[],\"genres\":[{\"id\":21,\"title\":\"science fiction\"},{\"id\":22,\"title\":\"horror tales\"},{\"id\":23,\"title\":\"gothic fiction\"},{\"id\":24,\"title\":\"scientists -- fiction\"},{\"id\":25,\"title\":\"monsters -- fiction\"},{\"id\":26,\"title\":\"frankenstein\"},{\"id\":27,\"title\":\"victor (fictitious character) -- fiction\"},{\"id\":28,\"title\":\"frankenstein's monster (fictitious character) -- fiction\"}],\"tags\":[],\"publicationStatus\":0,\"language\":\"en\",\"count\":0,\"totalCount\":1,\"languageLocked\":false,\"summaryLocked\":false,\"ageRatingLocked\":false,\"publicationStatusLocked\":false,\"genresLocked\":false,\"tagsLocked\":false,\"writerLocked\":false,\"characterLocked\":false,\"coloristLocked\":false,\"editorLocked\":false,\"inkerLocked\":false,\"imprintLocked\":false,\"lettererLocked\":false,\"pencillerLocked\":false,\"publisherLocked\":false,\"translatorLocked\":false,\"teamLocked\":false,\"locationLocked\":false,\"coverArtistLocked\":false,\"releaseDateLocked\":false,\"titleNameLocked\":false,\"sortOrderLocked\":false,\"coverImage\":\"v3_c3.png\",\"primaryColor\":\"#3F472E\",\"secondaryColor\":\"#7C8A5B\",\"format\":3,\"aniListId\":0,\"malId\":0,\"hardcoverId\":0,\"metronId\":0,\"comicVineId\":null,\"mangaBakaId\":0,\"cbrId\":0}],\"minHoursToRead\":2,\"maxHoursToRead\":7,\"avgHoursToRead\":3.4581223,\"wordCount\":69612,\"coverImage\":\"v3_c3.png\",\"primaryColor\":\"#6C7B4B\",\"secondaryColor\":\"#3D462B\",\"aniListId\":0,\"malId\":0,\"hardcoverId\":0,\"metronId\":0,\"comicVineId\":null,\"mangaBakaId\":0,\"cbrId\":0}]"
+ },
+ {
+  "method": "POST",
+  "path": "api/Reader/mark-multiple-unread",
+  "status": 200,
+  "headers": {
+   "server": "Kestrel"
+  },
+  "body": ""
+ },
+ {
+  "method": "GET",
+  "path": "api/Account",
+  "status": 401,
+  "headers": {
+   "server": "Kestrel"
+  },
+  "body": ""
+ }
+]

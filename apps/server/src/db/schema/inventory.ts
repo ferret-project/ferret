@@ -1893,6 +1893,8 @@ export const readingSource = sqliteTable(
       .references(() => readingServer.id, { onDelete: "cascade" }),
     /** The server's id for it (Kavita's chapter, Komga's book, an OPDS entry's id). */
     externalId: text("external_id").notNull(),
+    /** Its series' id there, where the server reads and marks by series (Kavita). */
+    seriesExternalId: text("series_external_id"),
     format: text("format").$type<"ebook" | "comic" | "audio" | "pdf">().notNull(),
     title: text("title").notNull(),
     authors: text("authors", { mode: "json" }).$type<string[]>().notNull().default([]),

@@ -17,20 +17,26 @@
 import type { ItemReadingSources, ReadingServerInput, ReadingServerKind, ReadingServerSummary, ReadingSourceView } from "@ferret/shared";
 import { and, asc, count, eq, gt, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { collection, item, readingServer, readingSource } from "../db/schema";
+import { collection, item, itemReader, readingProgress, readingServer, readingServerPerson, readingSource } from "../db/schema";
 import { type Deps, type JobHandler, ReadingServerError } from "../ports";
 import type { FileStore } from "./files";
 import { refreshFullText } from "./fulltext";
 import { type Caller, itemScope, logActivity, notFound } from "./inventory";
 import { localHostName } from "./notifications";
 import { bookCondition } from "./reading";
-import { KIND_NAMES, kindClient, type SignIn, type SourceIn } from "./reading-kinds";
+import { householdLocale } from "./household-time";
+import { setReading } from "./reading";
+import { KIND_NAMES, kindClient, PROGRESS_KINDS, personClient, type SignIn, type SourceIn } from "./reading-kinds";
 import { type BookThing, bookIndex, matchSource, titleKey, titleWords } from "./reading-match";
 import { isServerAdmin } from "./server-admin";
 import { inList } from "./sql";
 import { emitEvent } from "./webhooks";
 
 export const READING_SYNC_JOB = "reading.sync";
+/** One person's progress on one server (`{serverId, userId}`). */
+export const READING_PROGRESS_JOB = "reading.progress";
+/** The Reading screen opened: progress read again if older than this. */
+const FRESH_MS = 15 * 60 * 1000;
 /** How often each server's catalog is read again. */
 export const SYNC_EVERY_MS = 4 * 60 * 60 * 1000;
 /** A sync reads at most this many pages (a huge library finishes over the next runs' first pages: newest first). */
@@ -45,6 +51,8 @@ type SourceRow = typeof readingSource.$inferSelect;
 type Manager = Caller & { files: FileStore };
 
 const signInLabel = (serverId: string) => `reading-server:${serverId}:sign-in`;
+const personLabel = (serverId: string, userId: string) => `reading-server:${serverId}:person:${userId}`;
+type PersonRow = typeof readingServerPerson.$inferSelect;
 const cleanUrl = (url: string) => url.trim().replace(/\/+$/, "");
 const KEYED: ReadingServerKind[] = ["kavita", "audiobookshelf"];
 
@@ -74,7 +82,7 @@ export function sourceUrl(server: Pick<Row, "url">, openPath: string | null) {
   return openPath.startsWith("#") ? `${cleanUrl(server.url)}/${openPath}` : `${cleanUrl(server.url)}/${openPath.replace(/^\//, "")}`;
 }
 
-function summary(row: Row, signIn: SignIn, linked: number): ReadingServerSummary {
+function summary(row: Row, signIn: SignIn, linked: number, mine: PersonRow | null = null): ReadingServerSummary {
   return {
     id: row.id,
     kind: row.kind,
@@ -89,6 +97,8 @@ function summary(row: Row, signIn: SignIn, linked: number): ReadingServerSummary
     lastSyncAt: row.lastSyncAt?.toISOString() ?? null,
     lastError: row.lastError,
     createdAt: row.createdAt.toISOString(),
+    progress: PROGRESS_KINDS.includes(row.kind),
+    mine: mine ? { user: mine.remoteUser, lastSyncAt: mine.lastSyncAt?.toISOString() ?? null, lastError: mine.lastError } : null,
   };
 }
 
@@ -103,7 +113,10 @@ export async function listReadingServers(v: Caller & { files: FileStore }): Prom
         .groupBy(readingSource.serverId)
     ).map((r) => [r.serverId, r.n]),
   );
-  return Promise.all(rows.map(async (r) => summary(r, await signInOf(v.files, r), linked.get(r.id) ?? 0)));
+  const mine = new Map(
+    (await v.db.select().from(readingServerPerson).where(and(eq(readingServerPerson.householdId, v.householdId), eq(readingServerPerson.userId, v.userId)))).map((p) => [p.serverId, p]),
+  );
+  return Promise.all(rows.map(async (r) => summary(r, await signInOf(v.files, r), linked.get(r.id) ?? 0, mine.get(r.id) ?? null)));
 }
 
 /** The sign-in a kind needs, from what was typed (or what was saved, on a change). */
@@ -282,6 +295,7 @@ async function storeSources(db: Deps["db"], row: Row, sources: SourceIn[], now: 
       series: s.series?.slice(0, 300) ?? null,
       position: s.position,
       openPath: s.openPath,
+      seriesExternalId: s.seriesExternalId ?? null,
       titleKey: titleKey(s.title, s.authors),
       lastSeenAt: now,
       goneSince: null,
@@ -409,3 +423,149 @@ export async function sourcesForIsbn(v: Caller, isbn: string) {
   return views(v, rows);
 }
 
+
+// ── Each person's own account: progress and "mark read" (Kavita) ───────────
+
+async function personRow(db: Deps["db"], serverId: string, userId: string) {
+  const [row] = await db.select().from(readingServerPerson).where(and(eq(readingServerPerson.serverId, serverId), eq(readingServerPerson.userId, userId)));
+  return row ?? null;
+}
+
+async function personSignIn(files: FileStore, p: PersonRow): Promise<SignIn> {
+  return JSON.parse(await files.open(p.householdId, personLabel(p.serverId, p.userId), p.signInSealed)) as SignIn;
+}
+
+/** The person's own key on a server: checked there (who it signs in as), sealed, then their progress is read. */
+export async function connectMine(v: Manager, serverId: string, key: string) {
+  const transport = available(v.deps);
+  const row = await serverRow(v, serverId);
+  const signIn = { key };
+  const client = personClient(transport, row, signIn);
+  if (!client) throw new HTTPException(409, { message: `Ferret can't read your progress from ${KIND_NAMES[row.kind]} yet` });
+  let user: string;
+  try {
+    user = await client.whoAmI();
+  } catch (err) {
+    throw refused(err);
+  }
+  const values = { signInSealed: await v.files.seal(v.householdId, personLabel(row.id, v.userId), JSON.stringify(signIn)), remoteUser: user, lastError: null };
+  await v.db
+    .insert(readingServerPerson)
+    .values({ serverId: row.id, userId: v.userId, householdId: v.householdId, ...values })
+    .onConflictDoUpdate({ target: [readingServerPerson.serverId, readingServerPerson.userId], set: values });
+  await v.deps.jobs?.enqueue(READING_PROGRESS_JOB, { serverId: row.id, userId: v.userId });
+  return (await listReadingServers(v)).find((s) => s.id === row.id)!;
+}
+
+/** Forgets the person's own key there; what it brought into their reading stays. */
+export async function forgetMine(v: Caller, serverId: string) {
+  const row = await serverRow(v, serverId);
+  await v.db.delete(readingServerPerson).where(and(eq(readingServerPerson.serverId, row.id), eq(readingServerPerson.userId, v.userId)));
+}
+
+/** Linked titles on a server: the ones whose progress means something in Ferret. */
+const linkedOn = (db: Deps["db"], serverId: string, itemId?: string) =>
+  db
+    .select()
+    .from(readingSource)
+    .where(and(eq(readingSource.serverId, serverId), isNotNull(readingSource.itemId), isNull(readingSource.goneSince), itemId ? eq(readingSource.itemId, itemId) : undefined));
+
+/**
+ * One person's progress on one server into their own reading: the server wins for where they are. Finished there →
+ * finished here (a read with format e-book); part way → their e-book progress (a read starts if none is open). Titles
+ * not linked to a book stay on the server.
+ */
+export async function syncProgress(deps: Deps, files: FileStore, serverId: string, userId: string, now = new Date()) {
+  const [server] = await deps.db.select().from(readingServer).where(eq(readingServer.id, serverId));
+  const person = await personRow(deps.db, serverId, userId);
+  if (!deps.readingServers || !server || !person) return { updated: 0 };
+  let updated = 0;
+  try {
+    const client = personClient(deps.readingServers, server, await personSignIn(files, person));
+    if (!client) return { updated: 0 };
+    const titles = await linkedOn(deps.db, serverId);
+    if (titles.length) {
+      const progress = await client.progress(titles.map((t) => ({ externalId: t.externalId, seriesExternalId: t.seriesExternalId })));
+      const v: Caller = { deps, db: deps.db, householdId: server.householdId, userId, ...(await householdLocale(deps.db, server.householdId)), via: "ferret" };
+      const itemIds = [...new Set(titles.map((t) => t.itemId!))];
+      const statuses = new Map(
+        (await deps.db.select().from(itemReader).where(and(eq(itemReader.userId, userId), inList(itemReader.itemId, itemIds)))).map((r) => [r.itemId, r.status]),
+      );
+      const ebook = new Map(
+        (await deps.db.select().from(readingProgress).where(and(eq(readingProgress.userId, userId), eq(readingProgress.format, "ebook"), inList(readingProgress.itemId, itemIds)))).map((p) => [p.itemId, p.percent]),
+      );
+      for (const t of titles) {
+        const p = progress.get(t.externalId);
+        if (!p) continue;
+        const itemId = t.itemId!;
+        const status = statuses.get(itemId) ?? "none";
+        try {
+          if (p.finished) {
+            if (status === "finished") continue;
+            await setReading(v, itemId, { status: "finished", format: "ebook" }, server.kind);
+          } else {
+            if (ebook.get(itemId) != null && Math.round(ebook.get(itemId)!) === Math.round(p.percent)) continue;
+            await setReading(v, itemId, { format: "ebook", percent: Math.round(p.percent * 10) / 10, ...(p.page != null ? { page: p.page } : {}) }, server.kind);
+          }
+          updated++;
+        } catch (err) {
+          if (!(err instanceof HTTPException)) throw err; // a linked thing that isn't a book any more: skipped
+        }
+      }
+    }
+    await deps.db.update(readingServerPerson).set({ lastSyncAt: now, lastError: null }).where(and(eq(readingServerPerson.serverId, serverId), eq(readingServerPerson.userId, userId)));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await deps.db
+      .update(readingServerPerson)
+      .set({ lastError: message.slice(0, 300) })
+      .where(and(eq(readingServerPerson.serverId, serverId), eq(readingServerPerson.userId, userId)));
+    if (!(err instanceof ReadingServerError)) throw err;
+  }
+  return { updated };
+}
+
+export function readingProgressJob(deps: Deps, files: FileStore): JobHandler {
+  return async (payload) => {
+    const { serverId, userId } = payload as { serverId?: string; userId?: string };
+    if (serverId && userId) await syncProgress(deps, files, serverId, userId);
+  };
+}
+
+/** People's accounts not read for a few hours, for the hourly timer. */
+export async function progressToSync(db: Deps["db"], now = Date.now()) {
+  const rows = await db.select({ serverId: readingServerPerson.serverId, userId: readingServerPerson.userId, lastSyncAt: readingServerPerson.lastSyncAt }).from(readingServerPerson);
+  return rows.filter((r) => !r.lastSyncAt || now - r.lastSyncAt.getTime() >= SYNC_EVERY_MS - 5 * 60 * 1000).map(({ serverId, userId }) => ({ serverId, userId }));
+}
+
+/** The Reading screen opened: the person's progress read again in the background, if it's been a while. */
+export async function refreshMyProgress(v: Caller, now = Date.now()) {
+  if (!v.deps.jobs || !v.deps.readingServers) return;
+  const mine = await v.db.select().from(readingServerPerson).where(and(eq(readingServerPerson.householdId, v.householdId), eq(readingServerPerson.userId, v.userId)));
+  for (const p of mine) {
+    if (!p.lastSyncAt || now - p.lastSyncAt.getTime() >= FRESH_MS) await v.deps.jobs.enqueue(READING_PROGRESS_JOB, { serverId: p.serverId, userId: v.userId });
+  }
+}
+
+/**
+ * The person marked a book finished (or not started) in Ferret: marked read (or unread) for them on their servers too,
+ * where it's linked and they connected their own account. A server that refuses is noted on their account, not here.
+ */
+export async function markOnServers(v: Caller & { files: FileStore }, itemId: string, read: boolean) {
+  if (!v.deps.readingServers) return;
+  const mine = await v.db.select().from(readingServerPerson).where(and(eq(readingServerPerson.householdId, v.householdId), eq(readingServerPerson.userId, v.userId)));
+  for (const p of mine) {
+    const [server] = await v.db.select().from(readingServer).where(eq(readingServer.id, p.serverId));
+    if (!server) continue;
+    const titles = await linkedOn(v.db, server.id, itemId);
+    if (!titles.length) continue;
+    try {
+      const client = personClient(v.deps.readingServers, server, await personSignIn(v.files, p));
+      for (const t of titles) await client?.markRead({ externalId: t.externalId, seriesExternalId: t.seriesExternalId }, read);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      await v.db.update(readingServerPerson).set({ lastError: message.slice(0, 300) }).where(and(eq(readingServerPerson.serverId, p.serverId), eq(readingServerPerson.userId, p.userId)));
+      if (!(err instanceof ReadingServerError)) throw err;
+    }
+  }
+}

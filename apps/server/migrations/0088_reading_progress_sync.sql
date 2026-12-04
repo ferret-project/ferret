@@ -1,0 +1,1 @@
+ALTER TABLE `reading_source` ADD `series_external_id` text;

@@ -1485,7 +1485,14 @@ export interface ReadingServerSummary {
   lastSyncAt: string | null;
   lastError: string | null;
   createdAt: string;
+  /** It can bring each person's own progress (Kavita), with their own key. */
+  progress: boolean;
+  /** The person asking's own account on it, when they connected one (never their key). */
+  mine: { user: string | null; lastSyncAt: string | null; lastError: string | null } | null;
 }
+
+/** PUT /reading-servers/:id/me: the person's own key there (their progress, "mark read"). */
+export const readingServerMeInput = z.object({ key: z.string().trim().min(1).max(500) });
 
 /** A title on a reading server, as a thing's page or an ISBN scan shows it. */
 export interface ReadingSourceView {

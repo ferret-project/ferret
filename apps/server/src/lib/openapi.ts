@@ -88,6 +88,7 @@ import {
   readingInput,
   readPatch,
   readingServerInput,
+  readingServerMeInput,
 } from "@ferret/shared";
 import { z } from "zod";
 import { BROWSER_EVENTS } from "./analytics";
@@ -197,6 +198,9 @@ export const OPERATIONS: Operation[] = [
   { method: "put", path: "/reading-servers/{id}", tag: "Reading", summary: "Change a reading server's address, name or sign-in (left out: the saved one stays)", auth: "session", body: readingServerInput, writes: true, returns: "ReadingServerSummary & { checked }" },
   { method: "delete", path: "/reading-servers/{id}", status: 204, tag: "Reading", summary: "Disconnect a reading server: its sign-in and titles go; things keep their reading", auth: "session", writes: true },
   { method: "post", path: "/reading-servers/{id}/sync", tag: "Reading", summary: "Read a reading server's catalog now (it's read every few hours anyway)", writes: true, returns: "{ added, linked, server: ReadingServerSummary }" },
+  { method: "put", path: "/reading-servers/{id}/me", tag: "Reading", summary: "Your own account on a reading server (Kavita): your API key there, checked, for your progress and \"mark read\" — never shown again", description: "Each person's own: viewers may, read-only keys can't.", auth: "session", body: readingServerMeInput, returns: "ReadingServerSummary" },
+  { method: "delete", path: "/reading-servers/{id}/me", status: 204, tag: "Reading", summary: "Forget your own key on a reading server; what it brought into your reading stays", description: "Each person's own: viewers may, read-only keys can't.", auth: "session" },
+  { method: "post", path: "/reading-servers/{id}/me/sync", tag: "Reading", summary: "Read your progress on a reading server now (it's read every few hours, and when the Reading screen opens)", description: "Each person's own: viewers may, read-only keys can't.", returns: "{ updated, server: ReadingServerSummary }" },
   { method: "get", path: "/reading-servers/titles", tag: "Reading", summary: "The household's titles on reading servers with this ISBN (`?isbn=`), linked or not — for \"already on Kavita\" on a scan", returns: "{ data: ReadingSourceView[] }" },
   { method: "post", path: "/items/{id}/videos", status: 201, tag: "Items", summary: "Add a how-to video to a thing from a YouTube link (the same video twice is the one already there); GET /items/{id} lists them as `videos`", body: taskVideoInput, writes: true, returns: "TaskVideo" },
   { method: "delete", path: "/items/{id}/videos/{videoId}", tag: "Items", summary: "Remove a how-to video from a thing (`videoId` is the video's own id)", writes: true, returns: "{ ok: true }" },

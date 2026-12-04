@@ -43,6 +43,7 @@ import { amazonCartUrl, youtubeWatchUrl } from "@ferret/shared/utils";
 import { itemVideosOf } from "../lib/videos";
 import { type AuthInfo, createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as reading from "../lib/reading";
+import { markOnServers } from "../lib/reading-servers";
 import { registerPrompts } from "./prompts";
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -718,6 +719,8 @@ function buildServer(v: McpCaller) {
       async ({ itemId, ...input }) =>
         run(async () => {
           const r = await reading.setReading(v, itemId, input);
+          // Finished (or not after all): marked so on their own book servers too (lib/reading-servers.ts).
+          if (input.status === "finished" || input.status === "none") await markOnServers(v, itemId, input.status === "finished").catch(() => {});
           return compact({ status: r.status === "abandoned" ? "didn't finish" : r.status, toRead: r.toRead || undefined, timesRead: r.timesRead || undefined, progress: r.progress.map((p) => compact({ format: p.format, percent: p.percent ?? undefined, page: p.page ?? undefined, seconds: p.seconds ?? undefined })) });
         }),
     );

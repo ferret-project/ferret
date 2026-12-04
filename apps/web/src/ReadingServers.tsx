@@ -108,6 +108,7 @@ function ServerRow({ server: s, canManage, onChange, onChanged }: { server: Read
         {s.signIn.kind === "password" ? ` · ${t`signed in as ${ph({ user: s.signIn.username })}`}` : ""}
       </p>
       {s.lastError && <div className="alert alert-soft alert-warning py-2 text-sm">{s.lastError}</div>}
+      {s.progress && <MyAccount server={s} onChanged={onChanged} />}
       {canManage && (
         <div className="flex flex-wrap justify-end gap-2">
           {confirmOff ? (
@@ -134,6 +135,87 @@ function ServerRow({ server: s, canManage, onChange, onChanged }: { server: Read
               </button>
             </>
           )}
+        </div>
+      )}
+      {error && <div className="alert alert-soft alert-error text-sm">{error.message}</div>}
+    </div>
+  );
+}
+
+/** The person's own account there: their key brings their progress, and "Finished it" marks it read there too. */
+function MyAccount({ server: s, onChanged }: { server: ReadingServerSummary; onChanged: () => void }) {
+  const [adding, setAdding] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
+  const connect = useMutation({ mutationFn: (key: string) => api.connectMyReadingAccount(s.id, key), onSuccess: () => (setAdding(false), onChanged()) });
+  const sync = useMutation({ mutationFn: () => api.syncMyReading(s.id), onSuccess: onChanged });
+  const forget = useMutation({ mutationFn: () => api.forgetMyReadingAccount(s.id), onSuccess: () => (setConfirmOff(false), onChanged()) });
+  const error = connect.error ?? sync.error ?? forget.error;
+  const kind = KIND_LABEL[s.kind];
+  return (
+    <div className="flex flex-col gap-2 border-t border-base-300 pt-2">
+      {s.mine ? (
+        <>
+          <p>
+            {t`Your progress comes from ${ph({ server: s.name })}`}
+            <span className="text-base-content/70">
+              {s.mine.user ? ` · ${t`signed in as ${ph({ user: s.mine.user })}`}` : ""}
+              {s.mine.lastSyncAt ? ` · ${t`last read ${ph({ when: whenText(s.mine.lastSyncAt) ?? "" })}`}` : ""}
+            </span>
+          </p>
+          {s.mine.lastError && <div className="alert alert-soft alert-warning py-2 text-sm">{s.mine.lastError}</div>}
+          <div className="flex flex-wrap justify-end gap-2">
+            {confirmOff ? (
+              <>
+                <span className="self-center"><Trans>Forget your key? What it brought into your reading stays.</Trans></span>
+                <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(false)}>
+                  <Trans>Keep</Trans>
+                </button>
+                <button type="button" className="btn btn-error btn-soft btn-sm" disabled={forget.isPending} onClick={() => forget.mutate()}>
+                  <Trans>Forget it</Trans>
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(true)}>
+                  <Trans>Forget my key…</Trans>
+                </button>
+                <button type="button" className="btn btn-soft btn-sm" disabled={sync.isPending} onClick={() => sync.mutate()}>
+                  {sync.isPending && <span className="loading loading-spinner loading-xs" />}
+                  <Trans>Read my progress now</Trans>
+                </button>
+              </>
+            )}
+          </div>
+        </>
+      ) : adding ? (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const key = String(new FormData(e.currentTarget).get("key") ?? "").trim();
+            if (key) connect.mutate(key);
+          }}
+        >
+          <div className="min-w-0 flex-1 basis-56">
+            <label className="label-text" htmlFor={`my-key-${s.id}`}>
+              {t`Your own ${ph({ server: kind })} API key`}
+            </label>
+            <input id={`my-key-${s.id}`} name="key" type="password" autoComplete="off" className="input" required />
+          </div>
+          <button type="button" className="btn btn-text" onClick={() => setAdding(false)}>
+            <Trans>Cancel</Trans>
+          </button>
+          <button className="btn btn-primary" disabled={connect.isPending}>
+            {connect.isPending && <span className="loading loading-spinner loading-sm" />}
+            <Trans>Connect</Trans>
+          </button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-base-content/70">{t`Your own ${ph({ server: kind })} account brings your progress into your reading, and Finished it marks it read there too.`}</p>
+          <button type="button" className="btn btn-soft btn-sm" onClick={() => setAdding(true)}>
+            <Trans>Connect your account…</Trans>
+          </button>
         </div>
       )}
       {error && <div className="alert alert-soft alert-error text-sm">{error.message}</div>}

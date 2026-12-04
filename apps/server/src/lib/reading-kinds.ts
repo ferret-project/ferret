@@ -26,6 +26,8 @@ export interface SignIn {
 /** A title as a server lists it. */
 export interface SourceIn {
   externalId: string;
+  /** Its series' id, where the server reads and marks by series (Kavita). */
+  seriesExternalId?: string | null;
   format: "ebook" | "comic" | "audio" | "pdf";
   title: string;
   authors: string[];
@@ -255,6 +257,7 @@ function kavita(t: Talker): KindClient {
             const own = str(c.titleName) || str(c.title);
             sources.push({
               externalId: String(c.id),
+              seriesExternalId: String(s.id),
               format,
               // A numbered issue or volume is the series' "#n"; a loose book is the series itself.
               title: n === null ? s.name : own && own !== String(n) && own !== s.name ? own : `${s.name} #${n}`,
@@ -397,6 +400,70 @@ function opds(t: Talker, start: string): KindClient {
       return { sources, next: next ? resolve(next, href) : null };
     },
   };
+}
+
+// ── A person's own account: progress and "mark read" ──────────────────────
+
+/** Where a person is in one title on the server. */
+export interface ServerProgress {
+  percent: number;
+  page: number | null;
+  /** The server says they've finished it. */
+  finished: boolean;
+}
+
+export interface PersonClient {
+  /** Their user name there: the check that the key works. */
+  whoAmI(): Promise<string>;
+  /** Their progress in these titles (by `externalId`); titles they haven't opened are left out. */
+  progress(titles: { externalId: string; seriesExternalId: string | null }[]): Promise<Map<string, ServerProgress>>;
+  /** Marks a title read (or unread) for them there. */
+  markRead(title: { externalId: string; seriesExternalId: string | null }, read: boolean): Promise<void>;
+}
+
+/** Servers whose progress Ferret reads for each person (with their own key). */
+export const PROGRESS_KINDS: ReadingServerKind[] = ["kavita"];
+
+function kavitaPerson(t: Talker): PersonClient {
+  return {
+    async whoAmI() {
+      const { data } = await t.json<{ username?: string }>("api/Account");
+      return str(data.username) || t.unlike();
+    },
+    async progress(titles) {
+      const out = new Map<string, ServerProgress>();
+      const wanted = new Set(titles.map((x) => x.externalId));
+      // One call per series: its volumes' chapters carry this person's pages read.
+      for (const seriesId of new Set(titles.flatMap((x) => (x.seriesExternalId ? [x.seriesExternalId] : [])))) {
+        const { data: volumes } = await t.json<(KavitaVolume & { chapters?: (KavitaChapter & { pagesRead?: number; pages?: number })[] })[]>(`api/Series/volumes?seriesId=${encodeURIComponent(seriesId)}`);
+        for (const v of Array.isArray(volumes) ? volumes : []) {
+          for (const c of v.chapters ?? []) {
+            if (!wanted.has(String(c.id))) continue;
+            const read = num(c.pagesRead) ?? 0;
+            const pages = num(c.pages) ?? 0;
+            if (read <= 0 || pages <= 0) continue;
+            out.set(String(c.id), { percent: Math.min(100, (read / pages) * 100), page: read, finished: read >= pages });
+          }
+        }
+      }
+      return out;
+    },
+    async markRead(title, read) {
+      if (!title.seriesExternalId) return;
+      await t.call(read ? "api/Reader/mark-multiple-read" : "api/Reader/mark-multiple-unread", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seriesId: Number(title.seriesExternalId), volumeIds: [], chapterIds: [Number(title.externalId)] }),
+      });
+    },
+  };
+}
+
+/** A person's own account on a household's server, signed in with their key; null for kinds with no progress yet. */
+export function personClient(transport: ReadingServers, server: ReadingServerTarget & { kind: ReadingServerKind }, signIn: SignIn): PersonClient | null {
+  const target = { url: server.url, allowLocal: server.allowLocal };
+  if (server.kind === "kavita") return kavitaPerson(new Talker(transport, target, "kavita", { "x-api-key": signIn.key ?? "" }));
+  return null;
 }
 
 /** The client for a household's server of this kind, signed in. */

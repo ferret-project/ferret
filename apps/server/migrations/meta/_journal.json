@@ -617,6 +617,13 @@
       "when": 1796357054238,
       "tag": "0087_reading_servers",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "6",
+      "when": 1796358067407,
+      "tag": "0088_reading_progress_sync",
+      "breakpoints": true
     }
   ]
 }

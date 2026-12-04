@@ -28,7 +28,7 @@ import { refreshFullText } from "../src/lib/fulltext";
 import { PRODUCT_JOB, productLookupJob } from "../src/lib/products";
 import { DownloadError } from "../src/ports";
 import { PAPERLESS_SYNC_JOB, paperlessSyncJob } from "../src/lib/paperless";
-import { READING_SYNC_JOB, readingSyncJob } from "../src/lib/reading-servers";
+import { READING_PROGRESS_JOB, READING_SYNC_JOB, readingProgressJob, readingSyncJob } from "../src/lib/reading-servers";
 import { WEBHOOK_JOB, WEBHOOK_STATES_JOB, deliverWebhookJob, webhookStatesJob } from "../src/lib/webhooks";
 import type { TlsSettings,
   BackupElsewhere, HostingUsage, PdfPages, ProductQuota, DocumentLimits } from "../src/ports";
@@ -424,7 +424,10 @@ export async function setup(
   }
 
   if (opts.paperless) jobs.register({ [PAPERLESS_SYNC_JOB]: paperlessSyncJob({ ...full, paperless: opts.paperless }, files) });
-  if (opts.readingServers) jobs.register({ [READING_SYNC_JOB]: readingSyncJob({ ...full, readingServers: opts.readingServers }, files) });
+  if (opts.readingServers) {
+    jobs.register({ [READING_SYNC_JOB]: readingSyncJob({ ...full, readingServers: opts.readingServers }, files) });
+    jobs.register({ [READING_PROGRESS_JOB]: readingProgressJob({ ...full, readingServers: opts.readingServers }, files) });
+  }
   if (opts.exchangeRates) jobs.register({ [EXCHANGE_RATES_JOB]: exchangeRatesJob(full) });
   if (opts.support) jobs.register({ [SUPPORT_REFRESH_JOB]: supportRefreshJob(full) });
   if (opts.stolenBikes) jobs.register({ [BIKE_JOB]: bikeJob({ db, stolenBikes: opts.stolenBikes }) });

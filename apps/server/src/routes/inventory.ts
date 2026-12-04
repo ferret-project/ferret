@@ -3,7 +3,7 @@
  * which the MCP tools call too, so the app and Claude always agree.
  * Accepts a session cookie or an API key (see lib/context.ts).
  */
-import { itemReadingSources, linkSource, refuseSource } from "../lib/reading-servers";
+import { itemReadingSources, linkSource, markOnServers, refreshMyProgress, refuseSource } from "../lib/reading-servers";
 import { recentlyViewed, recordView } from "../lib/recently-viewed";
 import { getDashboardLayout, setDashboardLayout } from "../lib/dashboard-layout";
 import { musicLookupsOn } from "../lib/products";
@@ -293,9 +293,19 @@ inventory.post("/kits/:id/pack", requireWriter, async (c) => c.json(await packKi
 inventory.post("/kits/:id/unpack", requireWriter, async (c) => c.json(await unpackKit(callerOf(c), c.req.param("id"), await body(c.req.raw, kitUnpackInput))));
 inventory.post("/kits/:id/checked", requireWriter, async (c) => c.json(await kitChecked(callerOf(c), c.req.param("id"), await body(c.req.raw, kitCheckedInput))));
 // ── Reading (lib/reading.ts): each person's own — viewers too, read-only keys not ────────────────────────────
-inventory.get("/reading", async (c) => c.json(await readingShelves(callerOf(c))));
+inventory.get("/reading", async (c) => {
+  // The person's progress on their own book servers, read again in the background if it's been a while.
+  await refreshMyProgress(callerOf(c)).catch(() => {});
+  return c.json(await readingShelves(callerOf(c)));
+});
 inventory.get("/items/:id/reading", async (c) => c.json(await getReading(callerOf(c), c.req.param("id"))));
-inventory.put("/items/:id/reading", requireOwnWriter, async (c) => c.json(await setReading(callerOf(c), c.req.param("id"), await body(c.req.raw, readingInput))));
+inventory.put("/items/:id/reading", requireOwnWriter, async (c) => {
+  const input = await body(c.req.raw, readingInput);
+  const result = await setReading(callerOf(c), c.req.param("id"), input);
+  // Finished (or not after all): marked so on the person's own book servers too (lib/reading-servers.ts).
+  if (input.status === "finished" || input.status === "none") await markOnServers({ ...callerOf(c), files: c.var.files }, c.req.param("id"), input.status === "finished").catch(() => {});
+  return c.json(result);
+});
 inventory.patch("/items/:id/reads/:readId", requireOwnWriter, async (c) =>
   c.json(await editRead(callerOf(c), c.req.param("id"), c.req.param("readId"), await body(c.req.raw, readPatch))),
 );

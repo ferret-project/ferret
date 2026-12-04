@@ -279,3 +279,69 @@ describe("connecting a server and syncing its catalog", () => {
     expect(((await (await send(ann, "GET", "/api/v1/reading-servers")).json()) as { data: unknown[] }).data).toEqual([]);
   });
 });
+
+describe("each person's own Kavita: progress and mark read", () => {
+  async function kavitaHousehold() {
+    const catalog = recorded("kavita-0.9.1.4");
+    const person = recorded("kavita-0.9.1.4-person");
+    // The household's key reads the catalog; Ann's own key reads her progress (her answers first).
+    const replay = new Replay([...person, ...catalog], (m, h) => {
+      if (h["x-api-key"] === "anns-key") return m.find((r) => person.includes(r) && r.status < 400) ?? m.find((r) => r.status < 400);
+      if (h["x-api-key"] === "house-key") return m.find((r) => catalog.includes(r) && r.status < 400) ?? m.find((r) => r.status < 400);
+      return m.find((r) => r.status >= 400) ?? (m[0] ? { ...m[0], status: 401, body: "" } : undefined);
+    });
+    const env = await setup({ readingServers: replay });
+    const ann = await env.user("ann");
+    const dracula = await ann.addItem({ name: "Dracula", brand: "Bram Stoker", barcode: "9780141439846" });
+    const frank = await ann.addItem({ name: "Frankenstein", brand: "Mary Shelley", barcode: "9780141439471" });
+    const server = (await (await send(ann, "POST", "/api/v1/reading-servers", { kind: "kavita", url: "http://books.example", key: "house-key" })).json()) as { id: string };
+    await env.jobs.drain();
+    return { ...env, replay, ann, dracula, frank, server };
+  }
+  const send = (u: TestUser, method: string, path: string, body?: unknown) => u.as(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+
+  it("connects a person's own key, and brings their progress into their reading", async () => {
+    const { ann, jobs, dracula, frank, server } = await kavitaHousehold();
+    const wrong = await send(ann, "PUT", `/api/v1/reading-servers/${server.id}/me`, { key: "nope" });
+    expect(wrong.status).toBe(400);
+    const me = await send(ann, "PUT", `/api/v1/reading-servers/${server.id}/me`, { key: "anns-key" });
+    expect(await me.json()).toMatchObject({ progress: true, mine: { user: "admin" } });
+    await jobs.drain();
+    // Dracula: 10 of 33 pages on Kavita.
+    const reading = (await (await send(ann, "GET", `/api/v1/items/${dracula.id}/reading`)).json()) as { status: string; progress: { format: string; percent: number; page: number; source: string }[] };
+    expect(reading.status).toBe("reading");
+    expect(reading.progress).toEqual([expect.objectContaining({ format: "ebook", page: 10, source: "kavita" })]);
+    expect(reading.progress[0]!.percent).toBeCloseTo(30.3, 1);
+    // Frankenstein: not opened there, nothing here.
+    expect(((await (await send(ann, "GET", `/api/v1/items/${frank.id}/reading`)).json()) as { status: string }).status).toBe("none");
+    // Read again: the same progress changes nothing (no second read).
+    await send(ann, "POST", `/api/v1/reading-servers/${server.id}/me/sync`);
+    const again = (await (await send(ann, "GET", `/api/v1/items/${dracula.id}/reading`)).json()) as { reads: unknown[] };
+    expect(again.reads).toHaveLength(1);
+    // Never shown: the key.
+    expect(JSON.stringify(await (await send(ann, "GET", "/api/v1/reading-servers")).json())).not.toContain("anns-key");
+  });
+
+  it("finishing a book in Ferret marks it read on Kavita; not reading it after all marks it unread", async () => {
+    const { ann, jobs, frank, server, replay } = await kavitaHousehold();
+    await send(ann, "PUT", `/api/v1/reading-servers/${server.id}/me`, { key: "anns-key" });
+    await jobs.drain();
+    replay.calls.length = 0;
+    await send(ann, "PUT", `/api/v1/items/${frank.id}/reading`, { status: "finished" });
+    expect(replay.calls).toContainEqual(expect.objectContaining({ path: "api/Reader/mark-multiple-read", headers: expect.objectContaining({ "x-api-key": "anns-key" }) }));
+    await send(ann, "PUT", `/api/v1/items/${frank.id}/reading`, { status: "none" });
+    expect(replay.calls.map((c) => c.path)).toContain("api/Reader/mark-multiple-unread");
+  });
+
+  it("someone without their own key marks nothing there; forgetting the key keeps their reading", async () => {
+    const { ann, jobs, dracula, frank, server, replay } = await kavitaHousehold();
+    replay.calls.length = 0;
+    await send(ann, "PUT", `/api/v1/items/${frank.id}/reading`, { status: "finished" });
+    expect(replay.calls).toEqual([]);
+    await send(ann, "PUT", `/api/v1/reading-servers/${server.id}/me`, { key: "anns-key" });
+    await jobs.drain();
+    expect((await send(ann, "DELETE", `/api/v1/reading-servers/${server.id}/me`)).status).toBe(204);
+    expect(((await (await send(ann, "GET", "/api/v1/reading-servers")).json()) as { data: { mine: unknown }[] }).data[0]!.mine).toBeNull();
+    expect(((await (await send(ann, "GET", `/api/v1/items/${dracula.id}/reading`)).json()) as { status: string }).status).toBe("reading");
+  });
+});
