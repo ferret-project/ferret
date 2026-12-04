@@ -25,7 +25,7 @@ import { DOCUMENT_JOB, PHOTO_JOB, analyzeAttachment } from "../src/jobs/analyze"
 import { BACKFILL_JOB, INDEX_JOB, backfillIndex, indexItem } from "../src/jobs/index-item";
 import { BACKUP_JOB, backupJob } from "../src/lib/backup";
 import { refreshFullText } from "../src/lib/fulltext";
-import { PRODUCT_JOB, productLookupJob } from "../src/lib/products";
+import { PRODUCT_JOB, PRODUCT_PHOTOS_JOB, productLookupJob, productPhotosJob } from "../src/lib/products";
 import { DownloadError } from "../src/ports";
 import { PAPERLESS_SYNC_JOB, paperlessSyncJob } from "../src/lib/paperless";
 import { READING_PROGRESS_JOB, READING_SYNC_JOB, readingProgressJob, readingSyncJob } from "../src/lib/reading-servers";
@@ -439,6 +439,7 @@ export async function setup(
   if (opts.collectibles) jobs.register({ [COLLECTIBLE_READ_JOB]: collectibleReadJob({ ...full, files, filesKey: config.FILES_KEY }), [PRICES_JOB]: pricesJob({ ...full, filesKey: config.FILES_KEY }) });
   if (opts.cards) jobs.register({ [CARD_READ_JOB]: cardReadJob({ ...full, files }), [CARD_VALUES_JOB]: cardValuesJob(full) });
   if (products || opts.books || opts.openFacts) jobs.register({ [PRODUCT_JOB]: productLookupJob({ db, products, books: opts.books, googleBooks: opts.googleBooks, hardcover: opts.hardcover, openFacts: opts.openFacts }) });
+  if (downloader) jobs.register({ [PRODUCT_PHOTOS_JOB]: productPhotosJob({ db, downloader }, files) });
   if (opts.webhooks) {
     jobs.register({
       [WEBHOOK_JOB]: deliverWebhookJob({ db, webhooks: opts.webhooks, files, appUrl: appConfig.PUBLIC_URL }),

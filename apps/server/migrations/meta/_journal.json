@@ -631,6 +631,13 @@
       "when": 1796359064650,
       "tag": "0089_collection_series",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "6",
+      "when": 1796363892553,
+      "tag": "0090_product_photo_source",
+      "breakpoints": true
     }
   ]
 }

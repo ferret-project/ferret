@@ -4,7 +4,7 @@
  * photo grid from "Gallery 1"; behaviour is plain React (no FlyonUI JS plugins).
  */
 import { ListingButton } from "./Listing";
-import { amazonSearchUrl, today } from "@ferret/shared/utils";
+import { amazonSearchUrl, isBookThing, today } from "@ferret/shared/utils";
 import { AwayBanner, MissingBanner, SeenLine } from "./Tracking";
 import { LifespanLine } from "./Replacements";
 import { ItemRepairs, OwnershipCard, ReplacedLine } from "./Repairs";
@@ -45,7 +45,7 @@ import { FileIcon, formatSize } from "./Files";
 import { AiFilledCard } from "./AiFill";
 import { ReplacementCard } from "./Replacement";
 import { ClaimDialog } from "./Claims";
-import { ProductSuggestions, VehicleSuggestions } from "./Product";
+import { ProductBringBack, ProductSuggestions, VehicleSuggestions } from "./Product";
 import { CardDetails } from "./Cards";
 import { CollectibleDetails } from "./Collectibles";
 import { EnergyCard } from "./Energy";
@@ -504,6 +504,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       {canEdit && <VehicleSuggestions item={item.data} householdId={householdId} />}
       {/* A book (ISBN or a book/comic): the person's own reading — viewers keep theirs too. */}
       <ReadingCard item={item.data} householdId={householdId} canEdit={canEdit} />
+      {canEdit && !item.data.card && !item.data.collectible && <ProductBringBack item={item.data} householdId={householdId} />}
       <FuelEconomyCard item={item.data} canEdit={canEdit} />
       {canEdit && attachments.data && (
         <Suggestions
@@ -600,7 +601,8 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
                     src={api.thumbnailUrl(p.id)}
                     alt={p.analysis?.description || `${item.data.name} — ${p.filename}`}
                     loading="lazy"
-                    className="rounded-box bg-base-300 aspect-square h-full w-full object-cover"
+                    // A book's cover shows whole (it's tall); other photos fill the square.
+                    className={`rounded-box bg-base-300 aspect-square h-full w-full ${isBookThing(item.data) ? "object-contain p-1" : "object-cover"}`}
                   />
                 </button>
                 {canEdit && (

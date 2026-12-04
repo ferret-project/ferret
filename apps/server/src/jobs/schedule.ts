@@ -15,7 +15,7 @@ import type { FileStore } from "../lib/files";
 import { ensureFullText, refreshFullText } from "../lib/fulltext";
 import { MAGIC_LINK_JOB, magicLinkJob } from "../lib/magic-link";
 import { RESET_JOB, passwordResetJob } from "../lib/password-reset";
-import { PRODUCT_JOB, productLookupJob } from "../lib/products";
+import { PRODUCT_JOB, PRODUCT_PHOTOS_JOB, productLookupJob, productPhotosJob } from "../lib/products";
 import { aboutServer, alertServiceErrors, recordServiceError } from "../lib/service-errors";
 import type { Deps, JobHandler, Jobs } from "../ports";
 import { DOCUMENT_JOB, PHOTO_JOB, analyzeAttachment } from "./analyze";
@@ -156,6 +156,7 @@ export function jobSchedule({
     handlers[PDF_BACKFILL_JOB] = pdfThumbnailBackfill({ db, jobs });
   }
   if (deps.products || deps.books || deps.openFacts) handlers[PRODUCT_JOB] = productLookupJob(deps);
+  if (deps.downloader) handlers[PRODUCT_PHOTOS_JOB] = productPhotosJob(deps, files);
   // The AI helpers that read words (lib/text-ai.ts).
   if (deps.chat ?? deps.ai) {
     handlers[IMPORT_TRIAGE_JOB] = importTriageJob(deps);

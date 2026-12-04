@@ -22,7 +22,7 @@ import { hardcoverConnected } from "./hardcover";
 import { type BarcodeLookupStatus, type BarcodeMatch, type BookLookupStatus, type ItemProduct, type MusicLookupStatus, type OpenFactsStatus, uploadTypes } from "@ferret/shared";
 import { and, count, eq, isNotNull, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { barcodeProduct, householdBarcode, item, serverSetting } from "../db/schema";
+import { attachment, barcodeProduct, householdBarcode, item, serverSetting } from "../db/schema";
 import { type Db, type Deps, DownloadError, type JobHandler, type ProductLookup } from "../ports";
 import { addAttachment } from "./attachments";
 import { allow, recordUsage } from "./plan";
@@ -34,6 +34,8 @@ import { inList } from "./sql";
 import { isPairingPayload } from "@ferret/shared/utils";
 
 export const PRODUCT_JOB = "product.lookup";
+/** Finds which of a product's images a thing's older photos are (added before their address was kept). */
+export const PRODUCT_PHOTOS_JOB = "product.photos.match";
 /** A code the database didn't know is asked about again after this long. */
 const RETRY_UNKNOWN_MS = 30 * 86_400_000;
 /** What "Add from photos" calls a thing before anyone names it — not worth remembering. */
@@ -363,7 +365,25 @@ export async function itemProduct(v: Caller, itemId: string): Promise<ItemProduc
   const sources = await sourcesFor({ db: v.db, products: v.deps.products, books: v.deps.books, openFacts: v.deps.openFacts, googleBooks: v.deps.googleBooks, hardcover: v.deps.hardcover }, barcode);
   if (!sources[0]) return { status: "off" };
   const row = await entry(v.db, barcode);
-  if (row?.external) return { status: it.productDismissedFor === barcode ? "dismissed" : "found", product: row.external };
+  if (row?.external) {
+    const images = row.external.images;
+    const added = images.length
+      ? (
+          await v.db
+            .select({ url: attachment.sourceUrl })
+            .from(attachment)
+            .where(and(eq(attachment.householdId, v.householdId), eq(attachment.itemId, it.id), eq(attachment.kind, "photo"), isNotNull(attachment.sourceUrl), isNull(attachment.deletedAt)))
+        )
+          .map((a) => a.url!)
+          .filter((url) => images.includes(url))
+      : [];
+    // Photos added from this card before their address was kept: matched once in the background (lib below).
+    if (images.length && v.deps.jobs && v.deps.downloader) {
+      const older = await unmatchedProductPhotos(v.db, v.householdId, it.id, row.external.title);
+      if (older.length) await v.deps.jobs.enqueue(PRODUCT_PHOTOS_JOB, { householdId: v.householdId, itemId: it.id });
+    }
+    return { status: it.productDismissedFor === barcode ? "dismissed" : "found", product: row.external, ...(added.length ? { added } : {}) };
+  }
   if (worthAsking(row, sources[0])) {
     await queueProductLookup(v, barcode); // e.g. a barcode saved before lookups were turned on
     return { status: "pending" };
@@ -371,10 +391,10 @@ export async function itemProduct(v: Caller, itemId: string): Promise<ItemProduc
   return { status: "none" };
 }
 
-/** Hide an item's product suggestions (until its barcode changes). */
-export async function dismissProduct(v: Caller, itemId: string) {
+/** Hide an item's product suggestions (until its barcode changes), or show them again (`hide` false). */
+export async function dismissProduct(v: Caller, itemId: string, hide = true) {
   const it = await getItem(v, itemId);
-  await v.db.update(item).set({ productDismissedFor: productCode(it.barcode) }).where(and(eq(item.id, it.id), itemScope(v, { gone: "include" })));
+  await v.db.update(item).set({ productDismissedFor: hide ? productCode(it.barcode) : null }).where(and(eq(item.id, it.id), itemScope(v, { gone: "include" })));
 }
 
 /**
@@ -402,5 +422,79 @@ export async function useProductPhoto(v: Caller, files: FileStore, itemId: strin
       if (err instanceof DownloadError) throw new HTTPException(502, { message: `Couldn't fetch that photo — try another (${err.message})` });
       throw err;
     });
-  return addAttachment(v, files, it.id, { bytes: got.bytes, filename: `${(product?.title ?? "product").slice(0, 60)}.jpg`, kind: "photo" });
+  // Tapped twice (or added another way before): one copy is enough. Same size first, then the bytes themselves.
+  const sameSize = await v.db
+    .select({ id: attachment.id, blobKey: attachment.blobKey })
+    .from(attachment)
+    .where(and(eq(attachment.householdId, v.householdId), eq(attachment.itemId, it.id), eq(attachment.kind, "photo"), eq(attachment.size, got.bytes.length), isNull(attachment.deletedAt)));
+  for (const f of sameSize) {
+    const bytes = await files.get(v.householdId, f.blobKey).catch(() => null);
+    if (bytes && sameBytes(bytes, got.bytes)) {
+      // Remembered from now on (a photo added before addresses were kept), so the card shows it as added.
+      await v.db.update(attachment).set({ sourceUrl: url }).where(eq(attachment.id, f.id));
+      throw new HTTPException(409, { message: "That one is already one of its photos" });
+    }
+  }
+  const added = await addAttachment(v, files, it.id, { bytes: got.bytes, filename: `${(product?.title ?? "product").slice(0, 60)}.jpg`, kind: "photo" });
+  await v.db.update(attachment).set({ sourceUrl: url }).where(eq(attachment.id, added.id));
+  return added;
+}
+
+/** A thing's photos that came from the barcode card (named after the product) with no address kept yet. */
+async function unmatchedProductPhotos(db: Db, householdId: string, itemId: string, title: string | undefined) {
+  return db
+    .select({ id: attachment.id, blobKey: attachment.blobKey, size: attachment.size })
+    .from(attachment)
+    .where(
+      and(
+        eq(attachment.householdId, householdId),
+        eq(attachment.itemId, itemId),
+        eq(attachment.kind, "photo"),
+        eq(attachment.filename, `${(title ?? "product").slice(0, 60)}.jpg`),
+        isNull(attachment.sourceUrl),
+        isNull(attachment.deletedAt),
+      ),
+    );
+}
+
+/**
+ * Background job: which of the product's images are a thing's older photos from the barcode card — each image is
+ * downloaded once (the guarded downloader) and compared byte for byte. A match keeps its address, anything else is
+ * marked checked (""), so it's asked once per photo.
+ */
+export function productPhotosJob(deps: Pick<Deps, "db" | "downloader">, files: FileStore): JobHandler {
+  return async (payload) => {
+    const { householdId, itemId } = payload as { householdId: string; itemId: string };
+    if (!deps.downloader) return;
+    const [it] = await deps.db.select({ barcode: item.barcode }).from(item).where(and(eq(item.id, itemId), eq(item.householdId, householdId)));
+    const barcode = productCode(it?.barcode);
+    const product = barcode ? (await entry(deps.db, barcode))?.external : undefined;
+    if (!product?.images.length) return;
+    const older = await unmatchedProductPhotos(deps.db, householdId, itemId, product.title);
+    if (!older.length) return;
+    const left = new Map(older.map((o) => [o.id, o]));
+    for (const url of product.images.slice(0, 8)) {
+      if (!left.size) break;
+      if (!url.startsWith("https://")) continue;
+      const got = await deps.downloader
+        .get(url, { maxBytes: 8 * 1024 * 1024, contentTypes: uploadTypes.photo, accepts: (head) => uploadTypes.photo.includes(sniffContentType(head) ?? "") })
+        .catch(() => null);
+      if (!got) continue;
+      for (const o of left.values()) {
+        if (o.size !== got.bytes.length) continue;
+        const bytes = await files.get(householdId, o.blobKey).catch(() => null);
+        if (bytes && sameBytes(bytes, got.bytes)) {
+          await deps.db.update(attachment).set({ sourceUrl: url }).where(eq(attachment.id, o.id));
+          left.delete(o.id);
+        }
+      }
+    }
+    for (const id of left.keys()) await deps.db.update(attachment).set({ sourceUrl: "" }).where(eq(attachment.id, id));
+  };
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }

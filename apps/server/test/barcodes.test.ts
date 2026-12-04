@@ -3,6 +3,7 @@ import type { AttentionItem, BarcodeLookupStatus, BarcodeMatch, ItemListing, Ite
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UpcItemDb } from "../src/adapters/local/upcitemdb";
 import { FakeDownloader, FakeProducts, photo, setup } from "./helpers";
+import { attachment } from "../src/db/schema";
 
 type User = Awaited<ReturnType<Awaited<ReturnType<typeof setup>>["user"]>>;
 const json = async <T>(res: Response | Promise<Response>) => (await (await res).json()) as T;
@@ -65,7 +66,7 @@ describe("product suggestions on an item", () => {
   it("are looked up in the background, offered, dismissable, and a photo can be used", async () => {
     const products = new FakeProducts({ "0050000000017": MIXER });
     const downloader = new FakeDownloader();
-    const { user, jobs } = await setup({ products, downloader });
+    const { user, jobs, db } = await setup({ products, downloader });
     const ann = await user("ann");
     const mixer = await ann.addItem({ name: "Mixer", barcode: "050000000017" });
 
@@ -81,10 +82,23 @@ describe("product suggestions on an item", () => {
     expect(attached.status).toBe(502); // not on "the web" yet
     downloader.files.set("https://images.example/mixer.jpg", await photo());
     expect((await send(ann, "POST", `/api/v1/items/${mixer.id}/product/photo`, { index: 0 })).status).toBe(201);
+    // Tapped again: already one of its photos, not a second copy.
+    expect((await send(ann, "POST", `/api/v1/items/${mixer.id}/product/photo`, { index: 0 })).status).toBe(409);
+    expect((await json<{ data: unknown[] }>(ann.as(`/api/v1/items/${mixer.id}/attachments`))).data).toHaveLength(1);
+    // The card knows it's added…
+    expect((await json<ItemProduct>(ann.as(`/api/v1/items/${mixer.id}/product`))).added).toEqual(["https://images.example/mixer.jpg"]);
+    // …and a photo from before addresses were kept is matched once in the background.
+    await db.update(attachment).set({ sourceUrl: null });
+    expect((await json<ItemProduct>(ann.as(`/api/v1/items/${mixer.id}/product`))).added).toBeUndefined();
+    await jobs.drain();
+    expect((await json<ItemProduct>(ann.as(`/api/v1/items/${mixer.id}/product`))).added).toEqual(["https://images.example/mixer.jpg"]);
     expect((await send(ann, "POST", `/api/v1/items/${mixer.id}/product/photo`, { index: 5 })).status).toBe(404);
 
     await send(ann, "POST", `/api/v1/items/${mixer.id}/product/dismiss`);
     expect((await json<ItemProduct>(ann.as(`/api/v1/items/${mixer.id}/product`))).status).toBe("dismissed");
+    // …and back again.
+    expect((await send(ann, "DELETE", `/api/v1/items/${mixer.id}/product/dismiss`)).status).toBe(204);
+    expect((await json<ItemProduct>(ann.as(`/api/v1/items/${mixer.id}/product`))).status).toBe("found");
   });
 
   it("are off without a product database", async () => {

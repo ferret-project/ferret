@@ -493,6 +493,7 @@ export const api = {
   useProductPhoto: (itemId: string, index: number) =>
     request<Attachment>(`/items/${itemId}/product/photo`, { method: "POST", body: JSON.stringify({ index }) }),
   dismissProduct: (itemId: string) => request<void>(`/items/${itemId}/product/dismiss`, { method: "POST" }),
+  undismissProduct: (itemId: string) => request<void>(`/items/${itemId}/product/dismiss`, { method: "DELETE" }),
   exportItems: (propertyId?: string) =>
     request<{ data: ExportRow[] }>(`/export/items.json${propertyId ? `?propertyId=${encodeURIComponent(propertyId)}` : ""}`),
   /** Same-origin, so the download carries the session cookie. */

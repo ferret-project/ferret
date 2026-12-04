@@ -41,3 +41,8 @@ barcodes.post("/items/:id/product/dismiss", requireWriter, async (c) => {
   await svc.dismissProduct(callerOf(c), c.req.param("id"));
   return c.body(null, 204);
 });
+
+barcodes.delete("/items/:id/product/dismiss", requireWriter, async (c) => {
+  await svc.dismissProduct(callerOf(c), c.req.param("id"), false);
+  return c.body(null, 204);
+});

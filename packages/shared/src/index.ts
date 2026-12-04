@@ -1722,6 +1722,8 @@ export interface ItemProduct {
   /** off: no product database configured; none: nothing known about this barcode (or no barcode). */
   status: "off" | "none" | "pending" | "found" | "dismissed";
   product?: ProductInfo;
+  /** The product's images already among the thing's photos (by address). */
+  added?: string[];
 }
 
 // ── QR labels (boxes, shelves) ─────────────────────────────────────────────

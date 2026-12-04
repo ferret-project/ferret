@@ -405,6 +405,8 @@ export const attachment = sqliteTable(
     contentType: text("content_type").notNull(),
     size: integer("size").notNull(), // plaintext bytes
     blobKey: text("blob_key").notNull(),
+    /** Where it was downloaded from, for a product's photo or cover (lib/products.ts): so the card shows it's added. */
+    sourceUrl: text("source_url"),
     /** Encrypted WebP thumbnail, when one could be made. */
     thumbnailKey: text("thumbnail_key"),
     /** Vision-model analysis: null (not analysed) | "pending" | "done" | "failed". */

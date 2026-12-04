@@ -1,0 +1,1 @@
+ALTER TABLE `attachment` ADD `source_url` text;

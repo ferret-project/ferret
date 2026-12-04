@@ -262,6 +262,7 @@ export const OPERATIONS: Operation[] = [
     returns: "Attachment",
   },
   { method: "post", path: "/items/{id}/product/dismiss", tag: "Items", summary: "Hide an item's product suggestions", writes: true, status: 204 },
+  { method: "delete", path: "/items/{id}/product/dismiss", tag: "Items", summary: "Show an item's hidden product suggestions again", writes: true, status: 204 },
 
   // ── Photos and documents ───────────────────────────────────────────────────
   { method: "get", path: "/items/{id}/attachments", tag: "Photos & documents", summary: "An item's photos and documents", returns: "{ data: Attachment[] }" },
