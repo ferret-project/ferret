@@ -24,7 +24,7 @@ export class NodeReadingServers implements ReadingServers {
 
   request(
     target: ReadingServerTarget,
-    req: { method: "GET" | "POST"; path: string; headers?: Record<string, string>; body?: string; maxBytes?: number },
+    req: { method: "GET" | "POST" | "PATCH"; path: string; headers?: Record<string, string>; body?: string; maxBytes?: number },
   ): Promise<ReadingServerAnswer> {
     let base: URL;
     try {

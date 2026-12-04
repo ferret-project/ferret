@@ -345,3 +345,69 @@ describe("each person's own Kavita: progress and mark read", () => {
     expect(((await (await send(ann, "GET", `/api/v1/items/${dracula.id}/reading`)).json()) as { status: string }).status).toBe("reading");
   });
 });
+
+describe("Audiobookshelf", () => {
+  async function absHousehold() {
+    const catalog = recorded("audiobookshelf-2.38.0");
+    const person = recorded("audiobookshelf-2.38.0-person");
+    const replay = new Replay([...person, ...catalog], (m, h) => {
+      const auth = h.Authorization ?? "";
+      if (auth === "Bearer anns-key") return m.find((r) => person.includes(r) && r.status < 400) ?? m.find((r) => r.status < 400);
+      if (auth === "Bearer house-key") return m.find((r) => catalog.includes(r) && r.status < 400) ?? m.find((r) => r.status < 400);
+      if (!auth) return m.find((r) => r.status < 400); // status needs no sign-in
+      return m.find((r) => r.status >= 400) ?? (m[0] ? { ...m[0], status: 401, body: "" } : undefined);
+    });
+    const env = await setup({ readingServers: replay });
+    const ann = await env.user("ann");
+    const book = await ann.addItem({ name: "The Time Machine", brand: "H. G. Wells", barcode: "9780141439976" });
+    const send = (method: string, path: string, body?: unknown) => ann.as(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return { ...env, replay, ann, book, send };
+  }
+
+  it("reads its book libraries, and an audiobook finds the book by ISBN with a link to listen there", async () => {
+    const { jobs, book, send } = await absHousehold();
+    expect((await send("POST", "/api/v1/reading-servers", { kind: "audiobookshelf", url: "http://books.example", key: "wrong" })).status).toBe(400);
+    const res = await send("POST", "/api/v1/reading-servers", { kind: "audiobookshelf", url: "http://books.example", key: "house-key" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ version: "2.38.0", checked: 1, progress: true });
+    await jobs.drain();
+    expect(((await (await send("GET", "/api/v1/reading-servers")).json()) as { data: { titles: number; linked: number }[] }).data[0]).toMatchObject({ titles: 1, linked: 1 });
+    const copies = (await (await send("GET", `/api/v1/items/${book.id}/reading-sources`)).json()) as { linked: { format: string; matchedBy: string; url: string; server: string }[] };
+    expect(copies.linked).toEqual([expect.objectContaining({ format: "audio", matchedBy: "isbn", server: "Audiobookshelf" })]);
+    expect(copies.linked[0]!.url).toMatch(/^http:\/\/books\.example\/item\/[\w-]+$/);
+  });
+
+  it("brings a person's listening into their reading, and Finished it marks it finished there", async () => {
+    const { jobs, book, send, replay } = await absHousehold();
+    const server = (await (await send("POST", "/api/v1/reading-servers", { kind: "audiobookshelf", url: "http://books.example", key: "house-key" })).json()) as { id: string };
+    await jobs.drain();
+    expect(await (await send("PUT", `/api/v1/reading-servers/${server.id}/me`, { key: "anns-key" })).json()).toMatchObject({ mine: { user: "reader" } });
+    await jobs.drain();
+    const reading = (await (await send("GET", `/api/v1/items/${book.id}/reading`)).json()) as { status: string; progress: { format: string; percent: number; seconds: number; source: string }[] };
+    expect(reading.status).toBe("reading");
+    expect(reading.progress).toEqual([expect.objectContaining({ format: "audio", percent: 40, seconds: 4985, source: "audiobookshelf" })]);
+    replay.calls.length = 0;
+    await send("PUT", `/api/v1/items/${book.id}/reading`, { status: "finished" });
+    expect(replay.calls).toContainEqual(expect.objectContaining({ path: expect.stringMatching(/^api\/me\/progress\//), headers: expect.objectContaining({ Authorization: "Bearer anns-key" }) }));
+  });
+
+  it("splits its series name into series and number", async () => {
+    const { kindClient } = await import("../src/lib/reading-kinds");
+    const rows = recorded("audiobookshelf-2.38.0").map((r) =>
+      r.path.includes("/items?") ? { ...r, body: r.body.replace('"seriesName":""', '"seriesName":"Time Travel #2, Classics #7"') } : r,
+    );
+    const { sources } = await kindClient(new Replay(rows), { url: "http://books.example", allowLocal: false, kind: "audiobookshelf" }, { key: "k" }).catalog(null);
+    expect(sources[0]).toMatchObject({ series: "Time Travel", position: 2, format: "audio", authors: ["H. G. Wells"] });
+  });
+});
+
+it("Audiobookshelf: a title marked not finished keeps its place by time", async () => {
+  const { personClient } = await import("../src/lib/reading-kinds");
+  const rows = recorded("audiobookshelf-2.38.0-person").map((r) => (r.path === "api/me" && r.status === 200 ? { ...r, body: r.body.replace(/"progress": ?0\.4/, '"progress": 0') } : r));
+  const me = JSON.parse(rows.find((r) => r.path === "api/me")!.body) as { mediaProgress: { libraryItemId: string; progress: number }[] };
+  expect(me.mediaProgress[0]!.progress).toBe(0);
+  const item = me.mediaProgress[0]!.libraryItemId;
+  const client = personClient(new Replay(rows), { url: "http://books.example", allowLocal: false, kind: "audiobookshelf" }, { key: "k" })!;
+  const p = (await client.progress([{ externalId: item, seriesExternalId: null }])).get(item);
+  expect(p?.percent).toBeCloseTo(40, 0);
+});

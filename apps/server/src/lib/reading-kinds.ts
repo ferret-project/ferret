@@ -7,6 +7,7 @@
  * - **calibre** (its content server): `/ajax/search` + `/ajax/books`.
  * - **kavita**: its API with the user's key (`x-api-key`): series, then each series' volumes and chapters.
  * - **komga**: `/api/v1/books` with an API key or a username and password.
+ * - **audiobookshelf**: its API with a user's API key (Bearer): each book library's items, a page at a time.
  * - **calibre-web**, **calibre-web-automated**, **booklore**, **opds**: OPDS with HTTP Basic; Calibre-Web's books are
  *   all in `/opds/new`, another feed's are found through its navigation and paged with `next`.
  * Download links are never followed: Ferret reads the catalog, never the files.
@@ -98,7 +99,7 @@ class Talker {
     return KIND_NAMES[this.kind];
   }
 
-  async call(path: string, opts: { method?: "GET" | "POST"; body?: string; headers?: Record<string, string> } = {}): Promise<ReadingServerAnswer> {
+  async call(path: string, opts: { method?: "GET" | "POST" | "PATCH"; body?: string; headers?: Record<string, string> } = {}): Promise<ReadingServerAnswer> {
     const answer = await this.transport.request(this.target, {
       method: opts.method ?? "GET",
       path,
@@ -111,7 +112,7 @@ class Talker {
       const to = answer.headers.location;
       throw new ReadingServerError(`${this.name}'s address redirects${to ? ` to ${String(to).split("?")[0]}` : ""} — use that address instead`, s);
     }
-    if (s === 401 || s === 403) throw new ReadingServerError(`${this.name} refused the sign-in — check the ${this.headers["x-api-key"] || this.headers["X-API-Key"] ? "key" : "user name and password"}`, s);
+    if (s === 401 || s === 403) throw new ReadingServerError(`${this.name} refused the sign-in — check the ${this.headers["x-api-key"] || this.headers["X-API-Key"] || this.headers.Authorization?.startsWith("Bearer") ? "key" : "user name and password"}`, s);
     if (s === 404) throw new ReadingServerError(`${this.name} doesn't have that — is the address ${this.name}'s own?`, s);
     if (s >= 400) throw new ReadingServerError(`${this.name} answered ${s}`, s);
     return answer;
@@ -325,6 +326,77 @@ function komga(t: Talker): KindClient {
   };
 }
 
+// ── Audiobookshelf ──────────────────────────────────────────────────────
+
+interface AbsLibrary {
+  id: string;
+  mediaType?: string;
+}
+interface AbsItem {
+  id: string;
+  isMissing?: boolean;
+  mediaType?: string;
+  media?: { metadata?: { title?: string; subtitle?: string | null; authorName?: string; seriesName?: string; isbn?: string | null }; duration?: number };
+}
+
+/** "Discworld #3" → name and number; "A, B #2" (several series) → the first. */
+function absSeries(s: string | undefined): { series: string | null; position: number | null } {
+  const first = str(s).split(", ")[0] ?? "";
+  if (!first) return { series: null, position: null };
+  const m = /^(.*?)\s+#\s*([\d.]+)$/.exec(first);
+  return m ? { series: m[1]!.trim(), position: num(Number(m[2])) } : { series: first, position: null };
+}
+
+function audiobookshelf(t: Talker): KindClient {
+  const PAGE = 100;
+  const bookLibraries = async () => {
+    const { data } = await t.json<{ libraries?: AbsLibrary[] }>("api/libraries");
+    if (!Array.isArray(data.libraries)) t.unlike();
+    return data.libraries.filter((l) => !l.mediaType || l.mediaType === "book");
+  };
+  const page = (library: string, n: number) => t.json<{ results?: AbsItem[]; total?: number }>(`api/libraries/${encodeURIComponent(library)}/items?limit=${PAGE}&page=${n}`);
+  return {
+    async check() {
+      let version: string | null = null;
+      try {
+        const { data } = await t.json<{ app?: string; serverVersion?: string }>("status");
+        if (data.app !== "audiobookshelf") t.unlike();
+        version = str(data.serverVersion) || null;
+      } catch (err) {
+        if (err instanceof ReadingServerError && err.status === undefined) throw err;
+      }
+      let count = 0;
+      for (const l of await bookLibraries()) count += num((await page(l.id, 0)).data.total) ?? 0;
+      return { version, count };
+    },
+    // The cursor is "<library index>:<page>".
+    async catalog(cursor) {
+      const [li, pi] = (cursor ?? "0:0").split(":").map((x) => Number(x) || 0) as [number, number];
+      const libraries = await bookLibraries();
+      const library = libraries[li];
+      if (!library) return { sources: [], next: null };
+      const { data } = await page(library.id, pi);
+      if (!Array.isArray(data.results)) t.unlike();
+      const sources = data.results
+        .filter((i) => !i.isMissing && (!i.mediaType || i.mediaType === "book"))
+        .map((i): SourceIn => {
+          const m = i.media?.metadata ?? {};
+          return {
+            externalId: i.id,
+            format: "audio",
+            title: str(m.title) || "Untitled",
+            authors: str(m.authorName).split(/,\s*|\s+&\s+/).map((a) => a.trim()).filter(Boolean),
+            isbn: cleanIsbn(m.isbn ?? undefined),
+            ...absSeries(m.seriesName),
+            openPath: `item/${encodeURIComponent(i.id)}`,
+          };
+        });
+      const more = (pi + 1) * PAGE < (num(data.total) ?? 0) && data.results.length > 0;
+      return { sources, next: more ? `${li}:${pi + 1}` : li + 1 < libraries.length ? `${li + 1}:0` : null };
+    },
+  };
+}
+
 // ── OPDS 1.2: Calibre-Web, Calibre-Web-Automated, BookLore, any feed ───────
 
 const ACQUISITION = "http://opds-spec.org/acquisition";
@@ -408,6 +480,8 @@ function opds(t: Talker, start: string): KindClient {
 export interface ServerProgress {
   percent: number;
   page: number | null;
+  /** Seconds into an audiobook. */
+  seconds?: number | null;
   /** The server says they've finished it. */
   finished: boolean;
 }
@@ -422,7 +496,47 @@ export interface PersonClient {
 }
 
 /** Servers whose progress Ferret reads for each person (with their own key). */
-export const PROGRESS_KINDS: ReadingServerKind[] = ["kavita"];
+export const PROGRESS_KINDS: ReadingServerKind[] = ["kavita", "audiobookshelf"];
+
+interface AbsProgress {
+  libraryItemId?: string;
+  episodeId?: string | null;
+  progress?: number;
+  currentTime?: number;
+  duration?: number;
+  isFinished?: boolean;
+}
+
+function audiobookshelfPerson(t: Talker): PersonClient {
+  const me = () => t.json<{ username?: string; mediaProgress?: AbsProgress[] }>("api/me");
+  return {
+    async whoAmI() {
+      const { data } = await me();
+      return str(data.username) || t.unlike();
+    },
+    async progress(titles) {
+      const wanted = new Set(titles.map((x) => x.externalId));
+      const out = new Map<string, ServerProgress>();
+      for (const p of (await me()).data.mediaProgress ?? []) {
+        const id = str(p.libraryItemId);
+        if (!wanted.has(id) || p.episodeId) continue;
+        // `progress` goes back to 0 when a title is marked not finished, though `currentTime` stays: then time ÷ length.
+        const fraction = (num(p.progress) ?? 0) || ((num(p.duration) ?? 0) > 0 ? (num(p.currentTime) ?? 0) / p.duration! : 0);
+        const percent = Math.min(100, Math.max(0, fraction * 100));
+        if (!p.isFinished && percent <= 0) continue;
+        out.set(id, { percent: p.isFinished ? 100 : percent, page: null, seconds: num(p.currentTime) != null ? Math.round(p.currentTime!) : null, finished: !!p.isFinished });
+      }
+      return out;
+    },
+    async markRead(title, read) {
+      await t.call(`api/me/progress/${encodeURIComponent(title.externalId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isFinished: read }),
+      });
+    },
+  };
+}
 
 function kavitaPerson(t: Talker): PersonClient {
   return {
@@ -463,6 +577,7 @@ function kavitaPerson(t: Talker): PersonClient {
 export function personClient(transport: ReadingServers, server: ReadingServerTarget & { kind: ReadingServerKind }, signIn: SignIn): PersonClient | null {
   const target = { url: server.url, allowLocal: server.allowLocal };
   if (server.kind === "kavita") return kavitaPerson(new Talker(transport, target, "kavita", { "x-api-key": signIn.key ?? "" }));
+  if (server.kind === "audiobookshelf") return audiobookshelfPerson(new Talker(transport, target, "audiobookshelf", { Authorization: `Bearer ${signIn.key ?? ""}` }));
   return null;
 }
 
@@ -483,6 +598,8 @@ export function kindClient(transport: ReadingServers, server: ReadingServerTarge
       return opds(new Talker(transport, target, "booklore", basic(signIn)), new URL(server.url).pathname.length > 1 ? "" : "api/v1/opds");
     case "opds":
       return opds(new Talker(transport, target, "opds", basic(signIn)), "");
+    case "audiobookshelf":
+      return audiobookshelf(new Talker(transport, target, "audiobookshelf", { Authorization: `Bearer ${signIn.key ?? ""}` }));
     default:
       throw new ReadingServerError(`${KIND_NAMES[server.kind]} isn't supported yet`);
   }

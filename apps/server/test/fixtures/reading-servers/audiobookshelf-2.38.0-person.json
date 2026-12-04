@@ -1,0 +1,45 @@
+[
+ {
+  "method": "PATCH",
+  "path": "api/me/progress/e6ff49ea-1042-4396-9092-74c14e35e4e3",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain; charset=utf-8"
+  },
+  "body": "OK"
+ },
+ {
+  "method": "GET",
+  "path": "api/me",
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "body": "{\"id\": \"faa29637-e49d-4d57-8125-521a663662db\", \"username\": \"reader\", \"email\": null, \"type\": \"root\", \"token\": \"<token>\", \"mediaProgress\": [{\"id\": \"6653988c-4c32-44e7-a64b-df32340c8871\", \"userId\": \"faa29637-e49d-4d57-8125-521a663662db\", \"libraryItemId\": \"e6ff49ea-1042-4396-9092-74c14e35e4e3\", \"episodeId\": null, \"mediaItemId\": \"6315e921-9bd5-428a-beb3-2cd33383d3df\", \"mediaItemType\": \"book\", \"duration\": 12463.274828, \"progress\": 0.4, \"currentTime\": 4985.3, \"isFinished\": false, \"hideFromContinueListening\": false, \"ebookLocation\": null, \"ebookProgress\": 0, \"lastUpdate\": 1796358444870, \"startedAt\": 1796358444869, \"finishedAt\": null}], \"seriesHideFromContinueListening\": [], \"bookmarks\": [], \"isActive\": true, \"isLocked\": false, \"lastSeen\": 1796341298557, \"createdAt\": 1796338722187, \"permissions\": {\"download\": true, \"update\": true, \"delete\": true, \"upload\": true, \"createEreader\": true, \"accessAllLibraries\": true, \"accessAllTags\": true, \"accessExplicitContent\": true, \"selectedTagsNotAccessible\": false}, \"librariesAccessible\": [], \"itemTagsSelected\": [], \"hasOpenIDLink\": false}"
+ },
+ {
+  "method": "PATCH",
+  "path": "api/me/progress/e6ff49ea-1042-4396-9092-74c14e35e4e3",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain; charset=utf-8"
+  },
+  "body": "OK"
+ },
+ {
+  "method": "PATCH",
+  "path": "api/me/progress/e6ff49ea-1042-4396-9092-74c14e35e4e3",
+  "status": 200,
+  "headers": {
+   "content-type": "text/plain; charset=utf-8"
+  },
+  "body": "OK"
+ },
+ {
+  "method": "GET",
+  "path": "api/me",
+  "status": 401,
+  "headers": {},
+  "body": "Unauthorized"
+ }
+]

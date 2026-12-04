@@ -44,13 +44,14 @@ collection's want list.
 
 ## Your book servers
 
-If your e-books and comics live on a server of their own, connect it in **Household & settings → Household → Book
-servers**, and each book you own shows its copies there, with a button to read it on that server.
+If your e-books, comics or audiobooks live on a server of their own, connect it in **Household & settings → Household →
+Book servers**, and each book you own shows its copies there, with a button to read or listen on that server.
 
 | Server | How Ferret signs in |
 | --- | --- |
 | **Calibre** (its content server) | Nothing, or a user name and password if you turned sign-in on — set its authentication to *Basic*, not *Digest* |
 | **Kavita** | Your API key (Kavita → Settings → Account) |
+| **Audiobookshelf** | An API key (Audiobookshelf → Settings → API Keys); its book libraries are read, not podcasts |
 | **Komga** | An API key (Komga → Account → API keys), or your email and password |
 | **Calibre-Web**, **Calibre-Web-Automated** | Your user name and password (OPDS must be on in Calibre-Web's settings) |
 | **BookLore** | An OPDS user (BookLore → Settings → OPDS) |
@@ -75,15 +76,16 @@ When more than one of your books has that title, the book's page asks **Is this 
 **No**. A wrong match goes with **Not this book**, and Ferret won't make it again. A title that matches none of your
 books stays out of Ferret, except that **scanning its ISBN** says *Already on Kavita as an e-book* — handy in a shop.
 
-### Your own Kavita account
+### Your own Kavita or Audiobookshelf account
 
-Kavita keeps each person's progress, so under a Kavita server everyone can **Connect your account…** with their own
-Kavita API key (Kavita: your user menu → **Settings → Account → API Key**). Then:
+Kavita and Audiobookshelf keep each person's progress, so under one of them everyone can **Connect your account…** with
+their own API key (Kavita: your user menu → **Settings → Account → API Key**; Audiobookshelf: **Settings → API Keys**,
+made for your own user). Then:
 
-- **What you read in Kavita shows in your reading**: part way through an e-book is your e-book progress there, and
-  finishing it there marks it finished here. It's read every few hours, when you open the Reading screen, and when you
-  tap **Read my progress now**. Kavita wins for where you are.
-- **Finished it** in Ferret marks it read in Kavita, and *Not reading it* marks it unread again.
+- **What you read or listen to there shows in your reading**: part way through is your e-book or audiobook progress,
+  and finishing it there marks it finished here. It's read every few hours, when you open the Reading screen, and when
+  you tap **Read my progress now**. The server wins for where you are.
+- **Finished it** in Ferret marks it finished there, and *Not reading it* marks it unfinished again.
 
 Only titles that found one of your books count. Your key is yours alone — no one else in the household sees or uses it,
 and viewers can connect theirs too. **Forget my key…** stops it; what it brought into your reading stays.

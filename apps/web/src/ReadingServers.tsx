@@ -15,6 +15,7 @@ import type { MessageDescriptor } from "@lingui/core";
 const KINDS: { kind: ReadingServerKind; label: string; signIn: "key" | "password" | "optional-password" | "key-or-password"; hint: MessageDescriptor }[] = [
   { kind: "calibre", label: "Calibre", signIn: "optional-password", hint: msg`Calibre's content server (Connect/share → Start Content server). A user name and password only if you turned sign-in on (Basic, not Digest).` },
   { kind: "kavita", label: "Kavita", signIn: "key", hint: msg`Your API key: Kavita → Settings → Account → API Key.` },
+  { kind: "audiobookshelf", label: "Audiobookshelf", signIn: "key", hint: msg`An API key: Audiobookshelf → Settings → API Keys (or your user's token under Settings → Users).` },
   { kind: "komga", label: "Komga", signIn: "key-or-password", hint: msg`An API key (Komga → Account → API keys), or your email and password.` },
   { kind: "calibre-web", label: "Calibre-Web", signIn: "password", hint: msg`Your user name and password (OPDS must be on: Admin → Edit Basic Configuration → Feature Configuration).` },
   { kind: "calibre-web-automated", label: "Calibre-Web-Automated", signIn: "password", hint: msg`Your user name and password.` },
@@ -49,7 +50,7 @@ export function ReadingServersCard({ householdId, canManage }: { householdId: st
               <HelpLink page="guide/reading.html#your-book-servers" label={t`Book servers`} />
             </h2>
             <p className="text-sm text-base-content/70">
-              <Trans>Your e-books and comics on Calibre, Kavita, Komga or another OPDS server show on the books you own here, with a link to read them there. Ferret only reads their catalogs.</Trans>
+              <Trans>Your e-books, comics and audiobooks on Calibre, Kavita, Komga, Audiobookshelf or another OPDS server show on the books you own here, with a link to read or listen there. Ferret only reads their catalogs.</Trans>
             </p>
           </div>
           {canManage && !editing && (

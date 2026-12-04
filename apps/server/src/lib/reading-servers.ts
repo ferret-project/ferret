@@ -424,7 +424,7 @@ export async function sourcesForIsbn(v: Caller, isbn: string) {
 }
 
 
-// ── Each person's own account: progress and "mark read" (Kavita) ───────────
+// ── Each person's own account: progress and "mark read" (Kavita, Audiobookshelf) ──
 
 async function personRow(db: Deps["db"], serverId: string, userId: string) {
   const [row] = await db.select().from(readingServerPerson).where(and(eq(readingServerPerson.serverId, serverId), eq(readingServerPerson.userId, userId)));
@@ -472,7 +472,7 @@ const linkedOn = (db: Deps["db"], serverId: string, itemId?: string) =>
 
 /**
  * One person's progress on one server into their own reading: the server wins for where they are. Finished there →
- * finished here (a read with format e-book); part way → their e-book progress (a read starts if none is open). Titles
+ * finished here (a read in that format); part way → their e-book or audiobook progress (a read starts if none is open). Titles
  * not linked to a book stay on the server.
  */
 export async function syncProgress(deps: Deps, files: FileStore, serverId: string, userId: string, now = new Date()) {
@@ -491,8 +491,9 @@ export async function syncProgress(deps: Deps, files: FileStore, serverId: strin
       const statuses = new Map(
         (await deps.db.select().from(itemReader).where(and(eq(itemReader.userId, userId), inList(itemReader.itemId, itemIds)))).map((r) => [r.itemId, r.status]),
       );
-      const ebook = new Map(
-        (await deps.db.select().from(readingProgress).where(and(eq(readingProgress.userId, userId), eq(readingProgress.format, "ebook"), inList(readingProgress.itemId, itemIds)))).map((p) => [p.itemId, p.percent]),
+      // Their progress here, by thing and format (an audiobook's is "audio", e-books' and comics' "ebook").
+      const here = new Map(
+        (await deps.db.select().from(readingProgress).where(and(eq(readingProgress.userId, userId), inList(readingProgress.itemId, itemIds)))).map((p) => [`${p.itemId}:${p.format}`, p.percent]),
       );
       for (const t of titles) {
         const p = progress.get(t.externalId);
@@ -500,12 +501,19 @@ export async function syncProgress(deps: Deps, files: FileStore, serverId: strin
         const itemId = t.itemId!;
         const status = statuses.get(itemId) ?? "none";
         try {
+          const format = t.format === "audio" ? "audio" : "ebook";
           if (p.finished) {
             if (status === "finished") continue;
-            await setReading(v, itemId, { status: "finished", format: "ebook" }, server.kind);
+            await setReading(v, itemId, { status: "finished", format }, server.kind);
           } else {
-            if (ebook.get(itemId) != null && Math.round(ebook.get(itemId)!) === Math.round(p.percent)) continue;
-            await setReading(v, itemId, { format: "ebook", percent: Math.round(p.percent * 10) / 10, ...(p.page != null ? { page: p.page } : {}) }, server.kind);
+            const known = here.get(`${itemId}:${format}`);
+            if (known != null && Math.round(known) === Math.round(p.percent)) continue;
+            await setReading(
+              v,
+              itemId,
+              { format, percent: Math.round(p.percent * 10) / 10, ...(p.page != null ? { page: p.page } : {}), ...(p.seconds != null ? { seconds: p.seconds } : {}) },
+              server.kind,
+            );
           }
           updated++;
         } catch (err) {

@@ -477,7 +477,7 @@ export function realPdf(text = "Receipt $129.00") {
 
 // ── Reading servers: answers recorded from real servers (test/fixtures/reading-servers) ──
 export interface Recorded {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PATCH";
   path: string;
   status: number;
   headers: Record<string, string>;
@@ -494,7 +494,7 @@ export class ReplayReadingServers implements ReadingServers {
     /** Which recorded answer to give when a request was recorded twice (a refused sign-in after a good one). */
     private readonly pick: (matches: Recorded[], headers: Record<string, string>) => Recorded | undefined = (m) => m[0],
   ) {}
-  async request(target: ReadingServerTarget, req: { method: "GET" | "POST"; path: string; headers?: Record<string, string> }): Promise<ReadingServerAnswer> {
+  async request(target: ReadingServerTarget, req: { method: "GET" | "POST" | "PATCH"; path: string; headers?: Record<string, string> }): Promise<ReadingServerAnswer> {
     const base = target.url.endsWith("/") ? target.url : `${target.url}/`;
     const key = new URL(req.path, base).href.slice(HOST.length).replace(/\/$/, "");
     this.calls.push({ path: key, headers: req.headers ?? {} });
