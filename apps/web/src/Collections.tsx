@@ -20,6 +20,7 @@ import { useCanEdit } from "./lib/auth";
 import { navigateTo } from "./lib/navigate";
 import { COLLECTIONS_HREF, collectionHref, itemHref, scanCardsHref } from "./lib/route";
 import { UpdateCardValues } from "./Cards";
+import { SeriesCard } from "./Series";
 import { useFeatures } from "./lib/features";
 import { DialogActions, Modal } from "./Modal";
 import { TopBar } from "./Nav";
@@ -247,6 +248,7 @@ export function CollectionScreen({ householdId, id, show }: { householdId: strin
             </div>
           </section>
         )}
+        {c && <SeriesCard householdId={householdId} collectionId={id} collectionName={c.name} canEdit={canEdit} onChanged={() => void refresh()} />}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="join" role="tablist" aria-label={t`Show`}>

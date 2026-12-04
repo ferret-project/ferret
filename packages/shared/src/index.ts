@@ -1438,14 +1438,20 @@ export interface ReadingBook {
   finishedOn: string | null;
   /** Who else is reading it now (names). */
   alsoReading: string[];
+  /** On Continue: where to pick it up — its copy on the server the person's progress comes from (else any of its
+   * copies in that format), opened in the server's reader where it has one (Kavita). */
+  open?: { url: string; server: string; format: "ebook" | "comic" | "audio" | "pdf" };
+  /** On Continue: the servers keeping the person's place in this book (their own key), to read it from now. */
+  keptBy?: { id: string; name: string }[];
 }
 /** GET /reading: the Reading screen's shelves, for the person asking. */
 export interface ReadingShelves {
   continue: ReadingBook[];
   toRead: ReadingBook[];
   readThisYear: { year: number; count: number; books: ReadingBook[] };
-  /** Collections whose things have an order (a series, issues): owned and wanted. */
-  series: { id: string; name: string; owned: number; wanted: number; photoId: string | null }[];
+  /** Collections whose things have an order (a series, issues) or that are a catalog series: owned and wanted; `total`
+   * volumes out when it's a catalog series, and whether it's followed. */
+  series: { id: string; name: string; owned: number; wanted: number; photoId: string | null; total: number | null; followed: boolean }[];
   recent: ReadingBook[];
   /** Each person's books finished this year (the household sees counts). */
   household: { name: string; count: number }[];
@@ -1491,6 +1497,92 @@ export interface ReadingServerSummary {
   mine: { user: string | null; lastSyncAt: string | null; lastError: string | null } | null;
 }
 
+// ── A collection that's a series in a book catalog (lib/series.ts) ──
+
+export const seriesSources = ["hardcover", "comicvine"] as const;
+export type SeriesSource = (typeof seriesSources)[number];
+
+/** One volume (or issue) of a series, as its catalog lists it. */
+export interface SeriesVolume {
+  /** Its place in the series (1.5 for a novella between 1 and 2). */
+  position: number;
+  /** As the catalog writes it ("1-2", "Annual 1"), when that isn't just the number. */
+  label: string | null;
+  title: string;
+  /** yyyy-mm-dd, when known; a date ahead is a volume not out yet. */
+  released: string | null;
+  isbn: string | null;
+  cover: string | null;
+  url: string | null;
+}
+
+/** A series from Hardcover or Comic Vine, kept in the shared collector book. */
+export interface SeriesInfo {
+  source: SeriesSource;
+  id: string;
+  name: string;
+  author: string | null;
+  /** The catalog says no more are coming. */
+  complete: boolean | null;
+  url: string | null;
+  volumes: SeriesVolume[];
+}
+
+/** A series found by name, to pick from. */
+export interface SeriesHit {
+  source: SeriesSource;
+  id: string;
+  name: string;
+  author: string | null;
+  /** How many books or issues it has. */
+  count: number | null;
+  /** A few of its titles, or its years, to tell series of the same name apart. */
+  about: string | null;
+}
+
+/** What a collection keeps of its series (collection.series). */
+export interface CollectionSeriesLink {
+  source: SeriesSource;
+  id: string;
+  name: string;
+  /** Watched every day: a volume that comes out shows in the bell. */
+  followed: boolean;
+  /** Volumes already out when it was last checked (positions), so only new ones are news. */
+  known: number[];
+  /** Volumes that came out since it was followed, not yet wanted, owned or put aside (positions). */
+  news: number[];
+}
+
+export type SeriesVolumeState = "owned" | "wanted" | "elsewhere" | "missing" | "coming";
+
+export interface CollectionSeriesView {
+  link: { source: SeriesSource; id: string; name: string; followed: boolean; url: string | null } | null;
+  /** The series' catalogs this server can ask (Hardcover connected, Comic Vine's key saved). */
+  sources: SeriesSource[];
+  author: string | null;
+  complete: boolean | null;
+  volumes: (SeriesVolume & {
+    state: SeriesVolumeState;
+    /** The thing that is it (owned or wanted). */
+    itemId: string | null;
+    /** Book servers it's on, when no one owns it ("elsewhere"). */
+    servers: string[];
+    /** It came out since the series was followed. */
+    isNew: boolean;
+  })[];
+  /** When the catalog was last asked. */
+  checkedAt: string | null;
+}
+
+/** PUT /collections/:id/series. */
+export const collectionSeriesInput = z.object({
+  source: z.enum(seriesSources),
+  id: z.string().trim().min(1).max(40),
+  followed: z.boolean().default(true),
+});
+/** POST /collections/:id/series/want — a missing volume onto the want list. */
+export const seriesWantInput = z.object({ position: z.number().min(-100000).max(1000000) });
+
 /** PUT /reading-servers/:id/me: the person's own key there (their progress, "mark read"). */
 export const readingServerMeInput = z.object({ key: z.string().trim().min(1).max(500) });
 
@@ -1511,6 +1603,10 @@ export interface ReadingSourceView {
   /** No longer on the server since. */
   goneSince: string | null;
   matchedBy: "isbn" | "title" | "series" | "tap" | null;
+}
+/** GET /reading-servers/search: a title found by a person's search, and the thing it's already linked to, if any. */
+export interface ReadingSourceFound extends ReadingSourceView {
+  linkedTo: { id: string; name: string } | null;
 }
 
 /** GET /items/:id/reading-sources: its copies on the household's servers, and titles that might be it. */

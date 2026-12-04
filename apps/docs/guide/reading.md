@@ -13,8 +13,9 @@ Scan the barcode on the back to add one: Ferret fills in the title, author and c
 ## On a book's page
 
 - **Start reading** (or **Read it again**): a read starts today.
-- **How far (%)**: where you are, for the printed copy, the e-book or the audiobook. Saving progress starts a read if
-  you hadn't.
+- **How far are you?** (or **Update** beside the bar): where you are, for the printed copy, the e-book or the
+  audiobook. Saving progress starts a read if you hadn't. Under the bar it says where the number came from — *You set
+  it* or *From Kavita* — and a server's number replaces yours the next time it's read.
 - **Finished it** or **Didn't finish**: ends the read today.
 - **Want to read**: puts it on your to-read list.
 - **Stars**: your rating; tap the same star again to clear it.
@@ -29,7 +30,10 @@ Viewers keep their own reading too — it's the one thing a viewer can change.
 
 **Reading** (in the menu under Lists) is your shelf:
 
-- **Continue**: what you're reading now, furthest along first.
+- **Continue**: what you're reading now, furthest along first. A book on one of your
+  [book servers](#your-book-servers) has a button on its cover — ▶ to read, 🎧 to listen — that opens it there: in
+  Kavita's reader at your place, on Audiobookshelf's page with its player, or the book's page on the others. Where a server keeps
+  your place, the small refresh at the cover's bottom left reads it from there now.
 - **To read**: your list.
 - **Books read this year**: what you've finished since January.
 - **Series**: [collections](./collections) whose books are numbered.
@@ -58,7 +62,7 @@ Book servers**, and each book you own shows its copies there, with a button to r
 | **Another OPDS feed** | The feed's address, and a user name and password if it asks |
 
 Ferret checks the address and sign-in straight away (*Kavita refused the sign-in — check the key*), then reads the
-server's catalog, and again every few hours, or when you tap **Sync now**. A user of its own for Ferret, allowed only
+server's catalog, and again every few hours, or when you tap the refresh button beside it. A user of its own for Ferret, allowed only
 to read, is best: Ferret keeps the key or password sealed, never shows it again, and never uses it through an API key or
 Claude. An address on your own network can only be connected by whoever runs this Ferret.
 
@@ -73,8 +77,14 @@ Ferret only reads the catalog: it never downloads books, keeps covers or changes
   E-books often have another edition's ISBN, and OPDS feeds give none, so this is how most match.
 
 When more than one of your books has that title, the book's page asks **Is this it?** — tap **It's this book**, or
-**No**. A wrong match goes with **Not this book**, and Ferret won't make it again. A title that matches none of your
+**No**. The titles that found the book show on its page under **On your book servers**, one button each to open it
+there. A wrong match goes with **Wrong book?** → **Not this book**, and Ferret won't make it again. A title that matches none of your
 books stays out of Ferret, except that **scanning its ISBN** says *Already on Kavita as an e-book* — handy in a shop.
+
+When Ferret didn't find a book's copy — another title, no ISBN — tap **Find it on your book servers…** on the book's
+page: it searches every server's titles by words of the title or author, or an ISBN, and **It's this book** links the
+one you pick (one linked to another of your books says so, and moves here). Just put it on the server? **Look again
+now** reads every server straight away instead of waiting for the next sync, every few hours.
 
 ### Your own Kavita or Audiobookshelf account
 
@@ -84,13 +94,14 @@ made for your own user). Then:
 
 - **What you read or listen to there shows in your reading**: part way through is your e-book or audiobook progress,
   and finishing it there marks it finished here. It's read every few hours, when you open the Reading screen, and when
-  you tap **Read my progress now**. The server wins for where you are.
+  you tap the refresh button on *Your progress comes from here* — or the small one beside a book's bar, which reads it
+  for that book's server right away. The server wins for where you are.
 - **Finished it** in Ferret marks it finished there, and *Not reading it* marks it unfinished again.
 
 Only titles that found one of your books count. Your key is yours alone — no one else in the household sees or uses it,
 and viewers can connect theirs too. **Forget my key…** stops it; what it brought into your reading stays.
 
-A title taken off the server shows as *no longer on Kavita*, and goes after 30 days. **Disconnect** removes the
+A title taken off the server shows as *no longer on Kavita*, and goes after 30 days. **Change… → Disconnect…** removes the
 server's titles from your books; your own reading stays.
 
 ## Elsewhere

@@ -14,8 +14,8 @@
  *   error, the bell says so after a day — like Paperless's.
  * - No history lines or webhooks per title: one `library.synced` when a sync brought new titles in.
  */
-import type { ItemReadingSources, ReadingServerInput, ReadingServerKind, ReadingServerSummary, ReadingSourceView } from "@ferret/shared";
-import { and, asc, count, eq, gt, isNotNull, isNull, lt, lte } from "drizzle-orm";
+import type { ItemReadingSources, ReadingServerInput, ReadingServerKind, ReadingServerSummary, ReadingSourceFound, ReadingSourceView } from "@ferret/shared";
+import { and, asc, count, eq, gt, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { collection, item, itemReader, readingProgress, readingServer, readingServerPerson, readingSource } from "../db/schema";
 import { type Deps, type JobHandler, ReadingServerError } from "../ports";
@@ -76,6 +76,20 @@ async function signInOf(files: FileStore, row: Row): Promise<SignIn> {
 }
 
 /** Where a source opens on its server, or null. */
+/**
+ * Where to continue a copy: Kavita's reader for that chapter (its own routes: book / pdf / manga, which open at the
+ * person's saved place), else the copy's page on its server (Audiobookshelf's has the play button).
+ */
+export function continueUrl(server: Pick<Row, "url" | "kind">, source: { openPath: string | null; externalId: string; seriesExternalId: string | null; format: string }) {
+  const page = sourceUrl(server, source.openPath);
+  if (!page) return null;
+  if (server.kind === "kavita" && source.seriesExternalId && /\/series\/[^/]+$/.test(page)) {
+    const reader = source.format === "ebook" ? "book" : source.format === "pdf" ? "pdf" : "manga";
+    return `${page}/${reader}/${encodeURIComponent(source.externalId)}`;
+  }
+  return page;
+}
+
 export function sourceUrl(server: Pick<Row, "url">, openPath: string | null) {
   if (!openPath) return null;
   if (/^https?:\/\//i.test(openPath)) return openPath;
@@ -409,6 +423,51 @@ export async function refuseSource(v: Caller, sourceId: string, itemId: string) 
     .where(eq(readingSource.id, sourceId));
   await refreshFullText(v.db, itemId);
   return itemReadingSources(v, itemId);
+}
+
+/**
+ * "Find it on your book servers": the household's titles whose title or author has every word searched for (an ISBN
+ * finds its own), for a person to link one when matching missed it. Not ones already linked to `itemId` or gone.
+ */
+export async function searchSources(v: Caller, query: string, itemId?: string): Promise<ReadingSourceFound[]> {
+  const digits = query.replace(/[\s-]/g, "");
+  const words = /^\d{13}$/.test(digits)
+    ? []
+    : query
+        .normalize("NFKD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((w) => w.length > 1 && !["the", "an", "and", "of"].includes(w))
+        .slice(0, 6);
+  if (!words.length && !/^\d{13}$/.test(digits)) return [];
+  // LIKE's own wildcards are taken literally (words are letters and digits only, so none get here).
+  const has = (w: string) => or(like(readingSource.titleKey, `%${w}%`), sql`lower(${readingSource.title}) like ${`%${w}%`}`, sql`lower(${readingSource.authors}) like ${`%${w}%`}`);
+  const find = (match: ReturnType<typeof and>) =>
+    v.db
+      .select()
+      .from(readingSource)
+      .where(and(eq(readingSource.householdId, v.householdId), isNull(readingSource.goneSince), itemId ? or(isNull(readingSource.itemId), ne(readingSource.itemId, itemId)) : undefined, match))
+      .orderBy(asc(readingSource.title))
+      .limit(25);
+  let rows = await find(words.length ? and(...words.map(has)) : eq(readingSource.isbn, digits));
+  // Nothing with every word ("colour" for "The Color of Magic"): the titles with most of them, best first.
+  if (!rows.length && words.length > 1) {
+    const text = (r: (typeof rows)[number]) => `${r.titleKey} ${r.title.toLowerCase()} ${r.authors.join(" ").toLowerCase()}`;
+    const hits = (r: (typeof rows)[number]) => words.filter((w) => text(r).includes(w)).length;
+    rows = (await find(or(...words.map(has)))).sort((a, b) => hits(b) - hits(a) || a.title.localeCompare(b.title));
+  }
+  const others = [...new Set(rows.map((r) => r.itemId).filter((id): id is string => Boolean(id)))];
+  const names = new Map(
+    others.length
+      ? (await v.db.select({ id: item.id, name: item.name }).from(item).where(and(inList(item.id, others), itemScope(v, { gone: "include", wanted: "include" })))).map((i) => [i.id, i.name])
+      : [],
+  );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return (await views(v, rows)).map((s) => {
+    const to = byId.get(s.id)?.itemId;
+    return { ...s, linkedTo: to && names.has(to) ? { id: to, name: names.get(to)! } : null };
+  });
 }
 
 /** Scanning an ISBN: the household's titles with it, linked or not ("Already on Kavita as an EPUB"). */

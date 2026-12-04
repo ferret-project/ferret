@@ -120,7 +120,7 @@ export async function saveCatalogKey(deps: CatalogDeps, filesKey: string, kind: 
 }
 
 /** A catalog and its key, or 409 when it isn't on. */
-async function catalogOf(deps: CatalogDeps, filesKey: string, kind: CollectibleKind): Promise<{ catalog: CollectibleCatalog; key: string }> {
+export async function catalogOf(deps: CatalogDeps, filesKey: string, kind: CollectibleKind): Promise<{ catalog: CollectibleCatalog; key: string }> {
   const catalog = deps.collectibles?.[kind];
   const keyless = KEYLESS[kind];
   if (catalog && keyless) {

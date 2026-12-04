@@ -5,9 +5,10 @@
  */
 import type { ReadingServerInput, ReadingServerKind, ReadingServerSummary, ReadingSourceView } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
+import { whenAgo } from "./lib/last-scanned";
 import { t, ph, plural, msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
@@ -23,11 +24,9 @@ const KINDS: { kind: ReadingServerKind; label: string; signIn: "key" | "password
   { kind: "opds", label: "OPDS", signIn: "optional-password", hint: msg`The feed's own address, and a user name and password if it asks for one.` },
 ];
 // not translated
-const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.kind, k.label])) as Record<ReadingServerKind, string>;
+export const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.kind, k.label])) as Record<ReadingServerKind, string>;
 
 const FORMAT: Record<ReadingSourceView["format"], MessageDescriptor> = { ebook: msg`E-book`, comic: msg`Comic`, audio: msg`Audiobook`, pdf: msg`PDF` };
-
-const whenText = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : null);
 
 // ── Settings → Household ────────────────────────────────────────────────────
 
@@ -36,6 +35,10 @@ export function ReadingServersCard({ householdId, canManage }: { householdId: st
   const state = useQuery({ queryKey: ["reading-servers", householdId], queryFn: api.readingServers });
   const [editing, setEditing] = useState<ReadingServerSummary | "new" | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["reading-servers", householdId] });
+  const done = () => {
+    setEditing(null);
+    refresh();
+  };
   if (!state.data?.available) return null;
   const servers = state.data.data;
   if (!servers.length && !canManage) return null;
@@ -59,87 +62,69 @@ export function ReadingServersCard({ householdId, canManage }: { householdId: st
             </button>
           )}
         </div>
-        {servers.map((s) =>
-          editing !== "new" && editing?.id === s.id ? null : <ServerRow key={s.id} server={s} canManage={canManage} onChange={() => setEditing(s)} onChanged={refresh} />,
+        {servers.length > 0 && (
+          <ul className="divide-y divide-base-300">
+            {servers.map((s) =>
+              editing !== "new" && editing?.id === s.id ? (
+                <li key={s.id} className="py-3 first:pt-0 last:pb-0">
+                  <ServerForm server={s} local={state.data.local} onDone={done} onCancel={() => setEditing(null)} />
+                </li>
+              ) : (
+                <ServerRow key={s.id} server={s} canManage={canManage} onChange={() => setEditing(s)} onChanged={refresh} />
+              ),
+            )}
+          </ul>
         )}
-        {editing && (
-          <ServerForm
-            server={editing === "new" ? null : editing}
-            local={state.data.local}
-            onDone={() => {
-              setEditing(null);
-              refresh();
-            }}
-            onCancel={() => setEditing(null)}
-          />
-        )}
+        {editing === "new" && <ServerForm server={null} local={state.data.local} onDone={done} onCancel={() => setEditing(null)} />}
       </div>
     </section>
   );
 }
 
 function ServerRow({ server: s, canManage, onChange, onChanged }: { server: ReadingServerSummary; canManage: boolean; onChange: () => void; onChanged: () => void }) {
-  const [confirmOff, setConfirmOff] = useState(false);
   const sync = useMutation({ mutationFn: () => api.syncReadingServer(s.id), onSuccess: onChanged });
-  const off = useMutation({ mutationFn: () => api.removeReadingServer(s.id), onSuccess: onChanged });
-  const error = sync.error ?? off.error;
+  const kind = KIND_LABEL[s.kind];
   return (
-    <div className="flex flex-col gap-2 rounded-box border border-base-300 p-3 text-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-medium">
-          {s.name}
-          <span className="ms-2 font-normal text-base-content/70">
-            {[s.name === KIND_LABEL[s.kind] ? null : KIND_LABEL[s.kind], s.version].filter(Boolean).join(" ")}
-            {s.name === KIND_LABEL[s.kind] && !s.version ? "" : " · "}
-            {s.host}
-          </span>
-        </p>
-        <p className="text-base-content/70">
-          {[
-            s.titles != null ? plural(s.titles, { one: "# title", other: "# titles" }) : null,
-            plural(s.linked, { one: "# on your books", other: "# on your books" }),
-            s.toCheck ? plural(s.toCheck, { one: "# to check", other: "# to check" }) : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-      <p className="text-base-content/70">
-        {s.lastSyncAt ? t`Last read ${ph({ when: whenText(s.lastSyncAt) ?? "" })}` : t`Reading its catalog…`}
-        {s.signIn.kind === "password" ? ` · ${t`signed in as ${ph({ user: s.signIn.username })}`}` : ""}
-      </p>
-      {s.lastError && <div className="alert alert-soft alert-warning py-2 text-sm">{s.lastError}</div>}
-      {s.progress && <MyAccount server={s} onChanged={onChanged} />}
-      {canManage && (
-        <div className="flex flex-wrap justify-end gap-2">
-          {confirmOff ? (
-            <>
-              <span className="self-center"><Trans>Disconnect? Its titles go from your books; your reading stays.</Trans></span>
-              <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(false)}>
-                <Trans>Keep</Trans>
-              </button>
-              <button type="button" className="btn btn-error btn-soft btn-sm" disabled={off.isPending} onClick={() => off.mutate()}>
-                <Trans>Disconnect</Trans>
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(true)}>
-                <Trans>Disconnect…</Trans>
-              </button>
-              <button type="button" className="btn btn-soft btn-sm" onClick={onChange}>
-                <Trans>Change…</Trans>
-              </button>
-              <button type="button" className="btn btn-soft btn-primary btn-sm" disabled={sync.isPending} onClick={() => sync.mutate()}>
-                {sync.isPending && <span className="loading loading-spinner loading-xs" />}
-                <Trans>Sync now</Trans>
-              </button>
-            </>
-          )}
+    <li className="flex flex-col gap-2 py-3 text-sm first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="font-medium">
+            {s.name}
+            <span className="ms-2 font-normal text-base-content/70">{[s.name === kind ? null : kind, s.version].filter(Boolean).join(" ")}</span>
+          </p>
+          <p className="text-base-content/70">
+            {[
+              s.titles != null ? plural(s.titles, { one: "# title", other: "# titles" }) : null,
+              plural(s.linked, { one: "# on your books", other: "# on your books" }),
+              s.toCheck ? plural(s.toCheck, { one: "# to check", other: "# to check" }) : null,
+              s.lastSyncAt ? t`synced ${ph({ when: whenAgo(s.lastSyncAt) })}` : t`reading its catalog…`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
         </div>
-      )}
-      {error && <div className="alert alert-soft alert-error text-sm">{error.message}</div>}
-    </div>
+        {canManage && (
+          <div className="flex gap-1">
+            <button
+              type="button"
+              className="btn btn-text btn-sm btn-square"
+              aria-label={t`Sync ${ph({ server: s.name })} now`}
+              title={t`Sync now`}
+              disabled={sync.isPending}
+              onClick={() => sync.mutate()}
+            >
+              <span className={`icon-[tabler--refresh] size-5 ${sync.isPending ? "animate-spin" : ""}`} />
+            </button>
+            <button type="button" className="btn btn-soft btn-sm" onClick={onChange}>
+              <Trans>Change…</Trans>
+            </button>
+          </div>
+        )}
+      </div>
+      {s.lastError && <div className="alert alert-soft alert-warning py-2 text-sm">{s.lastError}</div>}
+      {sync.error && <div className="alert alert-soft alert-error text-sm">{sync.error.message}</div>}
+      {s.progress && <MyAccount server={s} onChanged={onChanged} />}
+    </li>
   );
 }
 
@@ -153,41 +138,39 @@ function MyAccount({ server: s, onChanged }: { server: ReadingServerSummary; onC
   const error = connect.error ?? sync.error ?? forget.error;
   const kind = KIND_LABEL[s.kind];
   return (
-    <div className="flex flex-col gap-2 border-t border-base-300 pt-2">
+    <div className="flex flex-col gap-2 rounded-field bg-base-200 px-3 py-2">
       {s.mine ? (
-        <>
-          <p>
-            {t`Your progress comes from ${ph({ server: s.name })}`}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="min-w-0 flex-1 basis-56">
+            <span className="icon-[tabler--user-check] me-1.5 size-4 align-[-3px] text-success" aria-hidden />
+            {t`Your progress comes from here`}
             <span className="text-base-content/70">
-              {s.mine.user ? ` · ${t`signed in as ${ph({ user: s.mine.user })}`}` : ""}
-              {s.mine.lastSyncAt ? ` · ${t`last read ${ph({ when: whenText(s.mine.lastSyncAt) ?? "" })}`}` : ""}
+              {s.mine.user ? ` · ${s.mine.user}` : ""}
+              {s.mine.lastSyncAt ? ` · ${whenAgo(s.mine.lastSyncAt)}` : ""}
             </span>
           </p>
-          {s.mine.lastError && <div className="alert alert-soft alert-warning py-2 text-sm">{s.mine.lastError}</div>}
-          <div className="flex flex-wrap justify-end gap-2">
-            {confirmOff ? (
-              <>
-                <span className="self-center"><Trans>Forget your key? What it brought into your reading stays.</Trans></span>
-                <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(false)}>
-                  <Trans>Keep</Trans>
-                </button>
-                <button type="button" className="btn btn-error btn-soft btn-sm" disabled={forget.isPending} onClick={() => forget.mutate()}>
-                  <Trans>Forget it</Trans>
-                </button>
-              </>
-            ) : (
-              <>
-                <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(true)}>
-                  <Trans>Forget my key…</Trans>
-                </button>
-                <button type="button" className="btn btn-soft btn-sm" disabled={sync.isPending} onClick={() => sync.mutate()}>
-                  {sync.isPending && <span className="loading loading-spinner loading-xs" />}
-                  <Trans>Read my progress now</Trans>
-                </button>
-              </>
-            )}
-          </div>
-        </>
+          {confirmOff ? (
+            <div className="flex flex-wrap items-center gap-1">
+              <span><Trans>Forget your key? What it brought into your reading stays.</Trans></span>
+              <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(false)}>
+                <Trans>Keep</Trans>
+              </button>
+              <button type="button" className="btn btn-error btn-soft btn-sm" disabled={forget.isPending} onClick={() => forget.mutate()}>
+                <Trans>Forget it</Trans>
+              </button>
+            </div>
+          ) : (
+            <div className="flex gap-1">
+              <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(true)}>
+                <Trans>Forget my key…</Trans>
+              </button>
+              <button type="button" className="btn btn-text btn-sm btn-square" aria-label={t`Read my progress now`} title={t`Read my progress now`} disabled={sync.isPending} onClick={() => sync.mutate()}>
+                <span className={`icon-[tabler--refresh] size-5 ${sync.isPending ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+          )}
+          {s.mine.lastError && <div className="alert alert-soft alert-warning w-full py-2 text-sm">{s.mine.lastError}</div>}
+        </div>
       ) : adding ? (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -213,8 +196,8 @@ function MyAccount({ server: s, onChanged }: { server: ReadingServerSummary; onC
         </form>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-base-content/70">{t`Your own ${ph({ server: kind })} account brings your progress into your reading, and Finished it marks it read there too.`}</p>
-          <button type="button" className="btn btn-soft btn-sm" onClick={() => setAdding(true)}>
+          <p className="min-w-0 flex-1 basis-56 text-base-content/70">{t`Your own ${ph({ server: kind })} account brings your progress into your reading, and Finished it marks it read there too.`}</p>
+          <button type="button" className="btn btn-text btn-primary btn-sm" onClick={() => setAdding(true)}>
             <Trans>Connect your account…</Trans>
           </button>
         </div>
@@ -232,6 +215,8 @@ function ServerForm({ server, local, onDone, onCancel }: { server: ReadingServer
     mutationFn: (input: ReadingServerInput) => (server ? api.updateReadingServer(server.id, input) : api.connectReadingServer(input)),
     onSuccess: onDone,
   });
+  const [confirmOff, setConfirmOff] = useState(false);
+  const off = useMutation({ mutationFn: () => api.removeReadingServer(server!.id), onSuccess: onDone });
   const askKey = info.signIn === "key" || (info.signIn === "key-or-password" && !usePassword);
   const askPassword = info.signIn === "password" || (info.signIn === "key-or-password" && usePassword) || (info.signIn === "optional-password" && usePassword);
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -313,8 +298,24 @@ function ServerForm({ server, local, onDone, onCancel }: { server: ReadingServer
           </p>
         </div>
       )}
-      {save.isError && <div className="alert alert-soft alert-error text-sm">{save.error.message}</div>}
+      {(save.error ?? off.error) && <div className="alert alert-soft alert-error text-sm">{(save.error ?? off.error)!.message}</div>}
+      {confirmOff ? (
+        <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+          <span><Trans>Disconnect? Its titles go from your books; your reading stays.</Trans></span>
+          <button type="button" className="btn btn-text btn-sm" onClick={() => setConfirmOff(false)}>
+            <Trans>Keep</Trans>
+          </button>
+          <button type="button" className="btn btn-error btn-soft btn-sm" disabled={off.isPending} onClick={() => off.mutate()}>
+            <Trans>Disconnect</Trans>
+          </button>
+        </div>
+      ) : (
       <div className="flex flex-wrap justify-end gap-2">
+        {server && (
+          <button type="button" className="btn btn-text btn-error me-auto" onClick={() => setConfirmOff(true)}>
+            <Trans>Disconnect…</Trans>
+          </button>
+        )}
         <button type="button" className="btn btn-text" onClick={onCancel}>
           <Trans>Cancel</Trans>
         </button>
@@ -323,68 +324,219 @@ function ServerForm({ server, local, onDone, onCancel }: { server: ReadingServer
           {server ? <Trans>Save</Trans> : <Trans>Connect</Trans>}
         </button>
       </div>
+      )}
     </form>
   );
 }
 
 // ── On a book's page ────────────────────────────────────────────────────────
 
-/** "Also on Kavita (E-book)" with Open, and titles that might be this book ("Is this it?"). */
-export function BookCopies({ itemId, householdId, canEdit }: { itemId: string; householdId: string; canEdit: boolean }) {
+const FORMAT_ICON: Record<ReadingSourceView["format"], string> = {
+  ebook: "icon-[tabler--device-tablet]",
+  comic: "icon-[tabler--book-2]",
+  audio: "icon-[tabler--headphones]",
+  pdf: "icon-[tabler--file-type-pdf]",
+};
+
+/** The book's copies on the household's servers as one row of "Open" buttons, and titles that might be this book
+ * ("Is this it?"). "Not this book" waits behind "Wrong book?" — it's rarely needed, and one tap from Open otherwise. */
+export function BookCopies({ itemId, itemName, householdId, canEdit }: { itemId: string; itemName: string; householdId: string; canEdit: boolean }) {
   const qc = useQueryClient();
   const key = ["reading-sources", householdId, itemId];
   const copies = useQuery({ queryKey: key, queryFn: () => api.itemReadingSources(itemId) });
+  const servers = useQuery({ queryKey: ["reading-servers", householdId], queryFn: api.readingServers, staleTime: 60_000 });
+  const [fixing, setFixing] = useState(false);
+  const [finding, setFinding] = useState(false);
   const done = (data: Awaited<ReturnType<typeof api.itemReadingSources>>) => qc.setQueryData(key, data);
   const link = useMutation({ mutationFn: (sourceId: string) => api.linkReadingSource(itemId, sourceId), onSuccess: done });
   const refuse = useMutation({ mutationFn: (sourceId: string) => api.refuseReadingSource(itemId, sourceId), onSuccess: done });
   const c = copies.data;
-  if (!c || (!c.linked.length && !c.maybe.length)) return null;
+  const hasServers = (servers.data?.data.length ?? 0) > 0;
+  if (!c) return null;
+  const find = canEdit && hasServers && (
+    finding ? (
+      <FindCopy itemId={itemId} itemName={itemName} householdId={householdId} onDone={() => setFinding(false)} />
+    ) : (
+      <button type="button" className="btn btn-text btn-sm self-start" onClick={() => setFinding(true)}>
+        <span className="icon-[tabler--search] size-4" aria-hidden />
+        <Trans>Find it on your book servers…</Trans>
+      </button>
+    )
+  );
+  if (!c.linked.length && !c.maybe.length) return find ? <div className="flex flex-col gap-2">{find}</div> : null;
   const error = link.error ?? refuse.error;
+  const here = c.linked.filter((s) => !s.goneSince);
+  const gone = c.linked.filter((s) => s.goneSince);
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold text-base-content/70">
-        <Trans>Your copies</Trans>
-      </h3>
-      <ul className="flex flex-col gap-2">
-        {c.linked.map((s) => (
-          <li key={s.id} className="flex min-h-11 flex-wrap items-center gap-2 text-sm">
-            <span className="icon-[tabler--device-tablet] size-4 shrink-0 text-base-content/50" aria-hidden />
-            <span className="min-w-0 flex-1">
-              {t`${ph({ format: t(FORMAT[s.format]) })} on ${ph({ server: s.server })}`}
-              {s.goneSince && <span className="text-base-content/70"> · {t`no longer on ${ph({ server: s.server })}`}</span>}
-            </span>
-            {s.url && !s.goneSince && (
-              <a className="btn btn-soft btn-sm" href={s.url} target="_blank" rel="noopener noreferrer">
-                {t`Open in ${ph({ server: s.server })}`}
-                <span className="icon-[tabler--external-link] size-4" aria-hidden />
-              </a>
-            )}
-            {canEdit && (
-              <button type="button" className="btn btn-text btn-sm" disabled={refuse.isPending} onClick={() => refuse.mutate(s.id)}>
+      {c.linked.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-base-content/70">
+            <Trans>On your book servers</Trans>
+          </h3>
+          {canEdit && (
+            <button type="button" className="btn btn-text btn-xs tap" aria-pressed={fixing} onClick={() => setFixing(!fixing)}>
+              {fixing ? <Trans>Done</Trans> : <Trans>Wrong book?</Trans>}
+            </button>
+          )}
+        </div>
+      )}
+      {fixing ? (
+        <ul className="divide-y divide-base-300">
+          {c.linked.map((s) => (
+            <li key={s.id} className="flex min-h-11 flex-wrap items-center gap-2 py-1 text-sm">
+              <span className={`${FORMAT_ICON[s.format]} size-4 shrink-0 text-base-content/50`} aria-hidden />
+              <span className="min-w-0 flex-1">
+                {s.title}
+                <span className="text-base-content/70"> · {t`${ph({ format: t(FORMAT[s.format]) })} on ${ph({ server: s.server })}`}</span>
+              </span>
+              <button type="button" className="btn btn-soft btn-error btn-sm" disabled={refuse.isPending} onClick={() => refuse.mutate(s.id)}>
                 <Trans>Not this book</Trans>
               </button>
-            )}
-          </li>
-        ))}
-        {c.maybe.map((s) => (
-          <li key={s.id} className="flex min-h-11 flex-wrap items-center gap-2 text-sm">
-            <span className="icon-[tabler--help-circle] size-4 shrink-0 text-base-content/50" aria-hidden />
-            <span className="min-w-0 flex-1">
-              {t`Is this it? ${ph({ title: s.title })}${ph({ by: s.authors.length ? ` — ${s.authors.join(", ")}` : "" })} (${ph({ format: t(FORMAT[s.format]) })} on ${ph({ server: s.server })})`}
-            </span>
-            {canEdit && (
-              <>
-                <button type="button" className="btn btn-soft btn-primary btn-sm" disabled={link.isPending} onClick={() => link.mutate(s.id)}>
-                  <Trans>It's this book</Trans>
-                </button>
-                <button type="button" className="btn btn-text btn-sm" disabled={refuse.isPending} onClick={() => refuse.mutate(s.id)}>
-                  <Trans>No</Trans>
-                </button>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        here.length > 0 && (
+          <ul className="flex flex-wrap gap-2">
+            {here.map((s) => (
+              <li key={s.id}>
+                {s.url ? (
+                  <a className="btn btn-soft btn-sm" href={s.url} target="_blank" rel="noopener noreferrer" aria-label={t`Open the ${ph({ format: t(FORMAT[s.format]) })} in ${ph({ server: s.server })}`}>
+                    <span className={`${FORMAT_ICON[s.format]} size-4`} aria-hidden />
+                    {s.server}
+                    <span className="icon-[tabler--external-link] size-3.5 opacity-60" aria-hidden />
+                  </a>
+                ) : (
+                  <span className="btn btn-soft btn-sm pointer-events-none" aria-label={t`${ph({ format: t(FORMAT[s.format]) })} on ${ph({ server: s.server })}`}>
+                    <span className={`${FORMAT_ICON[s.format]} size-4`} aria-hidden />
+                    {s.server}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+      {!fixing && gone.length > 0 && (
+        <p className="text-sm text-base-content/70">{t`No longer on ${ph({ servers: [...new Set(gone.map((s) => s.server))].join(", ") })}`}</p>
+      )}
+      {c.maybe.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {c.maybe.map((s) => (
+            <li key={s.id} className="flex min-h-11 flex-wrap items-center gap-2 rounded-field bg-base-200 px-3 py-1 text-sm">
+              <span className="icon-[tabler--help-circle] size-4 shrink-0 text-base-content/50" aria-hidden />
+              <span className="min-w-0 flex-1">
+                {t`Is this it? ${ph({ title: s.title })}${ph({ by: s.authors.length ? ` — ${s.authors.join(", ")}` : "" })} (${ph({ format: t(FORMAT[s.format]) })} on ${ph({ server: s.server })})`}
+              </span>
+              {canEdit && (
+                <span className="flex gap-1">
+                  <button type="button" className="btn btn-text btn-sm" disabled={refuse.isPending} onClick={() => refuse.mutate(s.id)}>
+                    <Trans>No</Trans>
+                  </button>
+                  <button type="button" className="btn btn-soft btn-primary btn-sm" disabled={link.isPending} onClick={() => link.mutate(s.id)}>
+                    <Trans>It's this book</Trans>
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <div className="alert alert-soft alert-error text-sm">{error.message}</div>}
+      {find}
+    </div>
+  );
+}
+
+/**
+ * "Find it on your book servers…": search the household's catalogs for a title matching missed (another title, no ISBN)
+ * and link it; "Look again now" reads every server's catalog straight away instead of at the next sync.
+ */
+function FindCopy({ itemId, itemName, householdId, onDone }: { itemId: string; itemName: string; householdId: string; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [text, setText] = useState(itemName);
+  const [q, setQ] = useState(itemName);
+  useEffect(() => {
+    const id = setTimeout(() => setQ(text.trim()), 300);
+    return () => clearTimeout(id);
+  }, [text]);
+  const servers = useQuery({ queryKey: ["reading-servers", householdId], queryFn: api.readingServers, staleTime: 60_000 });
+  const found = useQuery({ queryKey: ["reading-search", householdId, itemId, q], queryFn: () => api.searchReadingSources(q, itemId), enabled: q.length > 1 });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["reading-sources", householdId, itemId] });
+    void qc.invalidateQueries({ queryKey: ["reading-search", householdId, itemId] });
+  };
+  const link = useMutation({
+    mutationFn: (sourceId: string) => api.linkReadingSource(itemId, sourceId),
+    onSuccess: (data) => {
+      qc.setQueryData(["reading-sources", householdId, itemId], data);
+      void qc.invalidateQueries({ queryKey: ["reading-search", householdId, itemId] });
+    },
+  });
+  const lookAgain = useMutation({
+    mutationFn: () => Promise.all((servers.data?.data ?? []).map((s) => api.syncReadingServer(s.id))),
+    onSettled: () => {
+      refresh();
+      void qc.invalidateQueries({ queryKey: ["reading-servers", householdId] });
+    },
+  });
+  const list = found.data?.data ?? [];
+  const error = found.error ?? link.error ?? lookAgain.error;
+  return (
+    <div className="flex flex-col gap-2 rounded-box bg-base-200 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">
+          <Trans>Find it on your book servers</Trans>
+        </h3>
+        <button type="button" className="btn btn-text btn-xs tap" onClick={onDone}>
+          <Trans>Done</Trans>
+        </button>
+      </div>
+      <label className="input input-sm">
+        <span className="icon-[tabler--search] size-4 text-base-content/50" aria-hidden />
+        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={t`Title, author or ISBN`} aria-label={t`Search your book servers`} />
+      </label>
+      {q.length > 1 && found.isSuccess && !list.length && (
+        <p className="text-sm text-base-content/70">
+          <Trans>Nothing like that on your book servers yet.</Trans>
+        </p>
+      )}
+      {list.length > 0 && (
+        <ul className="divide-y divide-base-300">
+          {list.map((s) => (
+            <li key={s.id} className="flex min-h-11 flex-wrap items-center gap-2 py-1 text-sm">
+              <span className={`${FORMAT_ICON[s.format]} size-4 shrink-0 text-base-content/50`} aria-hidden />
+              <span className="min-w-0 flex-1">
+                {s.title}
+                {s.authors.length > 0 && <span className="text-base-content/70"> — {s.authors.join(", ")}</span>}
+                <span className="block text-base-content/70">
+                  {t`${ph({ format: t(FORMAT[s.format]) })} on ${ph({ server: s.server })}`}
+                  {s.linkedTo && <> · {t`linked to ${ph({ thing: s.linkedTo.name })}`}</>}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="btn btn-soft btn-primary btn-sm"
+                disabled={link.isPending}
+                aria-label={t`Link ${ph({ title: s.title })} on ${ph({ server: s.server })} to this book`}
+                onClick={() => link.mutate(s.id)}
+              >
+                <Trans>It's this book</Trans>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-sm text-base-content/70">
+        <span>
+          <Trans>Just added it there?</Trans>
+        </span>
+        <button type="button" className="btn btn-text btn-sm" disabled={lookAgain.isPending} onClick={() => lookAgain.mutate()}>
+          <span className={`icon-[tabler--refresh] size-4 ${lookAgain.isPending ? "animate-spin" : ""}`} aria-hidden />
+          {lookAgain.isPending ? <Trans>Looking…</Trans> : <Trans>Look again now</Trans>}
+        </button>
+      </div>
       {error && <div className="alert alert-soft alert-error text-sm">{error.message}</div>}
     </div>
   );

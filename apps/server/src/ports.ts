@@ -21,7 +21,7 @@
  *   Speech    → a Whisper-style transcription server (OpenAI-compatible /v1/audio/transcriptions)
  */
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import type { GradedInfo, GradingService, MarketListing, StolenBikeReport, EnergyStarMatch, FuelEconomyVehicle, CardGame, CardInfo, CoinIssuer, CollectibleInfo, CollectibleKind, CollectiblePrice, ExchangeRates, PlanLimits } from "@ferret/shared";
+import type { SeriesHit, SeriesInfo, GradedInfo, GradingService, MarketListing, StolenBikeReport, EnergyStarMatch, FuelEconomyVehicle, CardGame, CardInfo, CoinIssuer, CollectibleInfo, CollectibleKind, CollectiblePrice, ExchangeRates, PlanLimits } from "@ferret/shared";
 import type { SupportRelease } from "./db/schema/inventory";
 import type * as schema from "./db/schema";
 import type { Catalogs } from "./lib/language";
@@ -201,6 +201,10 @@ export interface CollectibleCatalog {
   prices?(key: string, id: string, issue: string, currency: string): Promise<CollectiblePrice[]>;
   /** Coins: the issuers (countries and the like) coins are searched by. */
   issuers?(key: string): Promise<CoinIssuer[]>;
+  /** Comics: series (Comic Vine's volumes) by name. */
+  findSeries?(key: string, query: string): Promise<SeriesHit[]>;
+  /** Comics: one series with its issues. Null: no such one. */
+  series?(key: string, id: string): Promise<SeriesInfo | null>;
 }
 
 export interface Jobs {
@@ -224,6 +228,10 @@ export interface Hardcover extends ProductLookup {
   /** New tokens for a refresh token (each is good once); "revoked" when Hardcover no longer takes it. */
   refresh(refreshToken: string): Promise<HardcoverTokens | "revoked">;
   revoke(refreshToken: string): Promise<void>;
+  /** Series by name (lib/series.ts). */
+  findSeries?(query: string): Promise<SeriesHit[]>;
+  /** One series with its volumes, one book per position (the edition most readers have). Null: no such series. */
+  series?(id: string): Promise<SeriesInfo | null>;
 }
 export interface HardcoverDevice {
   deviceCode: string;

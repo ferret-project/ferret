@@ -204,6 +204,34 @@ describe("connecting a server and syncing its catalog", () => {
     expect(scan.data).toEqual([expect.objectContaining({ title: "Dracula", server: "Calibre" })]);
   });
 
+  it("Find it on your book servers: by title words, author or ISBN; linked by hand; never another household's", async () => {
+    const { ann, jobs, user } = await library();
+    await send(ann, "POST", "/api/v1/reading-servers", { kind: "calibre", url: "http://books.example" });
+    await jobs.drain();
+    // A name matching can't link: no ISBN, other words.
+    const mine = await ann.addItem({ name: "Count Dracula (my copy)" });
+    type Found = { data: { id: string; title: string; server: string; linkedTo: { name: string } | null }[] };
+    const search = async (q: string, u = ann) => (await (await send(u, "GET", `/api/v1/reading-servers/search?${new URLSearchParams({ q, item: mine.id })}`)).json()) as Found;
+    expect((await search("dracula")).data).toEqual([expect.objectContaining({ title: "Dracula", server: "Calibre", linkedTo: null })]);
+    expect((await search("STOKER")).data.map((d) => d.title)).toEqual(["Dracula"]);
+    expect((await search("978-0-14-143984-6")).data.map((d) => d.title)).toEqual(["Dracula"]);
+    // Not every word (another spelling): the titles with some of them, best first.
+    expect((await search("dracula zebra")).data.map((d) => d.title)).toEqual(["Dracula"]);
+    expect((await search("zebra giraffe")).data).toEqual([]);
+    expect((await search("%")).data).toEqual([]);
+    const id = (await search("dracula")).data[0]!.id;
+    const linked = (await (await send(ann, "POST", `/api/v1/items/${mine.id}/reading-sources/${id}`)).json()) as { linked: { title: string; matchedBy: string }[] };
+    expect(linked.linked).toEqual([expect.objectContaining({ title: "Dracula", matchedBy: "tap" })]);
+    // Linked to it now: not offered for it again; for another book it says where it is.
+    expect((await search("dracula")).data).toEqual([]);
+    const other = await ann.addItem({ name: "Something else" });
+    const elsewhere = (await (await send(ann, "GET", `/api/v1/reading-servers/search?q=dracula&item=${other.id}`)).json()) as Found;
+    expect(elsewhere.data[0]!.linkedTo).toEqual(expect.objectContaining({ name: "Count Dracula (my copy)" }));
+    // Another household sees none of it.
+    const bob = await user("bob");
+    expect(((await (await send(bob, "GET", "/api/v1/reading-servers/search?q=dracula")).json()) as Found).data).toEqual([]);
+  });
+
   it("a book added after the sync finds its copy when its page is opened", async () => {
     const { ann, jobs } = await library();
     await send(ann, "POST", "/api/v1/reading-servers", { kind: "calibre", url: "http://books.example" });
@@ -318,6 +346,12 @@ describe("each person's own Kavita: progress and mark read", () => {
     await send(ann, "POST", `/api/v1/reading-servers/${server.id}/me/sync`);
     const again = (await (await send(ann, "GET", `/api/v1/items/${dracula.id}/reading`)).json()) as { reads: unknown[] };
     expect(again.reads).toHaveLength(1);
+    // The Reading screen's Continue opens it in Kavita's reader, at that chapter.
+    const shelves = (await (await send(ann, "GET", "/api/v1/reading")).json()) as { continue: { item: { id: string }; open?: { url: string; server: string; format: string }; keptBy?: unknown }[] };
+    const open = shelves.continue.find((b) => b.item.id === dracula.id)!.open!;
+    expect(open).toMatchObject({ server: "Kavita", format: "ebook" });
+    expect(shelves.continue.find((b) => b.item.id === dracula.id)).toMatchObject({ keptBy: [{ id: server.id, name: "Kavita" }] });
+    expect(open.url).toMatch(/^http:\/\/books\.example\/library\/\d+\/series\/\d+\/book\/\d+$/);
     // Never shown: the key.
     expect(JSON.stringify(await (await send(ann, "GET", "/api/v1/reading-servers")).json())).not.toContain("anns-key");
   });

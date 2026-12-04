@@ -1,0 +1,235 @@
+{
+ "search": {
+  "data": {
+   "search": {
+    "results": {
+     "facet_counts": [],
+     "found": 1,
+     "hits": [
+      {
+       "document": {
+        "author": {
+         "id": 227859,
+         "image": {
+          "color": "#a28e82",
+          "color_name": "Gray",
+          "height": 2048,
+          "id": 6729401,
+          "url": "https://assets.hardcover.app/author/227859/ad26ce5d-a19c-4a72-9f0a-250d286db1d6.jpg",
+          "width": 1364
+         },
+         "name": "Terry Pratchett",
+         "slug": "terry-pratchett"
+        },
+        "author_name": "Terry Pratchett",
+        "books": [
+         "The Colour Of Magic",
+         "The Light Fantastic",
+         "Sourcery",
+         "Eric",
+         "Interesting Times"
+        ],
+        "books_count": 11,
+        "id": "10256",
+        "name": "Discworld - Rincewind",
+        "primary_books_count": 8,
+        "readers_count": 10416,
+        "slug": "discworld-rincewind"
+       },
+       "highlight": {
+        "name": {
+         "matched_tokens": [
+          "Discworld",
+          "Rincewind"
+         ],
+         "snippet": "<mark>Discworld</mark> - <mark>Rincewind</mark>"
+        }
+       },
+       "highlights": [
+        {
+         "field": "name",
+         "matched_tokens": [
+          "Discworld",
+          "Rincewind"
+         ],
+         "snippet": "<mark>Discworld</mark> - <mark>Rincewind</mark>"
+        }
+       ],
+       "text_match": 1157451471441625000,
+       "text_match_info": {
+        "best_field_score": "2211897868544",
+        "best_field_weight": 2,
+        "fields_matched": 1,
+        "num_tokens_dropped": 0,
+        "score": "1157451471441625105",
+        "tokens_matched": 2,
+        "typo_prefix_score": 0
+       }
+      }
+     ],
+     "out_of": 294143,
+     "page": 1,
+     "request_params": {
+      "collection_name": "Series_production_1760904561",
+      "first_q": "discworld rincewind",
+      "per_page": 8,
+      "q": "discworld rincewind"
+     },
+     "search_cutoff": false,
+     "search_time_ms": 0
+    }
+   }
+  }
+ },
+ "series": {
+  "data": {
+   "series_by_pk": {
+    "id": 10256,
+    "name": "Discworld - Rincewind",
+    "slug": "discworld-rincewind",
+    "is_completed": null,
+    "author": {
+     "name": "Terry Pratchett"
+    },
+    "book_series": [
+     {
+      "position": 1,
+      "details": "1",
+      "book": {
+       "title": "The Colour Of Magic",
+       "slug": "the-colour-of-magic",
+       "release_date": "1983-12-01",
+       "image": {
+        "url": "https://assets.hardcover.app/edition/30598805/04845bcc-a382-4cdc-9b69-30c21676392b.jpg"
+       },
+       "editions": [
+        {
+         "isbn_13": "9780060855925"
+        }
+       ]
+      }
+     },
+     {
+      "position": 2,
+      "details": "2",
+      "book": {
+       "title": "The Light Fantastic",
+       "slug": "the-light-fantastic",
+       "release_date": "1986-05-26",
+       "image": {
+        "url": "https://assets.hardcover.app/edition/30538267/4b7c4f8610e1ca3d0380203ca485a06bd65174ea.jpeg"
+       },
+       "editions": [
+        {
+         "isbn_13": "9780061020704"
+        }
+       ]
+      }
+     },
+     {
+      "position": 3,
+      "details": "3",
+      "book": {
+       "title": "Sourcery",
+       "slug": "sourcery",
+       "release_date": "1988-01-01",
+       "image": {
+        "url": "https://assets.hardcover.app/edition/31427039/58be2f20eaeb8658eacc5c2de43fbb61c2c26cb2.jpeg"
+       },
+       "editions": [
+        {
+         "isbn_13": "9780552152624"
+        }
+       ]
+      }
+     },
+     {
+      "position": 4,
+      "details": "4",
+      "book": {
+       "title": "Eric",
+       "slug": "eric",
+       "release_date": "1990-01-01",
+       "image": {
+        "url": "https://assets.hardcover.app/edition/30917989/507ee2a0e727038d8889771757ff1b47db5a5f95.jpeg"
+       },
+       "editions": [
+        {
+         "isbn_13": "9780380821211"
+        }
+       ]
+      }
+     },
+     {
+      "position": 5,
+      "details": "5",
+      "book": {
+       "title": "Interesting Times",
+       "slug": "interesting-times",
+       "release_date": "1994-01-01",
+       "image": {
+        "url": "https://assets.hardcover.app/edition/31954810/65cd018cc384796ab0866e0941c61fe5e63ebe1a.jpeg"
+       },
+       "editions": [
+        {
+         "isbn_13": "9780061056901"
+        }
+       ]
+      }
+     },
+     {
+      "position": 6,
+      "details": "6",
+      "book": {
+       "title": "The Last Continent",
+       "slug": "the-last-continent",
+       "release_date": "1998-01-01",
+       "image": {
+        "url": "https://assets.hardcover.app/edition/31471075/dd7a38fc-4906-4aeb-bed5-1cfea154936b.jpg"
+       },
+       "editions": [
+        {
+         "isbn_13": "9780552154185"
+        }
+       ]
+      }
+     },
+     {
+      "position": 7,
+      "details": "7",
+      "book": {
+       "title": "The Last Hero",
+       "slug": "the-last-hero",
+       "release_date": "2001-01-01",
+       "image": {
+        "url": "https://assets.hardcover.app/edition/31767091/f24f51e506334b41cc6d462b04c0cfbfc6da107d.jpeg"
+       },
+       "editions": [
+        {
+         "isbn_13": "9780060507770"
+        }
+       ]
+      }
+     },
+     {
+      "position": 8,
+      "details": "8",
+      "book": {
+       "title": "Unseen Academicals",
+       "slug": "unseen-academicals",
+       "release_date": "2009-10-06",
+       "image": {
+        "url": "https://assets.hardcover.app/edition/31519394/f701a2bff20002afc762c53a43414f29bf96b6b6.jpeg"
+       },
+       "editions": [
+        {
+         "isbn_13": "9780061161704"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ }
+}

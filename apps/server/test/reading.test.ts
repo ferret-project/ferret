@@ -126,7 +126,7 @@ describe("reading", () => {
     expect(s.toRead.map((b) => b.item.name)).toEqual(["Emma"]);
     expect(s.readThisYear).toMatchObject({ year, count: 1 });
     expect(s.readThisYear.books.map((b) => [b.item.name, b.finishedOn])).toEqual([["Saga Vol. 1", `${year}-01-15`]]);
-    expect(s.series).toMatchObject([{ id: saga.id, name: "Saga", owned: 1, wanted: 1 }]);
+    expect(s.series).toMatchObject([{ id: saga.id, name: "Saga", owned: 1, wanted: 1, total: null, followed: false }]);
     expect(s.recent.map((b) => b.item.name)).toEqual(["Saga Vol. 1", "Emma", "Dune"]); // books only, newest first
     expect(s.household.map((h) => [h.name, h.count]).sort()).toEqual([["ann", 1], ["bob", 1]]);
   });

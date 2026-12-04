@@ -1,0 +1,220 @@
+[
+ {
+  "path": "/api/search/",
+  "params": {
+   "format": "json",
+   "query": "saga",
+   "resources": "volume",
+   "limit": "10",
+   "field_list": "id,name,start_year,count_of_issues,publisher"
+  },
+  "body": {
+   "error": "OK",
+   "limit": 10,
+   "offset": 0,
+   "number_of_page_results": 10,
+   "number_of_total_results": 407,
+   "status_code": 1,
+   "results": [
+    {
+     "count_of_issues": 72,
+     "id": 46568,
+     "name": "Saga",
+     "publisher": {
+      "api_detail_url": "https://comicvine.gamespot.com/api/publisher/4010-513/",
+      "id": 513,
+      "name": "Image"
+     },
+     "start_year": "2012",
+     "resource_type": "volume"
+    },
+    {
+     "count_of_issues": 12,
+     "id": 52845,
+     "name": "Saga",
+     "publisher": {
+      "api_detail_url": "https://comicvine.gamespot.com/api/publisher/4010-513/",
+      "id": 513,
+      "name": "Image"
+     },
+     "start_year": "2012",
+     "resource_type": "volume"
+    },
+    {
+     "count_of_issues": 12,
+     "id": 110032,
+     "name": "Saga",
+     "publisher": {
+      "api_detail_url": "https://comicvine.gamespot.com/api/publisher/4010-2855/",
+      "id": 2855,
+      "name": "Cross Cult"
+     },
+     "start_year": "2013",
+     "resource_type": "volume"
+    },
+    {
+     "count_of_issues": 10,
+     "id": 140385,
+     "name": "Saga",
+     "publisher": {
+      "api_detail_url": "https://comicvine.gamespot.com/api/publisher/4010-4788/",
+      "id": 4788,
+      "name": "Urban Comics"
+     },
+     "start_year": "2013",
+     "resource_type": "volume"
+    }
+   ],
+   "version": "1.0"
+  }
+ },
+ {
+  "path": "/api/volume/4050-46568/",
+  "params": {
+   "format": "json",
+   "field_list": "id,name,start_year,publisher,site_detail_url"
+  },
+  "body": {
+   "error": "OK",
+   "limit": 1,
+   "offset": 0,
+   "number_of_page_results": 1,
+   "number_of_total_results": 1,
+   "status_code": 1,
+   "results": {
+    "id": 46568,
+    "name": "Saga",
+    "publisher": {
+     "api_detail_url": "https://comicvine.gamespot.com/api/publisher/4010-513/",
+     "id": 513,
+     "name": "Image"
+    },
+    "site_detail_url": "https://comicvine.gamespot.com/saga/4050-46568/",
+    "start_year": "2012"
+   },
+   "version": "1.0"
+  }
+ },
+ {
+  "path": "/api/issues/",
+  "params": {
+   "format": "json",
+   "filter": "volume:46568",
+   "sort": "cover_date:asc",
+   "limit": "100",
+   "offset": "0",
+   "field_list": "id,name,issue_number,cover_date,store_date,image,site_detail_url"
+  },
+  "body": {
+   "error": "OK",
+   "limit": 100,
+   "offset": 0,
+   "number_of_page_results": 5,
+   "number_of_total_results": 72,
+   "status_code": 1,
+   "results": [
+    {
+     "cover_date": "2012-03-01",
+     "id": 321297,
+     "image": {
+      "icon_url": "https://comicvine.gamespot.com/a/uploads/square_avatar/10/108980/2260155-saga__1__2012_.jpg",
+      "medium_url": "https://comicvine.gamespot.com/a/uploads/scale_medium/10/108980/2260155-saga__1__2012_.jpg",
+      "screen_url": "https://comicvine.gamespot.com/a/uploads/screen_medium/10/108980/2260155-saga__1__2012_.jpg",
+      "screen_large_url": "https://comicvine.gamespot.com/a/uploads/screen_kubrick/10/108980/2260155-saga__1__2012_.jpg",
+      "small_url": "https://comicvine.gamespot.com/a/uploads/scale_small/10/108980/2260155-saga__1__2012_.jpg",
+      "super_url": "https://comicvine.gamespot.com/a/uploads/scale_large/10/108980/2260155-saga__1__2012_.jpg",
+      "thumb_url": "https://comicvine.gamespot.com/a/uploads/scale_avatar/10/108980/2260155-saga__1__2012_.jpg",
+      "tiny_url": "https://comicvine.gamespot.com/a/uploads/square_mini/10/108980/2260155-saga__1__2012_.jpg",
+      "original_url": "https://comicvine.gamespot.com/a/uploads/original/10/108980/2260155-saga__1__2012_.jpg",
+      "image_tags": "All Images"
+     },
+     "issue_number": "1",
+     "name": "Chapter One",
+     "site_detail_url": "https://comicvine.gamespot.com/saga-1-chapter-one/4000-321297/",
+     "store_date": "2012-03-14"
+    },
+    {
+     "cover_date": "2012-04-01",
+     "id": 329242,
+     "image": {
+      "icon_url": "https://comicvine.gamespot.com/a/uploads/square_avatar/6/67663/3501433-02.jpg",
+      "medium_url": "https://comicvine.gamespot.com/a/uploads/scale_medium/6/67663/3501433-02.jpg",
+      "screen_url": "https://comicvine.gamespot.com/a/uploads/screen_medium/6/67663/3501433-02.jpg",
+      "screen_large_url": "https://comicvine.gamespot.com/a/uploads/screen_kubrick/6/67663/3501433-02.jpg",
+      "small_url": "https://comicvine.gamespot.com/a/uploads/scale_small/6/67663/3501433-02.jpg",
+      "super_url": "https://comicvine.gamespot.com/a/uploads/scale_large/6/67663/3501433-02.jpg",
+      "thumb_url": "https://comicvine.gamespot.com/a/uploads/scale_avatar/6/67663/3501433-02.jpg",
+      "tiny_url": "https://comicvine.gamespot.com/a/uploads/square_mini/6/67663/3501433-02.jpg",
+      "original_url": "https://comicvine.gamespot.com/a/uploads/original/6/67663/3501433-02.jpg",
+      "image_tags": "All Images"
+     },
+     "issue_number": "2",
+     "name": "Chapter Two",
+     "site_detail_url": "https://comicvine.gamespot.com/saga-2-chapter-two/4000-329242/",
+     "store_date": "2012-04-11"
+    },
+    {
+     "cover_date": "2012-05-01",
+     "id": 335911,
+     "image": {
+      "icon_url": "https://comicvine.gamespot.com/a/uploads/square_avatar/6/67663/3501434-03.jpg",
+      "medium_url": "https://comicvine.gamespot.com/a/uploads/scale_medium/6/67663/3501434-03.jpg",
+      "screen_url": "https://comicvine.gamespot.com/a/uploads/screen_medium/6/67663/3501434-03.jpg",
+      "screen_large_url": "https://comicvine.gamespot.com/a/uploads/screen_kubrick/6/67663/3501434-03.jpg",
+      "small_url": "https://comicvine.gamespot.com/a/uploads/scale_small/6/67663/3501434-03.jpg",
+      "super_url": "https://comicvine.gamespot.com/a/uploads/scale_large/6/67663/3501434-03.jpg",
+      "thumb_url": "https://comicvine.gamespot.com/a/uploads/scale_avatar/6/67663/3501434-03.jpg",
+      "tiny_url": "https://comicvine.gamespot.com/a/uploads/square_mini/6/67663/3501434-03.jpg",
+      "original_url": "https://comicvine.gamespot.com/a/uploads/original/6/67663/3501434-03.jpg",
+      "image_tags": "All Images"
+     },
+     "issue_number": "3",
+     "name": "Chapter Three",
+     "site_detail_url": "https://comicvine.gamespot.com/saga-3-chapter-three/4000-335911/",
+     "store_date": "2012-05-16"
+    },
+    {
+     "cover_date": "2012-06-01",
+     "id": 341531,
+     "image": {
+      "icon_url": "https://comicvine.gamespot.com/a/uploads/square_avatar/6/67663/3501435-04.jpg",
+      "medium_url": "https://comicvine.gamespot.com/a/uploads/scale_medium/6/67663/3501435-04.jpg",
+      "screen_url": "https://comicvine.gamespot.com/a/uploads/screen_medium/6/67663/3501435-04.jpg",
+      "screen_large_url": "https://comicvine.gamespot.com/a/uploads/screen_kubrick/6/67663/3501435-04.jpg",
+      "small_url": "https://comicvine.gamespot.com/a/uploads/scale_small/6/67663/3501435-04.jpg",
+      "super_url": "https://comicvine.gamespot.com/a/uploads/scale_large/6/67663/3501435-04.jpg",
+      "thumb_url": "https://comicvine.gamespot.com/a/uploads/scale_avatar/6/67663/3501435-04.jpg",
+      "tiny_url": "https://comicvine.gamespot.com/a/uploads/square_mini/6/67663/3501435-04.jpg",
+      "original_url": "https://comicvine.gamespot.com/a/uploads/original/6/67663/3501435-04.jpg",
+      "image_tags": "All Images"
+     },
+     "issue_number": "4",
+     "name": "Chapter Four",
+     "site_detail_url": "https://comicvine.gamespot.com/saga-4-chapter-four/4000-341531/",
+     "store_date": "2012-06-20"
+    },
+    {
+     "cover_date": "2012-07-01",
+     "id": 346353,
+     "image": {
+      "icon_url": "https://comicvine.gamespot.com/a/uploads/square_avatar/6/67663/3501436-05.jpg",
+      "medium_url": "https://comicvine.gamespot.com/a/uploads/scale_medium/6/67663/3501436-05.jpg",
+      "screen_url": "https://comicvine.gamespot.com/a/uploads/screen_medium/6/67663/3501436-05.jpg",
+      "screen_large_url": "https://comicvine.gamespot.com/a/uploads/screen_kubrick/6/67663/3501436-05.jpg",
+      "small_url": "https://comicvine.gamespot.com/a/uploads/scale_small/6/67663/3501436-05.jpg",
+      "super_url": "https://comicvine.gamespot.com/a/uploads/scale_large/6/67663/3501436-05.jpg",
+      "thumb_url": "https://comicvine.gamespot.com/a/uploads/scale_avatar/6/67663/3501436-05.jpg",
+      "tiny_url": "https://comicvine.gamespot.com/a/uploads/square_mini/6/67663/3501436-05.jpg",
+      "original_url": "https://comicvine.gamespot.com/a/uploads/original/6/67663/3501436-05.jpg",
+      "image_tags": "All Images"
+     },
+     "issue_number": "5",
+     "name": "Chapter Five",
+     "site_detail_url": "https://comicvine.gamespot.com/saga-5-chapter-five/4000-346353/",
+     "store_date": "2012-07-18"
+    }
+   ],
+   "version": "1.0"
+  }
+ }
+]

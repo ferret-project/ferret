@@ -3,7 +3,7 @@
  * Needs the server admin's free key (sent as `api_key`, so addresses are never put in errors or logs); Comic Vine asks
  * for no more than one request a second, so calls wait their turn here. Only the words searched are sent.
  */
-import type { CollectibleInfo } from "@ferret/shared";
+import type { CollectibleInfo, SeriesHit, SeriesInfo, SeriesVolume } from "@ferret/shared";
 import { CatalogKeyError, CatalogLimitError, type CollectibleCatalog } from "../../ports";
 
 const API = "https://comicvine.gamespot.com/api";
@@ -13,7 +13,26 @@ const ISSUE_FIELDS = "id,name,issue_number,volume,cover_date,image,site_detail_u
 
 type Image = { small_url?: string; medium_url?: string; super_url?: string; original_url?: string };
 type Issue = { id: number; name?: string | null; issue_number?: string | null; cover_date?: string | null; image?: Image | null; site_detail_url?: string | null; volume?: { id: number; name?: string } | null };
-type Volume = { id: number; name?: string; start_year?: string | null; count_of_issues?: number | null; publisher?: { name?: string } | null };
+type Volume = { id: number; name?: string; start_year?: string | null; count_of_issues?: number | null; publisher?: { name?: string } | null; site_detail_url?: string | null };
+type VolumeIssue = { id: number; name?: string | null; issue_number?: string | null; cover_date?: string | null; store_date?: string | null; image?: Image | null; site_detail_url?: string | null };
+const ISSUES_PAGE = 100;
+/** A long-running series is capped: a few thousand issues at 100 a call, within Comic Vine's hourly allowance. */
+const MAX_ISSUE_PAGES = 20;
+
+export function toSeriesVolume(i: VolumeIssue): SeriesVolume | null {
+  const n = Number(i.issue_number);
+  if (!i.issue_number || !Number.isFinite(n)) return null;
+  const date = i.store_date ?? i.cover_date ?? null;
+  return {
+    position: n,
+    label: null,
+    title: i.name?.trim() || `#${i.issue_number}`,
+    released: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+    isbn: null,
+    cover: https(i.image?.small_url ?? i.image?.medium_url),
+    url: https(i.site_detail_url),
+  };
+}
 type Reply<T> = { status_code: number; error?: string; results: T };
 
 const https = (url: string | null | undefined) => (url?.startsWith("https://") ? url : null);
@@ -101,6 +120,43 @@ export class ComicVineIssues implements CollectibleCatalog {
     if (!issue?.id) return null;
     const volume = issue.volume?.id ? await this.json<Volume>(key, `/volume/4050-${issue.volume.id}/`, { field_list: "id,publisher" }).catch(() => null) : null;
     return toComic(issue, volume?.publisher?.name);
+  }
+
+  async findSeries(key: string, query: string): Promise<SeriesHit[]> {
+    const found = (await this.json<Volume[]>(key, "/search/", { query, resources: "volume", limit: "10", field_list: "id,name,start_year,count_of_issues,publisher" })) ?? [];
+    return found.flatMap((v) =>
+      v.name
+        ? [{ source: "comicvine" as const, id: String(v.id), name: v.name, author: v.publisher?.name ?? null, count: v.count_of_issues ?? null, about: v.start_year ? String(v.start_year) : null }]
+        : [],
+    );
+  }
+
+  async series(key: string, id: string): Promise<SeriesInfo | null> {
+    if (!/^\d+$/.test(id)) return null;
+    const volume = await this.json<Volume>(key, `/volume/4050-${id}/`, { field_list: "id,name,start_year,publisher,site_detail_url" });
+    if (!volume?.id || !volume.name) return null;
+    const issues: VolumeIssue[] = [];
+    for (let page = 0; page < MAX_ISSUE_PAGES; page++) {
+      const got = (await this.json<VolumeIssue[]>(key, "/issues/", {
+        filter: `volume:${id}`,
+        sort: "cover_date:asc",
+        limit: String(ISSUES_PAGE),
+        offset: String(page * ISSUES_PAGE),
+        field_list: "id,name,issue_number,cover_date,store_date,image,site_detail_url",
+      })) ?? [];
+      issues.push(...got);
+      if (got.length < ISSUES_PAGE) break;
+    }
+    const volumes = issues.flatMap((i) => toSeriesVolume(i) ?? []).sort((a, b) => a.position - b.position);
+    return {
+      source: "comicvine",
+      id: String(volume.id),
+      name: volume.start_year ? `${volume.name} (${volume.start_year})` : volume.name,
+      author: volume.publisher?.name ?? null,
+      complete: null,
+      url: https(volume.site_detail_url),
+      volumes: volumes.filter((v, i) => i === 0 || v.position !== volumes[i - 1]!.position),
+    };
   }
 
   async find(key: string, q: { text: string }) {

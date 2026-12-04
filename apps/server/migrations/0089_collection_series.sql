@@ -1,0 +1,1 @@
+ALTER TABLE `collection` ADD `series` text;

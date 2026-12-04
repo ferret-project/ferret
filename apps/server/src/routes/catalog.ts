@@ -1,10 +1,11 @@
 /** /api/v1/categories, /api/v1/tags and /api/v1/templates — thin; see lib/catalog.ts and lib/templates.ts. */
-import { categoryInput, categoryPatch, collectionInput, collectionPatch, tagPatch, templateInput, templatePatch } from "@ferret/shared";
+import { type SeriesSource, categoryInput, categoryPatch, collectionInput, collectionPatch, collectionSeriesInput, seriesSources, seriesWantInput, tagPatch, templateInput, templatePatch } from "@ferret/shared";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import * as svc from "../lib/catalog";
 import * as templates from "../lib/templates";
 import * as collections from "../lib/collections";
+import * as series from "../lib/series";
 import { type AppEnv, body, callerOf, requireHousehold, requireUser, requireWriter } from "../lib/context";
 
 export const catalog = new Hono<AppEnv>();
@@ -77,6 +78,32 @@ catalog.delete("/templates/:id", requireWriter, async (c) => {
 // ── Collections (the things in one: GET /items?collectionId=…&wanted=include) ─────────────────────────────
 catalog.get("/collections", async (c) => c.json({ data: await collections.listCollections(callerOf(c)) }));
 catalog.post("/collections", requireWriter, async (c) => c.json(await collections.createCollection(callerOf(c), await body(c.req.raw, collectionInput)), 201));
+// A collection that's a series in Hardcover or Comic Vine (lib/series.ts).
+catalog.get("/collections/:id/series", async (c) => {
+  const view = await series.collectionSeries(callerOf(c), c.var.config.FILES_KEY, c.req.param("id"));
+  // Things typed in by hand get their volume's ISBN (so the barcode look-up brings covers) — when the person may write.
+  if (c.var.role !== "viewer" && !c.var.apiKey?.readOnly) await series.fillIsbns(callerOf(c), view);
+  return c.json(view);
+});
+catalog.get("/collections/:id/series/search", async (c) => {
+  const source = seriesSources.includes(c.req.query("source") as SeriesSource) ? (c.req.query("source") as SeriesSource) : "hardcover";
+  await collections.getCollection(callerOf(c), c.req.param("id"));
+  return c.json({ data: await series.findSeries(callerOf(c), c.var.config.FILES_KEY, source, (c.req.query("q") ?? "").slice(0, 200)) });
+});
+catalog.put("/collections/:id/series", requireWriter, async (c) =>
+  c.json(await series.setCollectionSeries(callerOf(c), c.var.config.FILES_KEY, c.req.param("id"), await body(c.req.raw, collectionSeriesInput))),
+);
+catalog.delete("/collections/:id/series", requireWriter, async (c) => {
+  await series.clearCollectionSeries(callerOf(c), c.req.param("id"));
+  return c.body(null, 204);
+});
+catalog.post("/collections/:id/series/want", requireWriter, async (c) =>
+  c.json(await series.wantVolume(callerOf(c), c.var.config.FILES_KEY, c.req.param("id"), (await body(c.req.raw, seriesWantInput)).position), 201),
+);
+catalog.post("/collections/:id/series/seen", requireWriter, async (c) => {
+  await series.seen(callerOf(c), c.req.param("id"));
+  return c.body(null, 204);
+});
 catalog.get("/collections/:id", async (c) => c.json(await collections.getCollection(callerOf(c), c.req.param("id"))));
 catalog.patch("/collections/:id", requireWriter, async (c) =>
   c.json(await collections.updateCollection(callerOf(c), c.req.param("id"), await body(c.req.raw, collectionPatch))),

@@ -39,6 +39,30 @@ Removing a collection keeps the things you own (just not in a collection any mor
 
 Claude can see your collections too: *"which Morgan dollars am I still missing?"*, *"add the 1884-O to my Morgans."*
 
+## A book or comic series
+
+A collection can be a series in **Hardcover** (books) or **Comic Vine** (comics) — on its page, **Find its series…**,
+then **This one**. It needs the server admin to have connected Hardcover, or saved a Comic Vine key, in
+**Settings → Server**.
+
+The page then says how many you have (*You have 2 of 48 · 46 missing*) and lists every volume (one per number:
+Hardcover's most-read edition, not its translations) and where it is:
+
+- **Have it**: a thing in the collection with that number, ISBN or title.
+- **Wanted**: on the want list.
+- **On Kavita** (or another of your [book servers](./reading#your-book-servers)): a title there that isn't one of your
+  things yet.
+- **Missing**, or **Out** on a date ahead.
+
+**Want** puts a volume on the want list — a wanted thing in the collection with its number and ISBN, so it's on the
+Shopping list and **Bought** makes it yours. A long series starts with only what's missing; **All** shows the rest.
+The [Reading screen](./reading) lists the series with how many of it you have.
+A book you typed in yourself, with no ISBN, gets its volume's once it's matched (by its number, else its title), so
+its page offers the cover and details **From the barcode**, as for a scanned book — nothing changes until you tap.
+
+With **Tell me when a new one comes out** on (it is, unless you turn it off), Ferret looks at the series every day, and
+the bell says when a volume has come out since. **Want** it, or **Put aside** to quiet the bell; it stays in the list.
+
 ## Graded coins and cards
 
 A coin or card in a grading company's slab has a **certificate number** on its label. When whoever runs your Ferret has

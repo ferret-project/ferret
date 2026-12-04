@@ -6,7 +6,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { SightingHow, SightingKind } from "@ferret/shared/utils";
-import type { CardInfo, DashboardLayout, ItemCard, ItemCollectible, ItemGraded, ItemSupport, ItemFuelEconomy, VideoHit, VehicleInfo, AiFill, AiFillSwitches, AnalysisStatus, AttachmentAnalysis, CategoryField, CustomFieldValues, HaSnapshot, ItemLink, ItemOrigin, ProductInfo, ReviewOutcome, RoomScanCandidate, RoomScanStatus } from "@ferret/shared";
+import type { CollectionSeriesLink, CardInfo, DashboardLayout, ItemCard, ItemCollectible, ItemGraded, ItemSupport, ItemFuelEconomy, VideoHit, VehicleInfo, AiFill, AiFillSwitches, AnalysisStatus, AttachmentAnalysis, CategoryField, CustomFieldValues, HaSnapshot, ItemLink, ItemOrigin, ProductInfo, ReviewOutcome, RoomScanCandidate, RoomScanStatus } from "@ferret/shared";
 import { invitation, oauthClient, organization, session, user } from "./auth";
 
 const id = () =>
@@ -125,6 +125,8 @@ export const collection = sqliteTable(
     name: text("name").notNull(),
     description: text("description"),
     templateId: text("template_id").references(() => itemTemplate.id, { onDelete: "set null" }),
+    /** The catalog series it is (Hardcover, Comic Vine), and whether it's followed (lib/series.ts). */
+    series: text("series", { mode: "json" }).$type<CollectionSeriesLink>(),
     ...timestamps,
   },
   (t) => [index("collection_household_idx").on(t.householdId)],

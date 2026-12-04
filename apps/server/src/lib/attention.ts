@@ -28,6 +28,7 @@ import { type Caller, itemScope, listWarranties } from "./inventory";
 import { listMaintenance } from "./maintenance";
 import { inboxCount, syncTrouble } from "./paperless";
 import { readingServerTrouble } from "./reading-servers";
+import { seriesNews } from "./series";
 import { listLoans } from "./loans";
 import { listRecalls } from "./recalls";
 import { coverageChecks } from "./coverage";
@@ -337,6 +338,19 @@ export async function needsAttention(v: Caller, tr: Tr = translator(undefined, n
   // Reading servers (lib/reading-servers.ts): one that has failed for a day.
   for (const trouble of await readingServerTrouble(v)) {
     out.push({ kind: "library", severity: "soon", id: `library-trouble-${trouble.name}`, title: tr("Ferret can't reach {name}", { name: trouble.name }), detail: trouble.error, itemId: null, date: null, href: "#/settings" });
+  }
+  // Followed series (lib/series.ts): volumes out since, not yet wanted, owned or put aside.
+  for (const s of await seriesNews(v)) {
+    out.push({
+      kind: "library",
+      severity: "soon",
+      id: `series-${s.collectionId}`,
+      title: tr("{count, plural, one {A new volume of {name} is out} other {# new volumes of {name} are out}}", { count: s.positions.length, name: s.name }),
+      detail: tr("Want it, or put it aside"),
+      itemId: null,
+      date: null,
+      href: `#/collection/${encodeURIComponent(s.collectionId)}`,
+    });
   }
   const duplicates = await duplicateCount(v);
   if (duplicates) {

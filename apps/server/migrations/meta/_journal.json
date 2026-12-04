@@ -624,6 +624,13 @@
       "when": 1796358067407,
       "tag": "0088_reading_progress_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "6",
+      "when": 1796359064650,
+      "tag": "0089_collection_series",
+      "breakpoints": true
     }
   ]
 }

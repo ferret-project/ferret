@@ -88,6 +88,8 @@ import {
   readingInput,
   readPatch,
   readingServerInput,
+  collectionSeriesInput,
+  seriesWantInput,
   readingServerMeInput,
 } from "@ferret/shared";
 import { z } from "zod";
@@ -201,6 +203,7 @@ export const OPERATIONS: Operation[] = [
   { method: "put", path: "/reading-servers/{id}/me", tag: "Reading", summary: "Your own account on a reading server (Kavita): your API key there, checked, for your progress and \"mark read\" — never shown again", description: "Each person's own: viewers may, read-only keys can't.", auth: "session", body: readingServerMeInput, returns: "ReadingServerSummary" },
   { method: "delete", path: "/reading-servers/{id}/me", status: 204, tag: "Reading", summary: "Forget your own key on a reading server; what it brought into your reading stays", description: "Each person's own: viewers may, read-only keys can't.", auth: "session" },
   { method: "post", path: "/reading-servers/{id}/me/sync", tag: "Reading", summary: "Read your progress on a reading server now (it's read every few hours, and when the Reading screen opens)", description: "Each person's own: viewers may, read-only keys can't.", returns: "{ updated, server: ReadingServerSummary }" },
+  { method: "get", path: "/reading-servers/search", tag: "Reading", summary: "Find titles on the household's reading servers by words of their title or author, or an ISBN (`?q=`; `?item=` leaves out that thing's own copies) — to link one by hand with POST /items/{id}/reading-sources/{sourceId}", returns: "{ data: ReadingSourceFound[] }" },
   { method: "get", path: "/reading-servers/titles", tag: "Reading", summary: "The household's titles on reading servers with this ISBN (`?isbn=`), linked or not — for \"already on Kavita\" on a scan", returns: "{ data: ReadingSourceView[] }" },
   { method: "post", path: "/items/{id}/videos", status: 201, tag: "Items", summary: "Add a how-to video to a thing from a YouTube link (the same video twice is the one already there); GET /items/{id} lists them as `videos`", body: taskVideoInput, writes: true, returns: "TaskVideo" },
   { method: "delete", path: "/items/{id}/videos/{videoId}", tag: "Items", summary: "Remove a how-to video from a thing (`videoId` is the video's own id)", writes: true, returns: "{ ok: true }" },
@@ -469,6 +472,12 @@ export const OPERATIONS: Operation[] = [
   // ── Collections ────────────────────────────────────────────────────────────
   { method: "get", path: "/collections", tag: "Categories & tags", summary: "Collections, with what's owned (and pieces, counting duplicates), on the want list, worth and cost", returns: "{ data: CollectionSummary[] }" },
   { method: "post", path: "/collections", status: 201, tag: "Categories & tags", summary: "Start a collection (a template's fields are its columns)", body: collectionInput, writes: true, returns: "CollectionSummary" },
+  { method: "get", path: "/collections/{id}/series", tag: "Collections", summary: "The collection's series in Hardcover or Comic Vine: every volume, and whether it's on the shelf, wanted, on a book server, missing or not out yet. For writers, a thing matched to a volume with no barcode gets the volume's ISBN (so the barcode look-up offers its cover)", returns: "CollectionSeriesView" },
+  { method: "get", path: "/collections/{id}/series/search", tag: "Collections", summary: "Find a series by name (?q=, ?source=hardcover|comicvine) to set as the collection's", returns: "{ data: SeriesHit[] }" },
+  { method: "put", path: "/collections/{id}/series", tag: "Collections", summary: "Set the collection's series, followed (the bell says when a volume comes out) unless followed is false", body: collectionSeriesInput, returns: "CollectionSeriesView" },
+  { method: "delete", path: "/collections/{id}/series", status: 204, tag: "Collections", summary: "No series for the collection any more; its things stay" },
+  { method: "post", path: "/collections/{id}/series/want", status: 201, tag: "Collections", summary: "Put a missing volume on the want list: a wanted thing in the collection, numbered, with its ISBN", body: seriesWantInput, returns: "{ itemId }" },
+  { method: "post", path: "/collections/{id}/series/seen", status: 204, tag: "Collections", summary: "Put the series' new volumes aside (out of the bell)" },
   { method: "get", path: "/collections/{id}", tag: "Categories & tags", summary: "One collection — its things: GET /items?collectionId=…&wanted=include", returns: "CollectionSummary" },
   { method: "patch", path: "/collections/{id}", tag: "Categories & tags", summary: "Change a collection", body: collectionPatch, writes: true, returns: "CollectionSummary" },
   { method: "delete", path: "/collections/{id}", tag: "Categories & tags", summary: "Remove a collection: owned things stay (out of it), its want list goes to Recently deleted", writes: true },

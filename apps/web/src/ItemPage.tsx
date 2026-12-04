@@ -502,6 +502,8 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       {!item.data.card && <DeviceSupport item={item.data} canEdit={canEdit} />}
       {canEdit && !item.data.card && !item.data.collectible && <ProductSuggestions item={item.data} householdId={householdId} />}
       {canEdit && <VehicleSuggestions item={item.data} householdId={householdId} />}
+      {/* A book (ISBN or a book/comic): the person's own reading — viewers keep theirs too. */}
+      <ReadingCard item={item.data} householdId={householdId} canEdit={canEdit} />
       <FuelEconomyCard item={item.data} canEdit={canEdit} />
       {canEdit && attachments.data && (
         <Suggestions
@@ -690,8 +692,6 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       <StockCard item={item.data} householdId={householdId} canEdit={canEdit && !item.data.disposition} />
       {/* Its bags, filters…: things of their own, with stock and where to buy them; and the ones its manual lists. */}
       <PartsCard item={item.data} householdId={householdId} canEdit={canEdit && !item.data.disposition} />
-      {/* A book (ISBN or a book/comic): the person's own reading — viewers keep theirs too. */}
-      <ReadingCard item={item.data} householdId={householdId} canEdit={canEdit} />
       <UsageCard item={item.data} householdId={householdId} canEdit={canEdit && !item.data.disposition} />
       {/* HomeKit / Matter setup codes: shown on request, with their QR for the Home app. */}
       <PairingCard itemId={itemId} householdId={householdId} canEdit={canEdit} />

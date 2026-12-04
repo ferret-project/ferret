@@ -4,6 +4,7 @@ import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSh
   ItemReadingSources,
   ReadingServerInput,
   ReadingServerSummary,
+  ReadingSourceFound,
   ReadingSourceView,
   ReadingInput,
   ReadingShelves,
@@ -158,7 +159,7 @@ import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSh
   ImportTriageInput,
   ImportTriageRow,
   MergeInput,
-  SuggestedTask, OAuthConnectInput, OAuthConnectRequest, OAuthGrantSummary, VehicleLookupStatus, ItemMarketListings, MarketListingsStatus, RepairGuideStatus, AskSettings, PromptKind, PromptSetting, BookLookupStatus, HardcoverStatus, MusicLookupStatus, ScanCandidate, SearchIndexStatus, CardGame, CardInfo, CardLookupStatus, CardPrice, CardReadStatus, CardValue, ItemCard, CoinIssuer, CollectibleCatalogStatus, CollectibleInfo, CollectibleKind, CollectiblePrice, CollectibleReadStatus, CollectibleValue, ItemCollectible, OpenFactsStatus, ItemSupportStatus, SupportLookupStatus, ExchangeRates, ExchangeRateStatus, EnergyStarStatus, ItemEnergy, BikeIndexStatus, ItemBikeIndex, GradedInfo, GradingService, GradingStatus, ItemGradedInfo } from "@ferret/shared";
+  SuggestedTask, OAuthConnectInput, OAuthConnectRequest, OAuthGrantSummary, VehicleLookupStatus, ItemMarketListings, MarketListingsStatus, RepairGuideStatus, AskSettings, PromptKind, PromptSetting, BookLookupStatus, HardcoverStatus, MusicLookupStatus, ScanCandidate, SearchIndexStatus, CardGame, CardInfo, CardLookupStatus, CardPrice, CardReadStatus, CardValue, ItemCard, CoinIssuer, CollectibleCatalogStatus, CollectibleInfo, CollectibleKind, CollectiblePrice, CollectibleReadStatus, CollectibleValue, ItemCollectible, OpenFactsStatus, ItemSupportStatus, SupportLookupStatus, ExchangeRates, ExchangeRateStatus, EnergyStarStatus, ItemEnergy, BikeIndexStatus, ItemBikeIndex, GradedInfo, GradingService, GradingStatus, ItemGradedInfo, CollectionSeriesView, SeriesHit, SeriesSource } from "@ferret/shared";
 import { photoCopies } from "./photo-copies";
 import { t, ph } from "@lingui/core/macro";
 
@@ -638,6 +639,8 @@ export const api = {
   syncMyReading: (id: string) => request<{ updated: number }>(`/reading-servers/${id}/me/sync`, { method: "POST" }),
   /** A scanned ISBN on the household's servers ("Already on Kavita"). */
   readingTitles: (isbn: string) => request<{ data: ReadingSourceView[] }>(`/reading-servers/titles?isbn=${encodeURIComponent(isbn)}`),
+  searchReadingSources: (q: string, itemId?: string) =>
+    request<{ data: ReadingSourceFound[] }>(`/reading-servers/search?${new URLSearchParams({ q, ...(itemId ? { item: itemId } : {}) })}`),
   itemReadingSources: (itemId: string) => request<ItemReadingSources>(`/items/${itemId}/reading-sources`),
   linkReadingSource: (itemId: string, sourceId: string) => request<ItemReadingSources>(`/items/${itemId}/reading-sources/${sourceId}`, { method: "POST" }),
   refuseReadingSource: (itemId: string, sourceId: string) => request<ItemReadingSources>(`/items/${itemId}/reading-sources/${sourceId}`, { method: "DELETE" }),
@@ -766,6 +769,15 @@ export const api = {
   starterCategories: () => request<{ data: CategoryNode[] }>("/categories/starter", { method: "POST" }),
   collections: () => request<{ data: CollectionSummary[] }>("/collections"),
   collection: (id: string) => request<CollectionSummary>(`/collections/${encodeURIComponent(id)}`),
+  /** The collection's series in Hardcover or Comic Vine: its volumes and where each one is. */
+  collectionSeries: (id: string) => request<CollectionSeriesView>(`/collections/${encodeURIComponent(id)}/series`),
+  findSeries: (id: string, source: SeriesSource, q: string) =>
+    request<{ data: SeriesHit[] }>(`/collections/${encodeURIComponent(id)}/series/search?${new URLSearchParams({ source, q })}`),
+  setCollectionSeries: (id: string, input: { source: SeriesSource; id: string; followed: boolean }) =>
+    request<CollectionSeriesView>(`/collections/${encodeURIComponent(id)}/series`, { method: "PUT", body: JSON.stringify(input) }),
+  clearCollectionSeries: (id: string) => request<void>(`/collections/${encodeURIComponent(id)}/series`, { method: "DELETE" }),
+  wantVolume: (id: string, position: number) => request<{ itemId: string }>(`/collections/${encodeURIComponent(id)}/series/want`, { method: "POST", body: JSON.stringify({ position }) }),
+  seriesSeen: (id: string) => request<void>(`/collections/${encodeURIComponent(id)}/series/seen`, { method: "POST" }),
   createCollection: (input: CollectionInput) => request<CollectionSummary>("/collections", { method: "POST", body: JSON.stringify(input) }),
   updateCollection: (id: string, patch: CollectionPatch) =>
     request<CollectionSummary>(`/collections/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) }),

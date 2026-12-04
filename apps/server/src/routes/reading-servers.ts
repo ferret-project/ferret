@@ -6,7 +6,7 @@
 import { readingServerInput, readingServerMeInput } from "@ferret/shared";
 import { Hono } from "hono";
 import { type AppEnv, body, callerOf, requireHousehold, requireOwnWriter, requireSession, requireUser, requireWriter } from "../lib/context";
-import { connectMine, forgetMine, listReadingServers, removeReadingServer, saveReadingServer, sourcesForIsbn, syncProgress, syncReadingServer } from "../lib/reading-servers";
+import { connectMine, forgetMine, listReadingServers, removeReadingServer, saveReadingServer, sourcesForIsbn, syncProgress, syncReadingServer, searchSources } from "../lib/reading-servers";
 import { notFound } from "../lib/inventory";
 import { isServerAdmin } from "../lib/server-admin";
 
@@ -36,6 +36,8 @@ readingServers.post("/:id/sync", requireWriter, async (c) => {
   const result = await syncReadingServer(c.var.deps, c.var.files, id);
   return c.json({ ...result, server: (await listReadingServers(v)).find((s) => s.id === id) });
 });
+/** "Find it on your book servers": titles by words of their title or author (`?q=`), leaving out `?item=`'s own. */
+readingServers.get("/search", async (c) => c.json({ data: await searchSources(callerOf(c), c.req.query("q") ?? "", c.req.query("item") || undefined) }));
 /** Scanning an ISBN: the household's titles with it ("Already on Kavita as an EPUB"). */
 readingServers.get("/titles", async (c) => c.json({ data: await sourcesForIsbn(callerOf(c), c.req.query("isbn") ?? "") }));
 /** The person's own account there (Kavita): their key, for their progress and "mark read". Their own: viewers too. */

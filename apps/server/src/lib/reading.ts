@@ -18,9 +18,10 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL }
 import { isBookBarcode, isBookThing } from "@ferret/shared/utils";
 import { HTTPException } from "hono/http-exception";
 import type { Db } from "../ports";
-import { item, itemRead, itemReader, readingProgress, readingServerPerson } from "../db/schema";
+import { collection, item, itemRead, itemReader, readingProgress, readingServer, readingServerPerson, readingSource } from "../db/schema";
 import { user } from "../db/schema/auth";
 import { listCollections } from "./collections";
+import { continueUrl } from "./reading-servers";
 import { todayFor } from "./household-time";
 import { asListing, type Caller, itemScope, notFound, withTags } from "./inventory";
 import { inList } from "./sql";
@@ -235,6 +236,35 @@ export async function deleteRead(v: Caller, itemId: string, readId: string) {
 const SHELF = 24;
 
 /** The person's reading of these things, as Reading screen books (in the order given). */
+/**
+ * Continue's "pick it up" link: the book's copy in the format the person is furthest along in, on the server their
+ * progress came from first, then one that keeps their place (their own key), then any — with a link to open.
+ */
+async function withOpen(v: Caller, books: ReadingBook[]): Promise<ReadingBook[]> {
+  if (!books.length) return books;
+  const copies = await v.db
+    .select({ source: readingSource, kind: readingServer.kind, name: readingServer.name, url: readingServer.url, serverId: readingServer.id })
+    .from(readingSource)
+    .innerJoin(readingServer, eq(readingServer.id, readingSource.serverId))
+    .where(and(eq(readingSource.householdId, v.householdId), inList(readingSource.itemId, books.map((b) => b.item.id)), isNull(readingSource.goneSince)));
+  if (!copies.length) return books;
+  const keeping = new Set(
+    (await v.db.select({ serverId: readingServerPerson.serverId }).from(readingServerPerson).where(eq(readingServerPerson.userId, v.userId))).map((p) => p.serverId),
+  );
+  return books.map((b) => {
+    const want = b.progress?.format;
+    const kept = [...new Map(copies.filter((c) => c.source.itemId === b.item.id && keeping.has(c.serverId)).map((c) => [c.serverId, { id: c.serverId, name: c.name }])).values()];
+    b = kept.length ? { ...b, keptBy: kept } : b;
+    const fits = copies.filter((c) => c.source.itemId === b.item.id && (!want || want === "print" || (c.source.format === "audio") === (want === "audio")));
+    const rank = (c: (typeof copies)[number]) => (b.progress && c.kind === b.progress.source ? 2 : 0) + (keeping.has(c.serverId) ? 1 : 0);
+    for (const c of fits.sort((x, y) => rank(y) - rank(x))) {
+      const url = continueUrl({ url: c.url, kind: c.kind }, c.source);
+      if (url) return { ...b, open: { url, server: c.name, format: c.source.format } };
+    }
+    return b;
+  });
+}
+
 async function asBooks(v: Caller, rows: (typeof item.$inferSelect)[]): Promise<ReadingBook[]> {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
@@ -312,11 +342,20 @@ export async function readingShelves(v: Caller): Promise<ReadingShelves> {
     .from(item)
     .where(and(itemScope(v, { wanted: "include" }), isNotNull(item.collectionId), or(isNotNull(item.collectionNumber), isNotNull(item.collectionLabel))));
   const numberedIds = new Set(numbered.map((n) => n.collectionId));
+  // …and those linked to a catalog series (Hardcover, Comic Vine), with how many volumes are out.
+  const linked = await v.db
+    .select({ id: collection.id, series: collection.series })
+    .from(collection)
+    .where(and(eq(collection.householdId, v.householdId), isNull(collection.deletedAt), isNotNull(collection.series)));
+  const linkOf = new Map(linked.map((l) => [l.id, l.series]));
   const series = (await listCollections(v))
-    .filter((c) => numberedIds.has(c.id))
-    .map((c) => ({ id: c.id, name: c.name, owned: c.owned, wanted: c.wanted, photoId: c.photoId }));
+    .filter((c) => numberedIds.has(c.id) || linkOf.get(c.id))
+    .map((c) => {
+      const link = linkOf.get(c.id);
+      return { id: c.id, name: c.name, owned: c.owned, wanted: c.wanted, photoId: c.photoId, total: link?.known.length || null, followed: link?.followed ?? false };
+    });
   return {
-    continue: await asBooks(v, await itemsInOrder(v, reading.map((r) => r.itemId))),
+    continue: await withOpen(v, await asBooks(v, await itemsInOrder(v, reading.map((r) => r.itemId)))),
     toRead: await asBooks(v, await itemsInOrder(v, toRead.map((r) => r.itemId))),
     readThisYear: { year, count: finished.length, books: await asBooks(v, await itemsInOrder(v, finishedIds.slice(0, SHELF))) },
     series,

@@ -4,7 +4,7 @@
  * books and editions and nothing of anyone's library. Plain fetch; only the ISBN is sent. Answers in the barcode books'
  * shape with the details field by field (`book`), for lib/books.ts to merge.
  */
-import type { ProductInfo } from "@ferret/shared";
+import type { ProductInfo, SeriesHit, SeriesInfo } from "@ferret/shared";
 import type { Hardcover, HardcoverDevice, HardcoverTokens } from "../../ports";
 
 /** Ferret's app on Hardcover (registered by the Ferret project; public by design — device-grant apps have no secret). */
@@ -30,6 +30,77 @@ const EDITION = `query Edition($isbn: String!) {
     }
   }
 }`;
+
+/** One book per position (the one most readers have: translations and reissues share a position), no omnibuses. */
+export const SERIES_QUERY = `query Series($id: Int!) {
+  series_by_pk(id: $id) {
+    id name slug is_completed
+    author { name }
+    book_series(distinct_on: position, where: {book: {compilation: {_eq: false}}, position: {_is_null: false}}, order_by: [{position: asc}, {book: {users_count: desc}}]) {
+      position details
+      book {
+        title slug release_date
+        image { url }
+        editions(where: {isbn_13: {_is_null: false}}, order_by: {users_count: desc}, limit: 1) { isbn_13 }
+      }
+    }
+  }
+}`;
+
+export const SERIES_SEARCH = `query FindSeries($q: String!) {
+  search(query: $q, query_type: "Series", per_page: 8) { results }
+}`;
+
+type SeriesRow = {
+  id: number;
+  name?: string | null;
+  slug?: string | null;
+  is_completed?: boolean | null;
+  author?: { name?: string | null } | null;
+  book_series?: {
+    position?: number | null;
+    details?: string | null;
+    book?: { title?: string | null; slug?: string | null; release_date?: string | null; image?: { url?: string | null } | null; editions?: { isbn_13?: string | null }[] } | null;
+  }[];
+};
+type SeriesDoc = { id?: string | number; name?: string; author_name?: string; books?: string[]; primary_books_count?: number; books_count?: number };
+
+export function toSeries(r: SeriesRow): SeriesInfo | null {
+  const name = text(r.name);
+  if (!name) return null;
+  return {
+    source: "hardcover",
+    id: String(r.id),
+    name,
+    author: text(r.author?.name) ?? null,
+    complete: r.is_completed ?? null,
+    url: r.slug ? `https://hardcover.app/series/${encodeURIComponent(r.slug)}` : null,
+    volumes: (r.book_series ?? []).flatMap((b) => {
+      const title = text(b.book?.title);
+      if (b.position == null || !title) return [];
+      const label = text(b.details);
+      return [
+        {
+          position: b.position,
+          label: label && label !== String(b.position) ? label : null,
+          title,
+          released: /^\d{4}-\d{2}-\d{2}$/.test(b.book?.release_date ?? "") ? b.book!.release_date! : null,
+          isbn: text(b.book?.editions?.[0]?.isbn_13 ?? undefined) ?? null,
+          cover: b.book?.image?.url?.startsWith("https://") ? b.book.image.url : null,
+          url: b.book?.slug ? `https://hardcover.app/books/${encodeURIComponent(b.book.slug)}` : null,
+        },
+      ];
+    }),
+  };
+}
+
+export function toSeriesHits(results: { hits?: { document?: SeriesDoc }[] } | null | undefined): SeriesHit[] {
+  return (results?.hits ?? []).flatMap(({ document: d }) => {
+    const name = text(d?.name);
+    if (!d?.id || !name) return [];
+    return [{ source: "hardcover" as const, id: String(d.id), name, author: text(d.author_name) ?? null, count: d.primary_books_count ?? d.books_count ?? null, about: d.books?.length ? d.books.slice(0, 3).join(", ") : null }];
+  });
+}
 
 type Edition = {
   title?: string | null;
@@ -148,6 +219,41 @@ export class HardcoverApi implements Hardcover {
         if (!token) return null;
       }
     }
+  }
+
+  /** A GraphQL query with the looked-up token, renewed once if Hardcover refuses it. Null when not connected. */
+  private async graphql<T>(query: string, variables: object): Promise<T | null> {
+    let token = await this.token();
+    if (!token) return null;
+    for (let attempt = 0; ; attempt++) {
+      const res = await this.fetcher(`${API}/v1/graphql`, {
+        method: "POST",
+        headers: { ...HEADERS, "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (res.status === 401 && attempt === 0) {
+        token = await this.token({ renew: true });
+        if (!token) return null;
+        continue;
+      }
+      if (res.status === 401) throw new HardcoverUnauthorized("Hardcover: the sign-in was refused");
+      if (!res.ok) throw new Error(`Hardcover: HTTP ${res.status}`);
+      const body = (await res.json()) as { data?: T; errors?: { message?: string }[] };
+      if (body.errors?.length) throw new Error(`Hardcover: ${body.errors[0]?.message ?? "the query failed"}`);
+      return body.data ?? null;
+    }
+  }
+
+  async findSeries(query: string): Promise<SeriesHit[]> {
+    const data = await this.graphql<{ search?: { results?: { hits?: { document?: SeriesDoc }[] } } }>(SERIES_SEARCH, { q: query });
+    return toSeriesHits(data?.search?.results);
+  }
+
+  async series(id: string): Promise<SeriesInfo | null> {
+    if (!/^\d+$/.test(id)) return null;
+    const data = await this.graphql<{ series_by_pk?: SeriesRow | null }>(SERIES_QUERY, { id: Number(id) });
+    return data?.series_by_pk ? toSeries(data.series_by_pk) : null;
   }
 
   private async edition(isbn: string, token: string) {

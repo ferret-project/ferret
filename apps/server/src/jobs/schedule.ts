@@ -27,6 +27,7 @@ import { SUPPORT_REFRESH_JOB, supportRefreshJob } from "../lib/support";
 import { EXCHANGE_RATES_JOB, exchangeRatesJob } from "../lib/exchange";
 import { CARD_READ_JOB, CARD_VALUES_JOB, cardReadJob, cardValuesJob } from "../lib/cards";
 import { COLLECTIBLE_READ_JOB, PRICES_JOB, collectibleReadJob, pricesJob } from "../lib/collectibles";
+import { SERIES_FOLLOW_JOB, seriesFollowJob } from "../lib/series";
 import { ELECTRICITY_JOB, ENERGY_JOB, electricityJob, energyJob } from "../lib/energy";
 import { FUEL_OPTIONS_JOB, FUEL_PRICES_JOB, FUEL_VEHICLE_JOB, fuelOptionsJob, fuelPricesJob, fuelVehicleJob } from "../lib/fuel-economy";
 import { UPDATE_CHECK_JOB, updateCheckJob } from "../lib/updates";
@@ -120,6 +121,7 @@ export function jobSchedule({
     [CARD_VALUES_JOB]: cardValuesJob(deps),
     [COLLECTIBLE_READ_JOB]: collectibleReadJob({ ...deps, files, filesKey: config.FILES_KEY }),
     [PRICES_JOB]: pricesJob({ ...deps, filesKey: config.FILES_KEY }),
+    [SERIES_FOLLOW_JOB]: seriesFollowJob(deps, config.FILES_KEY),
     [ENERGY_JOB]: energyJob(deps),
     [ELECTRICITY_JOB]: electricityJob(deps),
     [FUEL_OPTIONS_JOB]: fuelOptionsJob(deps),
@@ -219,6 +221,7 @@ export function jobSchedule({
     if (deps.exchangeRates) await enqueue(EXCHANGE_RATES_JOB); // the day's rates (when switched on)
     if (deps.support) await enqueue(SUPPORT_REFRESH_JOB); // device lists from endoflife.date (when switched on)
     if (deps.releases) await enqueue(UPDATE_CHECK_JOB); // a new version of Ferret (when switched on)
+    if (deps.hardcover || deps.collectibles?.comic) await enqueue(SERIES_FOLLOW_JOB); // followed series: a volume that has come out (lib/series.ts)
     await enqueue(PURGE_JOB);
     await extra?.daily?.().catch((err) => console.warn(`An extension's daily work failed: ${String(err)}`));
   };
