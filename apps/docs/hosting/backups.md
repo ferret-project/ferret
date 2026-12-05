@@ -112,6 +112,8 @@ Then stop Ferret (`docker compose stop ferret`), move the old data folder aside,
 it again (`docker compose up -d ferret`). Ferret updates the restored database to its own version on start, and search
 indexes rebuild themselves.
 
+Moving Ferret to another machine, or a new address? See [Moving to a new server](./moving).
+
 ## Download everything
 
 Households can also download their own data and files, decrypted, as a ZIP — see

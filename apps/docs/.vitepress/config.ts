@@ -153,6 +153,7 @@ export default defineConfig({
             { text: "AI features", link: "/hosting/ai" },
             { text: "Email and notifications", link: "/hosting/email" },
             { text: "Backups and restoring", link: "/hosting/backups" },
+            { text: "Moving to a new server", link: "/hosting/moving" },
             { text: "The server admin", link: "/hosting/server-admin" },
             { text: "Server check", link: "/hosting/server-check" },
             { text: "Certificates", link: "/hosting/certificates" },
