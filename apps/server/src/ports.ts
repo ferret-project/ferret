@@ -3,7 +3,8 @@
  *
  * Core code only talks to these; the adapters in src/adapters/local implement them for the Node server (server.ts):
  *
- *   Db        → SQLite file (libSQL); any SQLite with async queries, ≤ 100 bound parameters a query, no transactions
+ *   Db        → SQLite file (libSQL); any SQLite with async queries, ≤ 100 bound parameters a query, no explicit
+ *               transactions — all-or-nothing writes go through `batch` (lib/sql.ts)
  *   Blobs     → folder on disk (encrypted)
  *   Vectors   → Qdrant
  *   AI        → Ollama (vision + embeddings)

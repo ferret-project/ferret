@@ -10,14 +10,14 @@
  * across households.
  */
 import type { DuplicatePair, DuplicateSide, ItemPatch, MergeInput } from "@ferret/shared";
-import { and, eq, getTableColumns, is, isNull, or, sql } from "drizzle-orm";
-import { alias, getTableConfig, SQLiteTable, type SQLiteColumn } from "drizzle-orm/sqlite-core";
+import { and, eq, exists, getTableColumns, is, isNull, or, sql } from "drizzle-orm";
+import { alias, getTableConfig, SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { HTTPException } from "hono/http-exception";
 import * as schema from "../db/schema";
 import { activity, item, itemPair, itemTag } from "../db/schema";
 import type { Db } from "../ports";
-import { type Caller, asListing, getItem, itemChanged, itemScope, logActivity, notFound, refuseDelete, updateItem, withTags } from "./inventory";
-import { inList } from "./sql";
+import { type Caller, activityRow, asListing, getItem, itemChanged, itemScope, notFound, refuseDelete, updateItem, withTags } from "./inventory";
+import { batch, inList, type Write } from "./sql";
 
 /**
  * Embedding similarity above which two items' summaries read as the same thing — with `namesAlike` as well: on the home
@@ -192,43 +192,61 @@ const MERGE_FIELDS = [
   "partOfItemId", "collectionNumber", "collectionLabel",
 ] as const;
 
-/** Every column in the schema that points at an item's id (the item table's own box column included). */
-function columnsPointingAtItems(): { table: SQLiteTable; column: SQLiteColumn; householdColumn: SQLiteColumn | null }[] {
-  const out: { table: SQLiteTable; column: SQLiteColumn; householdColumn: SQLiteColumn | null }[] = [];
+type Pointer = { table: SQLiteTable; column: SQLiteColumn; householdColumn: SQLiteColumn | null; uniques: SQLiteColumn[][] };
+
+/**
+ * Every column in the schema that points at an item's id (the item table's own box column included), with the unique
+ * rules (primary keys, unique constraints and indexes) it's part of — where moving a row onto the kept item could clash.
+ */
+function columnsPointingAtItems(): Pointer[] {
+  const out: Pointer[] = [];
   for (const t of Object.values(schema)) {
     if (!is(t, SQLiteTable) || t === itemPair) continue;
     const config = getTableConfig(t);
     const columns = getTableColumns(t) as Record<string, SQLiteColumn>;
     const householdColumn = Object.values(columns).find((c) => c.name === "household_id") ?? null;
+    const named = (cs: unknown[]) => cs.filter((c): c is SQLiteColumn => is(c, SQLiteColumn));
+    const keys = [
+      ...config.primaryKeys.map((k) => k.columns),
+      ...config.uniqueConstraints.map((u) => u.columns),
+      ...config.indexes.filter((i) => i.config.unique && !i.config.where).map((i) => named(i.config.columns)),
+    ];
     for (const fk of config.foreignKeys) {
       const ref = fk.reference();
       if (getTableConfig(ref.foreignTable).name !== "item" || ref.columns.length !== 1 || ref.foreignColumns[0]!.name !== "id") continue;
-      out.push({ table: t, column: ref.columns[0]!, householdColumn });
+      const column = ref.columns[0]!;
+      out.push({ table: t, column, householdColumn, uniques: keys.filter((k) => k.includes(column)) });
     }
   }
   return out;
 }
 
-/** Points `column` = from at `into` — row by row where a unique rule would clash (that row is the kept one's already). */
-async function repoint(db: Db, target: ReturnType<typeof columnsPointingAtItems>[number], householdId: string, from: string, into: string) {
-  const { table, column, householdColumn } = target;
-  const where = and(eq(column, from), householdColumn ? eq(householdColumn, householdId) : undefined);
-  try {
-    await db.update(table).set({ [Object.entries(getTableColumns(table)).find(([, c]) => c === column)![0]]: into }).where(where);
-  } catch {
-    const rows = (await db.select({ rowid: sql<number>`rowid` }).from(table).where(where)) as { rowid: number }[];
-    const key = Object.entries(getTableColumns(table)).find(([, c]) => c === column)![0];
-    for (const r of rows) {
-      try {
-        await db.update(table).set({ [key]: into }).where(sql`rowid = ${r.rowid}`);
-      } catch {
-        await db.delete(table).where(sql`rowid = ${r.rowid}`);
-      }
-    }
+/**
+ * Writes that point `column` = from at `into`. Rows that would clash with one of the kept item's under a unique rule
+ * (the same video, recall, reader…) are the kept one's already: they go first, then the rest move over.
+ */
+function repoint(db: Db, target: Pointer, householdId: string, from: string, into: string): Write[] {
+  const { table, column, householdColumn, uniques } = target;
+  const mine = and(eq(column, from), householdColumn ? eq(householdColumn, householdId) : undefined);
+  const writes: Write[] = [];
+  for (const key of uniques) {
+    const other = alias(table, "kept");
+    const otherColumns = getTableColumns(other) as Record<string, SQLiteColumn>;
+    const keyOf = (c: SQLiteColumn) => Object.entries(getTableColumns(table)).find(([, x]) => x === c)![0];
+    const same = key.filter((c) => c !== column).map((c) => eq(otherColumns[keyOf(c)]!, c));
+    const clash = db.select({ one: sql`1` }).from(other).where(and(eq(otherColumns[keyOf(column)]!, into), ...same));
+    writes.push(db.delete(table).where(and(mine, exists(clash))));
   }
+  const key = Object.entries(getTableColumns(table)).find(([, c]) => c === column)![0];
+  writes.push(db.update(table).set({ [key]: into }).where(mine));
+  return writes;
 }
 
-/** Merges `input.from` into `intoId`: fields, tags, links, everything that points at it; the other to Recently deleted. */
+/**
+ * Merges `input.from` into `intoId`: fields, tags, links, everything that points at it; the other to Recently deleted.
+ * The kept one's fields are updated first (a crash after that leaves both, and merging again finishes); then moving
+ * everything over and sending the other away happen in one batch — all of it or none of it.
+ */
 export async function mergeItems(v: Caller, intoId: string, input: MergeInput) {
   refuseDelete(v); // the other one goes
   if (intoId === input.from) throw new HTTPException(422, { message: "Pick two different things" });
@@ -257,33 +275,36 @@ export async function mergeItems(v: Caller, intoId: string, input: MergeInput) {
   if (from.customFields) patch.customFields = { ...from.customFields, ...(into.customFields ?? {}) };
   if (from.isContainer && !into.isContainer) patch.isContainer = true;
 
+  const name = (await updateItem(v, into.id, patch as ItemPatch, (n) => `Merged ${from.name} into ${n}`)).name;
+
   // Everything that points at the merged one now points at the one kept.
+  const writes: Write[] = [];
   for (const target of columnsPointingAtItems()) {
     if (target.table === item && target.column === item.containerItemId) {
       // Its contents: into the kept one (now a box, if it wasn't).
-      await v.db.update(item).set({ containerItemId: into.id }).where(and(eq(item.householdId, v.householdId), eq(item.containerItemId, from.id), sql`${item.id} <> ${into.id}`));
+      writes.push(v.db.update(item).set({ containerItemId: into.id }).where(and(eq(item.householdId, v.householdId), eq(item.containerItemId, from.id), sql`${item.id} <> ${into.id}`)));
       continue;
     }
     if (target.table === item && target.column === item.partOfItemId) {
       // Its parts: the kept one's (but not the kept one itself, if it was one of them).
-      await v.db.update(item).set({ partOfItemId: into.id }).where(and(eq(item.householdId, v.householdId), eq(item.partOfItemId, from.id), sql`${item.id} <> ${into.id}`));
+      writes.push(v.db.update(item).set({ partOfItemId: into.id }).where(and(eq(item.householdId, v.householdId), eq(item.partOfItemId, from.id), sql`${item.id} <> ${into.id}`)));
       continue;
     }
     if (target.table === itemTag) continue; // tags are merged above
-    await repoint(v.db, target, v.householdId, from.id, into.id);
+    writes.push(...repoint(v.db, target, v.householdId, from.id, into.id));
   }
   // Its history (no foreign key: history outlives a purge).
-  await v.db.update(activity).set({ itemId: into.id }).where(and(eq(activity.householdId, v.householdId), eq(activity.itemId, from.id)));
-  await v.db.delete(itemPair).where(and(eq(itemPair.householdId, v.householdId), or(eq(itemPair.itemA, from.id), eq(itemPair.itemB, from.id))));
-  await v.db.delete(itemTag).where(and(eq(itemTag.householdId, v.householdId), eq(itemTag.itemId, from.id)));
-
-  await updateItem(v, into.id, patch as ItemPatch, (name) => `Merged ${from.name} into ${name}`);
+  writes.push(v.db.update(activity).set({ itemId: into.id }).where(and(eq(activity.householdId, v.householdId), eq(activity.itemId, from.id))));
+  writes.push(v.db.delete(itemPair).where(and(eq(itemPair.householdId, v.householdId), or(eq(itemPair.itemA, from.id), eq(itemPair.itemB, from.id)))));
+  writes.push(v.db.delete(itemTag).where(and(eq(itemTag.householdId, v.householdId), eq(itemTag.itemId, from.id))));
   // Home Assistant's device: the one kept is that device now, so the next import says "In Ferret" instead of offering it again.
   if (!into.haDeviceId && from.haDeviceId) {
-    await v.db.update(item).set({ haDeviceId: from.haDeviceId, haSnapshot: from.haSnapshot }).where(and(eq(item.id, into.id), eq(item.householdId, v.householdId)));
+    writes.push(v.db.update(item).set({ haDeviceId: from.haDeviceId, haSnapshot: from.haSnapshot }).where(and(eq(item.id, into.id), eq(item.householdId, v.householdId))));
   }
-  await v.db.update(item).set({ deletedAt: new Date(), mergedIntoId: into.id }).where(and(eq(item.id, from.id), eq(item.householdId, v.householdId)));
-  await logActivity(v, "item.merge", from.id, `Merged into ${into.name}`, from.id);
+  writes.push(v.db.update(item).set({ deletedAt: new Date(), mergedIntoId: into.id }).where(and(eq(item.id, from.id), eq(item.householdId, v.householdId))));
+  writes.push(v.db.insert(activity).values(activityRow(v, "item.merge", from.id, `Merged into ${name}`, from.id)));
+  await batch(v.db, writes);
+
   await itemChanged(v, from.id); // out of search
   await itemChanged(v, into.id);
   return getItem(v, into.id);

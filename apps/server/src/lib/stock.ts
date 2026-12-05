@@ -11,14 +11,14 @@ import { addDays, barcodeVariants } from "@ferret/shared";
 import { amazonProductOf, amazonSearchUrl, isPairingPayload, labelCodeIn } from "@ferret/shared/utils";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { item, itemTag, label, ownLabel, stockMovement, stockRule, tag, user } from "../db/schema";
-import { type Caller, asListing, itemScope, logActivity, notFound, updateItem } from "./inventory";
+import { activity, item, itemTag, label, ownLabel, stockMovement, stockRule, tag, user } from "../db/schema";
+import { type Caller, activityRow, asListing, itemScope, logActivity, notFound, updateItem } from "./inventory";
 import type { FileStore } from "./files";
 import { normalizeCode } from "./labels";
 import { findPairing } from "./pairing";
 import { productCode } from "./products";
 import { householdAmazon, todayFor } from "./household-time";
-import { inList } from "./sql";
+import { batch, inList, insertWhere } from "./sql";
 import { listMaintenance } from "./maintenance";
 import { stockChanged } from "./webhooks";
 
@@ -76,14 +76,20 @@ export async function adjustStock(v: Caller, itemId: string, delta: number, reas
     const next = Math.max(0, current.quantity + delta);
     const applied = next - current.quantity;
     if (applied === 0) return { quantity: current.quantity, applied: 0, movementId: null as string | null };
-    const [row] = await v.db
-      .update(item)
-      .set({ quantity: next })
-      .where(and(eq(item.id, itemId), itemScope(v), eq(item.quantity, current.quantity)))
-      .returning({ quantity: item.quantity });
-    if (!row) continue; // someone else changed it in between
-    const movementId = await recordMovement(v, itemId, applied, next, reason, note, clientId);
-    await logActivity(v, "item.stock", itemId, `${applied < 0 ? `Used ${-applied}` : `Added ${applied}`} ${current.name} (${next} left)`);
+    // The count, its change (for undo) and its history line: all three or none. The other two land only if the count
+    // was still what was read (`changes() > 0` right after the update).
+    const movementId = crypto.randomUUID();
+    const changed = sql`changes() > 0`;
+    const [updated] = (await batch(v.db, [
+      v.db
+        .update(item)
+        .set({ quantity: next })
+        .where(and(eq(item.id, itemId), itemScope(v), eq(item.quantity, current.quantity)))
+        .returning({ quantity: item.quantity }),
+      insertWhere(v.db, stockMovement, { id: movementId, ...movementRow(v, itemId, applied, next, reason, note, clientId) }, changed),
+      insertWhere(v.db, activity, activityRow(v, "item.stock", itemId, `${applied < 0 ? `Used ${-applied}` : `Added ${applied}`} ${current.name} (${next} left)`), changed),
+    ])) as [{ quantity: number }[]];
+    if (!updated.length) continue; // someone else changed it in between
     if (applied < 0) await stockChanged(v, itemId, current.quantity, next);
     return { quantity: next, applied, movementId };
   }
@@ -102,9 +108,13 @@ export async function recordMovement(
 ) {
   const [m] = await v.db
     .insert(stockMovement)
-    .values({ householdId: v.householdId, itemId, delta, quantityAfter, reason, note: note ?? null, userId: v.userId, via: v.via, clientId: clientId ?? null })
+    .values(movementRow(v, itemId, delta, quantityAfter, reason, note, clientId))
     .returning({ id: stockMovement.id });
   return m!.id;
+}
+
+function movementRow(v: Caller, itemId: string, delta: number, quantityAfter: number, reason: Reason, note?: string | null, clientId?: string) {
+  return { householdId: v.householdId, itemId, delta, quantityAfter, reason, note: note ?? null, userId: v.userId, via: v.via, clientId: clientId ?? null };
 }
 
 export async function adjustByHand(v: Caller, itemId: string, input: StockAdjust) {

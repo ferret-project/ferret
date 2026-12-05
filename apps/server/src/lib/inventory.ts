@@ -35,7 +35,7 @@ import {
   today,
   warrantyStatus,
 } from "@ferret/shared";
-import { type AnyColumn, and, asc, count, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, notExists, or, type SQL, sql } from "drizzle-orm";
+import { type AnyColumn, and, asc, count, desc, eq, exists, getTableColumns, inArray, isNotNull, isNull, lt, ne, notExists, or, type SQL, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { NO_DELETE } from "./api-keys";
 import { activity, attachment, category, collection, item, itemSighting, itemTag, itemTemplate, label, location, property, tag, user, warranty } from "../db/schema";
@@ -1422,7 +1422,12 @@ async function queueRecallCheck(v: Caller) {
 // ── Activity ────────────────────────────────────────────────────────────────
 /** One line in the household's activity (and, with `itemId` — implied for `item.*` — that item's history). */
 export async function logActivity(v: Caller, action: string, entityId: string, summary: string, itemId?: string | null) {
-  await v.db.insert(activity).values({
+  await v.db.insert(activity).values(activityRow(v, action, entityId, summary, itemId));
+}
+
+/** The row `logActivity` writes — for a batch (`lib/sql.ts`), where the line goes in with its change or not at all. */
+export function activityRow(v: Caller, action: string, entityId: string, summary: string, itemId?: string | null) {
+  return {
     itemId: itemId ?? (action.startsWith("item.") ? entityId : null),
     householdId: v.householdId,
     actorId: v.userId || null, // jobs (the recall check) act for nobody
@@ -1431,5 +1436,13 @@ export async function logActivity(v: Caller, action: string, entityId: string, s
     entityType: action.split(".")[0]!,
     entityId,
     summary,
-  });
+  };
+}
+
+/** Activity lines as batch writes: a few rows an insert, so none passes the 100-parameter limit (a value a column a row). */
+export function activityWrites(v: Caller, rows: ReturnType<typeof activityRow>[]) {
+  const perInsert = Math.max(1, Math.floor(90 / Object.keys(getTableColumns(activity)).length));
+  const out = [];
+  for (let i = 0; i < rows.length; i += perInsert) out.push(v.db.insert(activity).values(rows.slice(i, i + perInsert)));
+  return out;
 }

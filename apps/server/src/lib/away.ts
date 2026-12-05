@@ -4,12 +4,12 @@
  * it. Search and Ask see it ("Away: packed for Camping"), so "where's the headlamp?" isn't answered with the garage.
  * A box takes what's in it along. Not for lent things (loans) or things at the shop (repairs).
  */
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { item, tag } from "../db/schema";
-import { type Caller, itemChanged, itemScope, logActivity } from "./inventory";
+import { type Caller, activityRow, activityWrites, itemChanged, itemScope } from "./inventory";
 import { locationPath } from "./search-text";
-import { inList } from "./sql";
+import { batch, inList } from "./sql";
 
 /** These things and, for boxes among them, everything inside (boxes in boxes too, at most 20 deep). */
 export async function withContents(v: Caller, itemIds: string[]) {
@@ -40,14 +40,15 @@ export async function setAway(v: Caller, itemIds: string[], note: string | null,
   if (!rows.length) return [];
   const kitName = kitId ? ((await v.db.select({ name: tag.name }).from(tag).where(and(eq(tag.id, kitId), eq(tag.householdId, v.householdId))))[0]?.name ?? null) : null;
   const now = new Date();
-  for (const r of rows) {
-    await v.db
+  // Every thing and its history line at once: a kit is packed whole or not at all.
+  await batch(v.db, [
+    v.db
       .update(item)
-      .set({ awaySince: r.awaySince ?? now, awayNote: note || null, awayKitId: kitId })
-      .where(and(eq(item.id, r.id), itemScope(v)));
-    await logActivity(v, "item.away", r.id, `${awayWords(note || null, kitName)}: ${r.name}`);
-    await itemChanged(v, r.id);
-  }
+      .set({ awaySince: sql`coalesce(${item.awaySince}, ${now.getTime()})`, awayNote: note || null, awayKitId: kitId })
+      .where(and(itemScope(v), inList(item.id, rows.map((r) => r.id)))),
+    ...activityWrites(v, rows.map((r) => activityRow(v, "item.away", r.id, `${awayWords(note || null, kitName)}: ${r.name}`))),
+  ]);
+  for (const r of rows) await itemChanged(v, r.id);
   return rows.map((r) => r.id);
 }
 
@@ -56,15 +57,23 @@ export async function putBack(v: Caller, itemIds: string[]) {
   if (!itemIds.length) return [];
   const ids = await withContents(v, itemIds);
   const back = await v.db
-    .update(item)
-    .set({ awaySince: null, awayNote: null, awayKitId: null })
-    .where(and(itemScope(v), inList(item.id, ids), isNotNull(item.awaySince)))
-    .returning({ id: item.id, name: item.name, locationId: item.locationId });
+    .select({ id: item.id, name: item.name, locationId: item.locationId })
+    .from(item)
+    .where(and(itemScope(v), inList(item.id, ids), isNotNull(item.awaySince)));
+  if (!back.length) return [];
+  const lines = [];
   for (const r of back) {
     const where = await locationPath(v.db, r.locationId);
-    await logActivity(v, "item.back", r.id, where ? `Put back ${r.name} in ${where}` : `Put back ${r.name}`);
-    await itemChanged(v, r.id);
+    lines.push(activityRow(v, "item.back", r.id, where ? `Put back ${r.name} in ${where}` : `Put back ${r.name}`));
   }
+  await batch(v.db, [
+    v.db
+      .update(item)
+      .set({ awaySince: null, awayNote: null, awayKitId: null })
+      .where(and(itemScope(v), inList(item.id, back.map((r) => r.id)))),
+    ...activityWrites(v, lines),
+  ]);
+  for (const r of back) await itemChanged(v, r.id);
   return back.map((r) => r.id);
 }
 
