@@ -645,6 +645,13 @@
       "when": 1796406892649,
       "tag": "0091_reading_server_percent",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "6",
+      "when": 1796573412210,
+      "tag": "0092_setup_goals",
+      "breakpoints": true
     }
   ]
 }

@@ -12,8 +12,16 @@ set up email. If not, ask them.
 ## Getting started
 
 A new household's Home shows a **Getting started** checklist: add your home, its rooms, choose categories, add your
-first things (walk through a room, or import), and invite your household. Each step ticks itself when it's done; the
-checklist goes away once they all are, or when you **Hide** it.
+first things (walk through a room, or import), and invite your household.
+
+At its top, **What do you want Ferret for first?** Pick any of **A record for insurance**, **Boxes and storage**,
+**Looking after the house** and **A collection**, and their steps join the list in the order you picked them: values,
+receipts and your policy's limits; labels and boxes; appliances, house tasks and reminders; a collection and what's in
+it. [What people use Ferret for](./uses) says more about each. Your choice is yours alone, and you can change it any
+time.
+
+Each step ticks itself when it's done; the checklist goes away once they all are, or when you **Hide** it (on every
+device you use). Once a household has 25 things it only shows if you've picked something.
 
 ## Getting around
 

@@ -339,6 +339,13 @@ export const DASHBOARD_SECTIONS = [
   "activity",
 ] as const;
 export type DashboardSection = (typeof DASHBOARD_SECTIONS)[number];
+/**
+ * What a person wants from Ferret first (Getting started on Home): each adds its own steps to the checklist, in the
+ * order chosen. insurance = a record for a claim; boxes = boxes, storage and moving; upkeep = appliances and
+ * maintenance; collection = a collection.
+ */
+export const SETUP_GOALS = ["insurance", "boxes", "upkeep", "collection"] as const;
+export type SetupGoal = (typeof SETUP_GOALS)[number];
 /** Where a section goes on a wide screen, when a person chooses (Advanced): a column, or the full width. */
 export const DASHBOARD_SIDES = ["left", "right", "wide"] as const;
 export type DashboardSide = (typeof DASHBOARD_SIDES)[number];

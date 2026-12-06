@@ -72,6 +72,7 @@ export default defineConfig({
         {
           text: "Getting started",
           items: [
+            { text: "What people use Ferret for", link: "/guide/uses" },
             { text: "Signing in and households", link: "/guide/getting-started" },
             { text: "On your phone", link: "/guide/phone" },
             { text: "On your Mac: Ferret Menu", link: "/guide/mac" },

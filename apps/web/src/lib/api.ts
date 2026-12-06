@@ -126,6 +126,8 @@ import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSh
   Overview,
   ThingCard,
   DashboardLayout,
+  SetupInput,
+  SetupProgress,
   PlacesTree,
   PropertyInput,
   PropertyPatch,
@@ -349,6 +351,8 @@ export const api = {
   /** This person's dashboard: sections in order, and the ones they hid. */
   dashboardLayout: () => request<DashboardLayout>("/dashboard-layout"),
   setDashboardLayout: (layout: DashboardLayout | null) => request<DashboardLayout>("/dashboard-layout", { method: "PUT", body: JSON.stringify({ layout }) }),
+  setup: () => request<SetupProgress>("/setup"),
+  setSetup: (input: SetupInput) => request<SetupProgress>("/setup", { method: "PUT", body: JSON.stringify(input) }),
   /** A thing's page opened (for Recently viewed). */
   viewed: (itemId: string) => request<void>(`/items/${encodeURIComponent(itemId)}/viewed`, { method: "POST" }),
   attention: () => request<{ data: AttentionItem[] }>("/attention"),

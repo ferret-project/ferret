@@ -6,6 +6,7 @@
 import { itemReadingSources, linkSource, markOnServers, refreshMyProgress, refuseSource } from "../lib/reading-servers";
 import { recentlyViewed, recordView } from "../lib/recently-viewed";
 import { getDashboardLayout, setDashboardLayout } from "../lib/dashboard-layout";
+import { getSetup, setSetup } from "../lib/setup";
 import { musicLookupsOn } from "../lib/products";
 import { cardGamesOn, cardReadsAvailable } from "../lib/cards";
 import { collectiblesOn } from "../lib/collectibles";
@@ -32,6 +33,7 @@ import { fileOwnerQuery, usageReadingInput, itemsBulk, reviewItemBody, repairInp
   warrantyInput,
   warrantyPatch,
   dashboardLayout,
+  setupInput,
   sheetPartsFrom,
   awayInput,
   kitPackInput,
@@ -136,6 +138,7 @@ inventory.use("/reading", requireUser, requireHousehold);
 inventory.use("/replacements", requireUser, requireHousehold);
 inventory.use("/recently-viewed", requireUser, requireHousehold);
 inventory.use("/dashboard-layout", requireUser, requireHousehold);
+inventory.use("/setup", requireUser, requireHousehold);
 inventory.use("/repairs/*", requireUser, requireHousehold);
 inventory.use("/warranties/*", requireUser, requireHousehold);
 inventory.use("/warranties", requireUser, requireHousehold);
@@ -327,6 +330,9 @@ inventory.get("/recently-viewed", async (c) => {
 /** Each person's dashboard: sections hidden and their order (lib/dashboard-layout.ts). Viewers too — it's their own. */
 inventory.get("/dashboard-layout", async (c) => c.json(await getDashboardLayout(callerOf(c))));
 inventory.put("/dashboard-layout", async (c) => c.json(await setDashboardLayout(callerOf(c), (await body(c.req.raw, z.object({ layout: dashboardLayout.nullable() }))).layout)));
+/** Each person's Getting started (lib/setup.ts): the goals they chose, hidden or not, and what its steps count. */
+inventory.get("/setup", async (c) => c.json(await getSetup(callerOf(c))));
+inventory.put("/setup", async (c) => c.json(await setSetup(callerOf(c), await body(c.req.raw, setupInput))));
 // ── Repairs and cost of ownership (lib/repairs.ts) ──────────────────────────
 inventory.get("/items/:id/repairs", async (c) => c.json({ data: await repairs.listRepairs(callerOf(c), c.req.param("id")) }));
 inventory.post("/items/:id/repairs", requireWriter, async (c) => c.json(await repairs.createRepair(callerOf(c), c.req.param("id"), await body(c.req.raw, repairInput)), 201));

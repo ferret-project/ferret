@@ -28,6 +28,16 @@ live with. And when you need something, Ferret tells you where it is.
   <img src=".github/readme/screens-light.webp" alt="Ferret on a phone: the home page, a room with the things kept in it, and maintenance that's due.">
 </picture>
 
+## What people use it for
+
+- **A record for insurance.** Every room and what's in it, with photos, prices and receipts, plus the report an
+  adjuster asks for.
+- **Boxes and storage.** QR labels on boxes: scan one to see inside, or search and Ferret says which box.
+- **Looking after the house.** Appliances with their manuals and warranties, maintenance on a schedule, and recalls.
+- **A collection.** Coins, cards, records, LEGO, books, each with its catalog details, a want list and prices.
+
+More in the help: [What people use Ferret for](https://ferret-demo.digitalempire.us/docs/guide/uses).
+
 ## What it does
 
 Add things fast, label boxes, find anything, keep receipts and warranties, schedule maintenance, track stock and

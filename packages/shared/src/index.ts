@@ -27,6 +27,8 @@ import {
   type WarrantyStatus,
   DASHBOARD_SECTIONS,
   DASHBOARD_SIDES,
+  SETUP_GOALS,
+  type SetupGoal,
 } from "./utils";
 
 export * from "./utils";
@@ -1232,6 +1234,41 @@ export const dashboardLayout = z.object({
   sides: z.partialRecord(z.enum(DASHBOARD_SECTIONS), z.enum(DASHBOARD_SIDES)).default({}),
 });
 export type DashboardLayout = z.infer<typeof dashboardLayout>;
+
+// ── Getting started (each person's own) ─────────────────────────────────────
+/** Getting started: the goals the person chose, whether they hid it, and the counts its steps are ticked from. */
+export interface SetupProgress {
+  goals: SetupGoal[];
+  hidden: boolean;
+  counts: {
+    /** Things owned (not gone, not wanted). */
+    owned: number;
+    /** …with a value or a price paid. */
+    valued: number;
+    /** …with a receipt or manual. */
+    withDocument: number;
+    coverageLimits: number;
+    boxes: number;
+    /** Things in a box. */
+    packed: number;
+    labels: number;
+    /** Things with a model number — appliances read from their label, mostly. */
+    withModel: number;
+    /** Maintenance tasks, open or done. */
+    tasks: number;
+    /** This person's ways of hearing about them: push on a device, a calendar feed, or another app. */
+    reminders: number;
+    collections: number;
+    inCollections: number;
+  };
+}
+
+/** Only what's sent changes. */
+export const setupInput = z.object({
+  goals: z.array(z.enum(SETUP_GOALS)).max(SETUP_GOALS.length).optional(),
+  hidden: z.boolean().optional(),
+});
+export type SetupInput = z.infer<typeof setupInput>;
 
 // ── Lifespans and the replacement forecast ──────────────────────────────────
 /**

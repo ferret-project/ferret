@@ -80,6 +80,7 @@ import {
   repairInput,
   repairPatch,
   dashboardLayout,
+  setupInput,
   tagPatch,
   awayInput,
   kitPackInput,
@@ -237,6 +238,8 @@ export const OPERATIONS: Operation[] = [
   { method: "get", path: "/recently-viewed", tag: "Items", summary: "What the signed-in person opened lately, newest first", query: z.object({ limit: z.coerce.number().int().min(1).max(12).optional() }), returns: "{ data: ThingCard[] }" },
   { method: "get", path: "/dashboard-layout", tag: "Items", summary: "The signed-in person's dashboard: sections in order, and the ones they hid", returns: "DashboardLayout" },
   { method: "put", path: "/dashboard-layout", tag: "Items", summary: "Save the signed-in person's dashboard layout (null: Ferret's again)", body: z.object({ layout: dashboardLayout.nullable() }), returns: "DashboardLayout" },
+  { method: "get", path: "/setup", tag: "Items", summary: "The signed-in person's Getting started: the goals they chose, whether it's hidden, and what its steps count", returns: "SetupProgress" },
+  { method: "put", path: "/setup", tag: "Items", summary: "Choose Getting started's goals (in order) or hide it", body: setupInput, returns: "SetupProgress" },
   { method: "get", path: "/overview", tag: "Items", summary: "The dashboard: value, gaps, warranties, maintenance, recent changes", returns: "Overview" },
 
   {
