@@ -21,7 +21,7 @@ export function modelHeaders(apiKey: string | undefined, json = true): Record<st
   return { ...(json ? { "Content-Type": "application/json" } : {}), ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) };
 }
 
-type JsonRequest = { prompt: string; schema: object; image?: { data: Uint8Array; contentType: string }; maxTokens?: number; timeoutMs?: number; effort?: "medium" | "high" };
+type JsonRequest = { prompt: string; schema: object; image?: { data: Uint8Array; contentType: string }; maxTokens?: number; timeoutMs?: number; effort?: "high" };
 
 /**
  * A model's JSON answer: asked once, and once more (a little less strictly) if the reply doesn't parse — now and then
@@ -139,7 +139,7 @@ export class OpenAiChat implements TextModel {
     private readonly baseUrl: string,
     private readonly model: string,
     private readonly opts: {
-      /** For reasoning models (gpt-oss): "low" keeps answers quick. */
+      /** For reasoning models (gpt-oss, Qwen): "low" keeps answers quick. */
       reasoningEffort?: string;
       timeoutMs?: number;
       apiKey?: string;

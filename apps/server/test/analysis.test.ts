@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { SharpImages } from "../src/adapters/local/images";
 import { attachment, job } from "../src/db/schema";
-import { joinPages, lineName, previewKey, printedSubtotal, readEveryLine, receiptParts, toAnalysis } from "../src/jobs/analyze";
+import { joinPages, lineName, previewKey, printedSubtotal, readEveryLine, receiptParts, replySchema, toAnalysis } from "../src/jobs/analyze";
 import { FakeAi, FakeDocuments, pdf, photo, setup } from "./helpers";
 
 const drillReply = {
@@ -541,7 +541,17 @@ describe("every product on a long receipt", () => {
     expect(lines).toHaveLength(12);
     expect(lines.reduce((s, l) => s + (l.priceCents ?? 0), 0)).toBe(11688);
     expect(reads).toBe(2);
-    // The second read thinks harder.
-    expect(efforts).toEqual([undefined, "medium"]);
+    // The second read thinks harder — "high", which every reasoning model takes (Qwen refuses "medium").
+    expect(efforts).toEqual([undefined, "high"]);
+  });
+
+  it("holds dates to yyyy-mm-dd in the schema, and keeps each sure field once", () => {
+    const pattern = new RegExp(replySchema.properties.purchaseDate.pattern);
+    expect(replySchema.properties.returnBy.pattern).toBe(replySchema.properties.purchaseDate.pattern);
+    expect(["2025-03-14", "1999-12-31"].every((d) => pattern.test(d))).toBe(true);
+    // A model bending a US date into the shape ("0314-20-25") or writing it as printed doesn't fit.
+    expect(["03/14/2025", "0314-20-25", "2025-13-01", "2025-3-14"].some((d) => pattern.test(d))).toBe(false);
+    const { suggestions } = toAnalysis({ description: "x", name: "Drill", brand: "Voltra", sure: ["name", "brand", "name", "brand", "name"] });
+    expect(suggestions.sure).toEqual(["name", "brand"]);
   });
 });

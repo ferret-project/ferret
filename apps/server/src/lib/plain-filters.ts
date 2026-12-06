@@ -22,6 +22,9 @@ const MISSING_WORDS: Record<(typeof missingDetails)[number], string> = {
 };
 const UNSCANNED = [1, 6, 12] as const;
 
+/** A day as yyyy-mm-dd, held to it by the schema: some models ignore a format named only in the prompt. */
+const nullableDate = { type: ["string", "null"], pattern: "^(19|20)\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" } as const;
+
 const replySchema = {
   type: "object",
   properties: {
@@ -32,8 +35,8 @@ const replySchema = {
     origin: { type: ["string", "null"], enum: [...itemOrigins, null] },
     minWorth: { type: ["number", "null"] },
     maxWorth: { type: ["number", "null"] },
-    boughtFrom: { type: ["string", "null"] },
-    boughtTo: { type: ["string", "null"] },
+    boughtFrom: nullableDate,
+    boughtTo: nullableDate,
     notScannedMonths: { type: ["integer", "null"] },
     words: { type: ["string", "null"] },
   },

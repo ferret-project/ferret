@@ -20,6 +20,11 @@ const MAX_LISTED = 300;
 const MAX_BOXES = 150;
 
 const nullableText = { type: ["string", "null"] } as const;
+/**
+ * A day as yyyy-mm-dd, held to it by the schema itself: some models ignore a format named only in the prompt
+ * ("03/14/2025"), and a looser pattern lets them bend the digits into one ("0314-20-25").
+ */
+const nullableDate = { type: ["string", "null"], pattern: "^(19|20)\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" } as const;
 const replySchema = {
   type: "object",
   properties: {
@@ -33,7 +38,7 @@ const replySchema = {
     category: nullableText,
     tags: { type: "array", items: { type: "string" }, maxItems: 5 },
     value: { type: ["number", "null"] },
-    purchaseDate: nullableText,
+    purchaseDate: nullableDate,
     purchasePrice: { type: ["number", "null"] },
     description: nullableText,
     isBox: { type: "boolean" },

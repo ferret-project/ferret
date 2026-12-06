@@ -61,8 +61,11 @@ export const MAX_ALL_LINES = 200;
 const LINES_PART = 3500;
 /** Read again, in parts of these sizes, while the products don't add up to the receipt's printed subtotal. */
 const RETRY_PARTS = [2500, 5000];
-/** And thinking harder each time (a reasoning model on "low" took a till's tax codes for quantities, every time). */
-const RETRY_EFFORT = ["medium", "high"] as const;
+/**
+ * And thinking harder (a reasoning model on "low" took a till's tax codes for quantities, every time): "high", which
+ * every reasoning model takes — some refuse "medium" (Qwen answers 400).
+ */
+const RETRY_EFFORT = ["high", "high"] as const;
 /** Products one part can list (a page of an invoice lists about ten). */
 const MAX_PART_LINES = 100;
 /** Room for the reasoning and every product of one part (about 80 tokens each). */
@@ -104,6 +107,11 @@ export function analysisJob(deps: Deps, kind: AttachmentKind, contentType: strin
 }
 
 const nullableText = { type: ["string", "null"] } as const;
+/**
+ * A day as yyyy-mm-dd, held to it by the schema itself: some models ignore a format named only in the prompt
+ * ("03/14/2025"), and a looser pattern lets them bend the digits into one ("0314-20-25").
+ */
+const nullableDate = { type: ["string", "null"], pattern: "^(19|20)\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" } as const;
 
 const lineSchema = {
   type: "object",
@@ -125,10 +133,10 @@ export const replySchema = {
     model: nullableText,
     serialNumber: nullableText,
     barcode: nullableText,
-    purchaseDate: nullableText,
+    purchaseDate: nullableDate,
     purchasePrice: { type: ["number", "null"] },
     returnDays: { type: ["integer", "null"] },
-    returnBy: nullableText,
+    returnBy: nullableDate,
     warrantyMonths: { type: ["integer", "null"] },
     warrantyProvider: nullableText,
     maintenance: {
@@ -485,7 +493,7 @@ function toLines(lines: z.infer<typeof line>[], categories?: Pick<CategoryPaths,
  * Every product of a long receipt: its text read again a part at a time for its products alone. Each part is one model
  * call; one that fails fails the job (retried), so a receipt is never left with only some of its products.
  */
-export async function readAllLines(model: Pick<TextModel, "json">, text: string, currency: string, categories?: Pick<CategoryPaths, "lookup" | "list">, size = LINES_PART, hint?: string, effort?: "medium" | "high") {
+export async function readAllLines(model: Pick<TextModel, "json">, text: string, currency: string, categories?: Pick<CategoryPaths, "lookup" | "list">, size = LINES_PART, hint?: string, effort?: "high") {
   const parts = receiptParts(text, size);
   const all: z.infer<typeof line>[] = [];
   for (const [i, part] of parts.entries()) {
@@ -561,7 +569,8 @@ export function toAnalysis(raw: unknown, categories?: Pick<CategoryPaths, "looku
     orderNumber: r.orderNumber,
     invoiceNumber: r.invoiceNumber,
     // Only fields it actually gave a value for.
-    sure: r.sure.filter((f) => (f === "purchasePrice" ? r.purchasePrice != null : r[f as keyof typeof r] != null)),
+    // Deduplicated: the schema's uniqueItems isn't sent (portableSchema), and models repeat names.
+    sure: [...new Set(r.sure)].filter((f) => (f === "purchasePrice" ? r.purchasePrice != null : r[f as keyof typeof r] != null)),
   };
   if (!suggestions.sure?.length) delete suggestions.sure;
   for (const key of Object.keys(suggestions) as (keyof AttachmentSuggestions)[]) {

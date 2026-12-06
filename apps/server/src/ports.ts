@@ -133,7 +133,7 @@ export interface TextModel {
    * `timeoutMs`: longer than the adapter's usual wait, for a reply known to be long (every product of a long invoice).
    * `effort`: more thinking than configured, for a reasoning model, to read again what a quick read got wrong.
    */
-  json(request: { prompt: string; schema: object; image?: { data: Uint8Array; contentType: string }; maxTokens?: number; timeoutMs?: number; effort?: "medium" | "high" }): Promise<unknown>;
+  json(request: { prompt: string; schema: object; image?: { data: Uint8Array; contentType: string }; maxTokens?: number; timeoutMs?: number; effort?: "high" }): Promise<unknown>;
 }
 
 /** The vision + embedding models (json() accepts an image). */
