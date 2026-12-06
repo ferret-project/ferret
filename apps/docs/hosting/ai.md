@@ -60,6 +60,10 @@ AI_API_KEY=…                        # optional: for servers started with an AP
   window it can run out before answering a photo. `qwen3-vl:8b-instruct` (same size) doesn't think and is faster, or
   raise the window (`OLLAMA_CONTEXT_LENGTH=8192`) — see
   [Troubleshooting](../guide/troubleshooting#some-photos-aren-t-read-ran-out-of-room-or-reply-wasn-t-json-finished-length).
+- **Chat models** (`CHAT_URL`): Ferret is tested with `Qwen4-35B-A3B` and `gpt-oss-120b` on vLLM, both with
+  `CHAT_REASONING=low` (the default) — quick, and right on dates and sums. Qwen takes `none`, `low`, `high` and
+  `xhigh`; `none` is faster but gets dates and arithmetic wrong. For a model that doesn't take `reasoning_effort` at
+  all, set `CHAT_REASONING=` (empty).
 - Older setups name `VISION_URL` **`OLLAMA_URL`** — it still works, for any server, and `VISION_URL` wins if both are set.
 - Smart search's cut-offs were tuned on `qwen3-embedding`. Another embedding model works, but matches by meaning may be
   a little stricter or looser.
