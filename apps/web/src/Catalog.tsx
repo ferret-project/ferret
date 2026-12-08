@@ -134,7 +134,7 @@ export function CategoryPicker(props: { householdId: string; value: string | nul
 }
 
 /** Tags as removable chips, plus a box that suggests existing tags and makes a new one on Enter. */
-export function TagInput(props: { householdId: string; value: string[]; onChange: (tags: string[]) => void }) {
+export function TagInput(props: { householdId: string; value: string[]; onChange: (tags: string[]) => void; autoFocus?: boolean }) {
   const tags = useTags(props.householdId);
   const [text, setText] = useState("");
   const has = (name: string) => props.value.some((value) => value.toLowerCase() === name.toLowerCase());
@@ -168,6 +168,7 @@ export function TagInput(props: { householdId: string; value: string[]; onChange
           className="min-w-24 grow"
           placeholder={props.value.length ? "" : t`e.g. camping, Christmas`}
           value={text}
+          autoFocus={props.autoFocus}
           autoComplete="off"
           onChange={(e) => (e.target.value.endsWith(",") ? add(e.target.value.slice(0, -1)) : setText(e.target.value))}
           onKeyDown={(e) => {
@@ -199,6 +200,45 @@ export function TagInput(props: { householdId: string; value: string[]; onChange
         </div>
       )}
     </div>
+  );
+}
+
+/** The ＋ on an item's tags: change its tags without opening the whole editor. Saves on Save, like the editor. */
+export function ItemTagsDialog(props: { householdId: string; itemId: string; name: string; tags: string[]; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [tags, setTags] = useState(props.tags);
+  const save = useMutation({
+    mutationFn: (next: string[]) => api.updateItem(props.itemId, { tags: next }),
+    onSuccess: (updated) => {
+      qc.setQueryData(["item", props.householdId, props.itemId], updated);
+      void qc.invalidateQueries({ queryKey: ["items", props.householdId] });
+      void qc.invalidateQueries({ queryKey: tagsKey(props.householdId) });
+      props.onClose();
+    },
+  });
+  return (
+    <Modal id="item-tags-dialog" title={t`Tags on ${ph({ name: props.name })}`} onClose={props.onClose}>
+      <form
+        className="flex flex-col gap-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate(tags); // a tag still typed in the box went in when the box lost focus
+
+        }}
+      >
+        <TagInput householdId={props.householdId} value={tags} onChange={setTags} autoFocus />
+        {save.isError && <div className="alert alert-soft alert-error">{save.error.message}</div>}
+        <DialogActions>
+          <button type="button" className="btn btn-secondary btn-soft" onClick={props.onClose}>
+            <Trans>Cancel</Trans>
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={save.isPending}>
+            {save.isPending && <span className="loading loading-spinner loading-sm" />}
+            <Trans>Save</Trans>
+          </button>
+        </DialogActions>
+      </form>
+    </Modal>
   );
 }
 
@@ -324,7 +364,7 @@ export function Categories({ householdId }: { householdId: string }) {
               <Trans>Tags</Trans>
             </h2>
             <p className="-mt-1 text-sm text-base-content/70">
-              <Trans>Add tags while editing an item. Tap one to see everything with it and what it's worth. (For coins, cards and the
+              <Trans>Add tags with the ＋ beside an item's tags, or while editing it. Tap one to see everything with it and what it's worth. (For coins, cards and the
               like, with a want list, start a <a href="#/collections" className="link link-primary tap">collection</a></Trans>.)
             </p>
             {tags.data?.length === 0 && <p className="text-sm text-base-content/70"><Trans>No tags yet.</Trans></p>}
@@ -350,7 +390,7 @@ export function Categories({ householdId }: { householdId: string }) {
       {editing && (
         <CategoryDialog householdId={householdId} {...editing} tree={categories.data ?? []} onClose={() => setEditing(null)} onSaved={refresh} />
       )}
-      {tagEditing && <TagDialog tag={tagEditing} onClose={() => setTagEditing(null)} onSaved={refresh} />}
+      {tagEditing && <TagDialog tag={tagEditing} others={(tags.data ?? []).filter((x) => x.id !== tagEditing.id)} onClose={() => setTagEditing(null)} onSaved={refresh} />}
     </div>
   );
 }
@@ -496,7 +536,14 @@ function CategoryDialog(props: {
   );
 }
 
-function TagDialog(props: { tag: TagSummary; onClose: () => void; onSaved: () => void }) {
+function TagDialog(props: { tag: TagSummary; others: TagSummary[]; onClose: () => void; onSaved: () => void }) {
+  const [into, setInto] = useState<TagSummary | null>(null);
+  const [query, setQuery] = useState("");
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const choices: Choice[] = props.others
+    .filter((x) => words.every((w) => x.name.toLowerCase().includes(w)))
+    .map((x) => ({ id: x.id, label: x.name, detail: plural(x.items, { one: "# item", other: "# items" }) }));
+  // Renaming onto another tag's name is what merges them (the server moves the items, a kit, what's packed with it).
   const rename = useMutation({
     mutationFn: (name: string) => api.renameTag(props.tag.id, name),
     onSuccess: () => {
@@ -524,9 +571,7 @@ function TagDialog(props: { tag: TagSummary; onClose: () => void; onSaved: () =>
           <h3 id="tag-dialog-title" className="text-2xl font-semibold text-base-content">
             {props.tag.name}
           </h3>
-          <p className="text-base-content/80">
-            {plural(props.tag.items, { one: "On # item. Renaming it to another tag's name merges the two.", other: "On # items. Renaming it to another tag's name merges the two." })}
-          </p>
+          <p className="text-base-content/80">{plural(props.tag.items, { one: "On # item.", other: "On # items." })}</p>
         </div>
         <div>
           <label className="label-text" htmlFor="tag-name">
@@ -534,6 +579,39 @@ function TagDialog(props: { tag: TagSummary; onClose: () => void; onSaved: () =>
           </label>
           <input id="tag-name" name="name" className="input" defaultValue={props.tag.name} maxLength={40} required autoFocus />
         </div>
+        {props.others.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <Combobox
+              id="tag-merge-into"
+              name="mergeInto"
+              label={t`Merge into another tag`}
+              placeholder={t`Choose a tag`}
+              value={into ? { id: into.id, label: into.name } : null}
+              onChange={(c) => setInto(props.others.find((x) => x.id === c?.id) ?? null)}
+              choices={choices}
+              onQuery={setQuery}
+              empty={t`No tag matches that`}
+            />
+            {into && (
+              <button
+                type="button"
+                className="btn btn-soft btn-primary self-start"
+                disabled={rename.isPending}
+                onClick={() =>
+                  window.confirm(
+                    plural(props.tag.items, {
+                      one: `Move # item from ${ph({ from: props.tag.name })} to ${ph({ into: into.name })}, and remove ${ph({ gone: props.tag.name })}?`,
+                      other: `Move # items from ${ph({ from: props.tag.name })} to ${ph({ into: into.name })}, and remove ${ph({ gone: props.tag.name })}?`,
+                    }),
+                  ) && rename.mutate(into.name)
+                }
+              >
+                <span className="icon-[tabler--arrow-merge] size-5" />
+                <Trans>Merge into {ph({ name: into.name })}</Trans>
+              </button>
+            )}
+          </div>
+        )}
         {(rename.isError || remove.isError) && <div className="alert alert-soft alert-error">{rename.error?.message ?? remove.error?.message}</div>}
         <div className="flex flex-wrap items-center gap-3">
           <button

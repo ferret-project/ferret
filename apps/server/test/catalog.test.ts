@@ -110,4 +110,23 @@ describe("tags", () => {
     expect((await send(ann, "DELETE", `/api/v1/tags/${christmas.id}`)).status).toBe(204);
     expect((await json<ItemSearch>(ann.as("/api/v1/items?tag=christmas"))).total).toBe(0);
   });
+
+  it("merge into another tag: things on both keep one, a kit and what's packed with it move over", async () => {
+    const { user } = await setup();
+    const ann = await user("ann");
+    const tent = await ann.addItem({ name: "Tent", tags: ["camp", "Camping"] });
+    const stove = await ann.addItem({ name: "Stove", tags: ["camp"] });
+    const many = await Promise.all(Array.from({ length: 35 }, (_, i) => ann.addItem({ name: `Peg ${i}`, tags: ["camp"] })));
+    let tags = await json<{ data: TagSummary[] }>(ann.as("/api/v1/tags"));
+    const camp = tags.data.find((t) => t.name === "camp")!;
+    await send(ann, "PATCH", `/api/v1/tags/${camp.id}`, { kit: true });
+    await send(ann, "POST", `/api/v1/kits/${camp.id}/pack`, { itemIds: [stove.id] });
+
+    expect((await send(ann, "PATCH", `/api/v1/tags/${camp.id}`, { name: "camping" })).status).toBe(200);
+    tags = await json<{ data: TagSummary[] }>(ann.as("/api/v1/tags"));
+    expect(tags.data.map((t) => [t.name, t.items, t.kit])).toEqual([["Camping", 37, true]]);
+    expect((await json<ItemListing>(ann.as(`/api/v1/items/${tent.id}`))).tags).toEqual(["Camping"]);
+    expect((await json<ItemListing>(ann.as(`/api/v1/items/${stove.id}`))).away?.kit?.name).toBe("Camping");
+    expect((await json<ItemListing>(ann.as(`/api/v1/items/${many[34]!.id}`))).tags).toEqual(["Camping"]);
+  });
 });

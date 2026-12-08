@@ -29,7 +29,12 @@ Changing a template changes what all its things show; removing one leaves what w
 ## Tags
 
 Tags are free labels, as many as you like per item — *camping*, *Christmas*, *Grandma's china*. Each tag is also a
-collection with its own page. Renaming a tag onto another merges them.
+collection with its own page. To add or remove tags without editing the whole item, tap the **＋** after its tags on
+the item's page.
+
+Under **Categories & tags**, the pencil beside a tag renames it, removes it (the items stay) or **merges it into another
+tag**: its items move to the other tag (an item with both keeps one), and if it was a kit, the other tag becomes one
+with what was packed. Renaming a tag to another tag's name merges them too.
 
 A tag for things that go together — *Camping*, *Emergency kit* — can be a [kit](./kits): **Use as a kit** on its page
 lets you pack it, unpack it and check it's all there.

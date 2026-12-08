@@ -35,7 +35,7 @@ import { useCanEdit } from "./lib/auth";
 import { categoryHref, itemHref, itemSheetHref, placeHref, tagHref, addedHref, roomScanHref } from "./lib/route";
 import { ORIGIN_HOW } from "./lib/origin";
 import { BoxContents, LabelBadge } from "./Boxes";
-import { flattenCategories, useCategories } from "./Catalog";
+import { flattenCategories, ItemTagsDialog, useCategories } from "./Catalog";
 import { mergeFields, useTemplates } from "./Templates";
 import { money } from "./lib/money";
 import { CollectionBadge, CollectionBanner } from "./Collections";
@@ -171,6 +171,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
   // "Add another like this" (the editor's copy mode): from the page, or from the note after a barcode scan opened it.
   const [copying, setCopying] = useState<"app" | "scan" | null>(null);
   const [mergingWith, setMergingWith] = useState(false);
+  const [taggingIt, setTaggingIt] = useState(false);
   const [scannedHere, setScannedHere] = useState(() => wasJustScanned(itemId));
   useEffect(() => setScannedHere(wasJustScanned(itemId)), [itemId]);
   // Search inside this item (ItemSearch.tsx): from the top bar's search, `/` or ⌘K; closed when another item opens.
@@ -350,6 +351,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
         />
       )}
       {mergingWith && <MergeWith householdId={householdId} item={item.data} onClose={() => setMergingWith(false)} />}
+      {taggingIt && <ItemTagsDialog householdId={householdId} itemId={itemId} name={item.data.name} tags={item.data.tags} onClose={() => setTaggingIt(false)} />}
       {/* Search inside this item: its documents, photos' text, warranties, notes — and asking about it. */}
       {searching && <ItemSearch itemId={itemId} itemName={item.data.name} householdId={householdId} onClose={() => setSearching(false)} />}
       {/* ① Details */}
@@ -425,6 +427,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
           <Classification
             householdId={householdId}
             item={item.data}
+            onAddTag={editable ? () => setTaggingIt(true) : undefined}
             fields={mergeFields(
               flattenCategories(categories.data ?? []).find((c) => c.id === item.data.categoryId)?.allFields ?? [],
               templates.data?.find((tpl) => tpl.id === item.data.templateId),
@@ -944,10 +947,10 @@ function JumpLinks({ sections }: { sections: [id: string, label: string, count: 
 }
 
 /** Category (a link to everything like it), the category's extra fields, and tags (links to their collections). */
-function Classification({ item, fields, householdId }: { item: ItemListing; fields: CategoryField[]; householdId: string }) {
+function Classification({ item, fields, householdId, onAddTag }: { item: ItemListing; fields: CategoryField[]; householdId: string; onAddTag?: () => void }) {
   const values = fields.filter((f) => item.customFields?.[f.key] !== undefined && item.customFields?.[f.key] !== "");
   const collectionId = item.collectionId && !item.wanted ? item.collectionId : null;
-  if (!item.categoryId && !item.tags.length && !values.length && !collectionId) return null;
+  if (!item.categoryId && !item.tags.length && !values.length && !collectionId && !onAddTag) return null;
   return (
     <div className="mt-2 flex flex-col gap-2">
       {values.length > 0 && (
@@ -977,6 +980,12 @@ function Classification({ item, fields, householdId }: { item: ItemListing; fiel
             {tag}
           </a>
         ))}
+        {onAddTag && (
+          <button type="button" className="tap badge badge-outline badge-primary cursor-pointer gap-1" onClick={onAddTag} aria-label={item.tags.length ? t`Add or remove tags` : undefined}>
+            <span className="icon-[tabler--plus] size-3.5" />
+            {!item.tags.length && <Trans>Add a tag</Trans>}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { attachment, category, item, itemTag, tag } from "../db/schema";
 import { type Caller, itemChanged, itemScope, logActivity, notFound } from "./inventory";
-import { inList } from "./sql";
+import { batch, inList, type Write } from "./sql";
 
 const categoryIn = (v: Pick<Caller, "householdId">, id: string) =>
   and(eq(category.id, id), eq(category.householdId, v.householdId), isNull(category.deletedAt));
@@ -221,21 +221,25 @@ export async function findTag(v: Caller, name: string) {
   return row;
 }
 
-/** Rename a tag; renaming onto an existing tag merges them. */
+/** Rename a tag; renaming onto an existing tag merges them — all of it lands together or none of it does. */
 export async function renameTag(v: Caller, id: string, name: string) {
   const [current] = await v.db.select().from(tag).where(and(eq(tag.id, id), eq(tag.householdId, v.householdId)));
   if (!current) throw notFound("Tag");
   const target = await findTag(v, name);
   const tagged = await v.db.select({ itemId: itemTag.itemId }).from(itemTag).where(eq(itemTag.tagId, id));
   if (target && target.id !== id) {
-    for (const { itemId } of tagged) {
-      await v.db.insert(itemTag).values({ itemId, tagId: target.id, householdId: v.householdId }).onConflictDoNothing();
-    }
-    await v.db.delete(itemTag).where(eq(itemTag.tagId, id));
-    // Packed with the old one: packed with the one it became.
-    await v.db.update(item).set({ awayKitId: target.id }).where(and(eq(item.householdId, v.householdId), eq(item.awayKitId, id)));
-    if (current.kit && !target.kit) await v.db.update(tag).set({ kit: true, kitCheckedAt: current.kitCheckedAt }).where(eq(tag.id, target.id));
-    await v.db.delete(tag).where(eq(tag.id, id));
+    const rows = tagged.map(({ itemId }) => ({ itemId, tagId: target.id, householdId: v.householdId }));
+    const writes: Write[] = [];
+    // Three values a row, and a statement may bind 100.
+    for (let i = 0; i < rows.length; i += 30) writes.push(v.db.insert(itemTag).values(rows.slice(i, i + 30)).onConflictDoNothing());
+    writes.push(
+      v.db.delete(itemTag).where(eq(itemTag.tagId, id)),
+      // Packed with the old one: packed with the one it became.
+      v.db.update(item).set({ awayKitId: target.id }).where(and(eq(item.householdId, v.householdId), eq(item.awayKitId, id))),
+    );
+    if (current.kit && !target.kit) writes.push(v.db.update(tag).set({ kit: true, kitCheckedAt: current.kitCheckedAt }).where(eq(tag.id, target.id)));
+    writes.push(v.db.delete(tag).where(eq(tag.id, id)));
+    await batch(v.db, writes);
   } else {
     await v.db.update(tag).set({ name: name.trim(), key: tagKey(name) }).where(eq(tag.id, id));
   }
@@ -258,9 +262,11 @@ export async function deleteTag(v: Caller, id: string) {
   const [current] = await v.db.select().from(tag).where(and(eq(tag.id, id), eq(tag.householdId, v.householdId)));
   if (!current) throw notFound("Tag");
   const tagged = await v.db.select({ itemId: itemTag.itemId }).from(itemTag).where(eq(itemTag.tagId, id));
-  await v.db.delete(itemTag).where(eq(itemTag.tagId, id));
-  // Things packed with it are still away — just not with a kit any more.
-  await v.db.update(item).set({ awayKitId: null }).where(and(eq(item.householdId, v.householdId), eq(item.awayKitId, id)));
-  await v.db.delete(tag).where(eq(tag.id, id));
+  await batch(v.db, [
+    v.db.delete(itemTag).where(eq(itemTag.tagId, id)),
+    // Things packed with it are still away — just not with a kit any more.
+    v.db.update(item).set({ awayKitId: null }).where(and(eq(item.householdId, v.householdId), eq(item.awayKitId, id))),
+    v.db.delete(tag).where(eq(tag.id, id)),
+  ]);
   await reindex(v, tagged.map((t) => t.itemId));
 }
