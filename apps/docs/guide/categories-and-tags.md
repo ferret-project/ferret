@@ -29,7 +29,7 @@ Changing a template changes what all its things show; removing one leaves what w
 ## Tags
 
 Tags are free labels, as many as you like per item — *camping*, *Christmas*, *Grandma's china*. Each tag is also a
-collection with its own page. To add or remove tags without editing the whole item, tap the **＋** after its tags on
+collection with its own page. To add or remove tags without editing the whole item, tap the **+** after its tags on
 the item's page.
 
 Under **Categories & tags**, the pencil beside a tag renames it, removes it (the items stay) or **merges it into another

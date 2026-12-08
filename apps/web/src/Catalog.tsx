@@ -203,7 +203,7 @@ export function TagInput(props: { householdId: string; value: string[]; onChange
   );
 }
 
-/** The ＋ on an item's tags: change its tags without opening the whole editor. Saves on Save, like the editor. */
+/** The + on an item's tags: change its tags without opening the whole editor. Saves on Save, like the editor. */
 export function ItemTagsDialog(props: { householdId: string; itemId: string; name: string; tags: string[]; onClose: () => void }) {
   const qc = useQueryClient();
   const [tags, setTags] = useState(props.tags);
@@ -364,7 +364,7 @@ export function Categories({ householdId }: { householdId: string }) {
               <Trans>Tags</Trans>
             </h2>
             <p className="-mt-1 text-sm text-base-content/70">
-              <Trans>Add tags with the ＋ beside an item's tags, or while editing it. Tap one to see everything with it and what it's worth. (For coins, cards and the
+              <Trans>Add tags with the + beside an item's tags, or while editing it. Tap one to see everything with it and what it's worth. (For coins, cards and the
               like, with a want list, start a <a href="#/collections" className="link link-primary tap">collection</a></Trans>.)
             </p>
             {tags.data?.length === 0 && <p className="text-sm text-base-content/70"><Trans>No tags yet.</Trans></p>}
