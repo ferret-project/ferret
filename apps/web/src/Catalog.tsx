@@ -168,7 +168,6 @@ export function TagInput(props: { householdId: string; value: string[]; onChange
           className="min-w-24 grow"
           placeholder={props.value.length ? "" : t`e.g. camping, Christmas`}
           value={text}
-          list="item-tag-suggestions"
           autoComplete="off"
           onChange={(e) => (e.target.value.endsWith(",") ? add(e.target.value.slice(0, -1)) : setText(e.target.value))}
           onKeyDown={(e) => {
@@ -185,7 +184,14 @@ export function TagInput(props: { householdId: string; value: string[]; onChange
       {suggestions.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1.5" aria-label={t`Existing tags`}>
           {suggestions.map((type) => (
-            <button key={type.id} type="button" className="tap badge badge-outline badge-primary cursor-pointer gap-1" onClick={() => add(type.name)}>
+            <button
+              key={type.id}
+              type="button"
+              className="tap badge badge-outline badge-primary cursor-pointer gap-1"
+              // Keep the box focused: blurring it would add the half-typed text and move this button before the click lands.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => add(type.name)}
+            >
               <span className="icon-[tabler--plus] size-3" />
               {type.name}
             </button>
