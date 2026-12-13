@@ -28,7 +28,7 @@
     "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
-    "@babel/parser": "7.29.12",
+    "@babel/parser": "8.1.7",
     "@iconify-json/tabler": "1.2.51",
     "@iconify/tailwind4": "1.2.3",
     "@lingui/cli": "6.13.0",
