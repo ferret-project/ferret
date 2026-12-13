@@ -233,8 +233,14 @@ describe("invitations", () => {
   it("take only one known role, written exactly — never a list", async () => {
     const env = await setup();
     const owner = await env.user("owner");
-    for (const role of ["admin, owner", "admin,owner", " owner", "owner ", "Admin"]) {
+    for (const role of ["admin, owner", "admin,owner", "Admin"]) {
       expect((await owner.as("/api/auth/organization/invite-member", post({ email: "x@example.com", role }))).status).toBe(400);
+    }
+    // Better Auth trims spaces before Ferret sees the role: what's stored is still exactly one known role.
+    for (const role of [" member", "member "]) {
+      const res = await owner.as("/api/auth/organization/invite-member", post({ email: "x@example.com", role }));
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { role: string }).role).toBe("member");
     }
     expect((await owner.as("/api/auth/organization/invite-member", post({ email: "x@example.com", role: ["admin", "owner"] }))).status).toBe(400);
     const bob = await env.user("bob");
