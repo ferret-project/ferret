@@ -8,7 +8,7 @@
  * are only a notice ("WARNING", "Caution", "Note") are not sections: they stay in the text of the section they're in.
  * A scan with no headings is read as lines, and a run of numbered steps is kept together.
  */
-import { matches, searchTerms, stem } from "./item-search";
+import { matches, searchTerms, stem, withoutComments } from "./item-search";
 
 export interface DocSection {
   /** The section's heading, with the chapter it's in when that names it better ("11 Descaling › 11.2 Running the cycle"); none for a headingless scan. */
@@ -149,7 +149,7 @@ export function bestSections(
   const terms = asked.filter((t) => !named.has(t));
   if (asked.length && !terms.length) terms.push(...asked); // "Brava?" alone: nothing else to go on
   if (!terms.length || !markdown.trim()) return [];
-  const lines = markdown.replace(/<!--[\s\S]*?-->/g, "").split("\n");
+  const lines = withoutComments(markdown).split("\n");
   const hs = headings(lines);
   const procedure = isProcedureQuestion(question);
   const count = opts.count ?? 1;

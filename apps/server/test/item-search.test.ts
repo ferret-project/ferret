@@ -1,7 +1,7 @@
 /** Searching inside one item (its documents, photos' text, warranties, notes), and asking about it. */
 import type { AskAnswer, ItemFindResult } from "@ferret/shared";
 import { describe, expect, it } from "vitest";
-import { searchTerms, stem } from "../src/lib/item-search";
+import { searchTerms, stem, withoutComments } from "../src/lib/item-search";
 import { FakeAi, FakeDocuments, pdf, setup } from "./helpers";
 
 const manual = `# JCDC-3 Cyclone Dust Collector
@@ -95,5 +95,13 @@ describe("asking about one item", () => {
     expect(prompt).toContain("Home Depot Protection Plan");
     expect(answer).toMatchObject({ found: true, answer: expect.stringContaining("reset button") });
     expect(answer.citations).toEqual(expect.arrayContaining([expect.objectContaining({ itemId: id, attachmentId, filename: "JCDC-3 manual.pdf" })]));
+  });
+});
+
+describe("withoutComments", () => {
+  it("takes out every HTML comment, also one put together from two halves", () => {
+    expect(withoutComments("a <!-- image --> b\n<!-- x -->c")).toBe("a  b\nc");
+    expect(withoutComments("<!<!-- -->-- hidden -->")).not.toContain("<!--");
+    expect(withoutComments("<<!---->!--")).not.toContain("<!--");
   });
 });

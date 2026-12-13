@@ -18,6 +18,7 @@ const areaSlug = (tag) => tag.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
 /** Text from the server, safe in a VitePress page: no HTML, no Vue interpolation. Backticks stay code. */
 const text = (s) =>
   s
+    .replace(/\\/g, "\\\\")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

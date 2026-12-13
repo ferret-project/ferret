@@ -82,6 +82,16 @@ function chunks(text: string) {
 }
 
 /** A document's text (docling's Markdown) as sections under their headings, each cut into passages. */
+/** Markdown without HTML comments (docling's `<!-- image -->`), stripped until none are left — one pass can join two halves. */
+export function withoutComments(markdown: string) {
+  let out = markdown;
+  for (let before = ""; before !== out; ) {
+    before = out;
+    out = out.replace(/<!--[\s\S]*?-->/g, "").replace(/<!--/g, "");
+  }
+  return out;
+}
+
 function sections(markdown: string) {
   const out: { heading?: string; text: string }[] = [];
   let heading: string | undefined;
@@ -90,7 +100,7 @@ function sections(markdown: string) {
     for (const text of chunks(lines.join("\n"))) out.push({ heading, text });
     lines = [];
   };
-  for (const line of markdown.replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+  for (const line of withoutComments(markdown).split("\n")) {
     const h = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
     if (h) {
       flush();

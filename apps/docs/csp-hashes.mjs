@@ -9,7 +9,7 @@ const hashes = new Set();
 for (const file of readdirSync(dist, { recursive: true })) {
   if (!file.endsWith(".html")) continue;
   const html = readFileSync(path.join(dist, file), "utf8");
-  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
     if (/\bsrc=/.test(attrs)) continue;
     hashes.add(`sha256-${createHash("sha256").update(body, "utf8").digest("base64")}`);
   }

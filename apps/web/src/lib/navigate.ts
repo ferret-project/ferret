@@ -12,12 +12,13 @@ export function setHistory(h: RouterHistory) {
  * instead of this page (Back skips it).
  */
 export function navigateTo(href: string, opts: { replace?: boolean } = {}) {
+  const path = href.replace(/^#/, "") || "/";
   if (!history) {
-    if (opts.replace) window.location.replace(href);
-    else window.location.hash = href;
+    // Only ever this page's hash: never a whole address (a `javascript:` one included).
+    if (opts.replace) window.location.replace(`#${path}`);
+    else window.location.hash = path;
     return;
   }
-  const path = href.replace(/^#/, "") || "/";
   if (opts.replace) history.replace(path);
   else history.push(path);
 }

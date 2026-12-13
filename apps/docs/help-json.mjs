@@ -20,15 +20,22 @@ function slugify(text) {
     .toLowerCase();
 }
 
+/** `f` applied again and again until it changes nothing (one pass of a strip can join two halves into a new one). */
+function untilStable(s, f) {
+  for (let before = ""; before !== s; ) {
+    before = s;
+    s = f(s);
+  }
+  return s;
+}
+
 /** Markdown → plain text that still reads well: no images, attributes, containers or HTML; links keep their words. */
 function plain(md) {
-  return md
-    .replace(/<!--[\s\S]*?-->/g, "")
+  return untilStable(md, (s) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/<!--/g, "").replace(/<[^>]+>/g, ""))
     .replace(/^!\[.*$/gm, "")
     .replace(/\{[.#][^}]*\}/g, "")
     .replace(/^:::\s*\w+\s*(.*)$/gm, (_, title) => (title ? `${title}:` : ""))
     .replace(/^:::\s*$/gm, "")
-    .replace(/<[^>]+>/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

@@ -277,7 +277,7 @@ export function draftRows(table: string[][], mapping: ColumnMapping, today?: str
   // Which Amazon the order was on ("Amazon.de", "Amazon.co.uk"…) — the product link goes there, not always to .com.
   const websiteCol = col("website");
   const siteOf = (cells: string[]) => {
-    const w = (cells[websiteCol] ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+    const w = (cells[websiteCol] ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0]!;
     return /^amazon\.[a-z.]{2,6}$/.test(w) ? `www.${w}` : null;
   };
   // Amazon's lines: the order and the product, whatever the columns are mapped to. The same product can be on several

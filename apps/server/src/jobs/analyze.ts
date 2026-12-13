@@ -12,6 +12,7 @@ import { z } from "zod";
 import { attachment } from "../db/schema";
 import type { FileStore } from "../lib/files";
 import { countEvent } from "../lib/analytics";
+import { withoutComments } from "../lib/item-search";
 import { allow, recordUsage } from "../lib/plan";
 import { sniffContentType } from "../lib/sniff";
 import type { Ai, Analytics, Db, Deps, Documents, Entitlements, Images, JobHandler, PdfPages, TextModel, DocumentLimits } from "../ports";
@@ -46,7 +47,7 @@ const DOCUMENT_REPLY_TOKENS = 4000;
  */
 const VISION_REPLY_TOKENS = 6000;
 /** What's left of docling's Markdown once its placeholders (`<!-- image -->`), markup and spaces are gone. */
-const readableLength = (markdown: string) => markdown.replace(/<!--[\s\S]*?-->/g, "").replace(/[\s#*_|>`-]/g, "").length;
+const readableLength = (markdown: string) => withoutComments(markdown).replace(/[\s#*_|>`-]/g, "").length;
 const PROMPT_TEXT = 12_000;
 /** Parts read from a manual, at most. */
 const MAX_PARTS = 8;
