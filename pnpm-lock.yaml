@@ -35,7 +35,7 @@ importers:
         version: link:../../packages/shared
       '@hono/node-server':
         specifier: ^2.1.11
-        version: 2.1.11(hono@4.13.16)
+        version: 2.1.11(hono@5.0.2)
       '@libsql/client':
         specifier: ^0.18.0
         version: 0.18.0
@@ -53,7 +53,7 @@ importers:
         version: 1.2.1
       altcha-lib:
         specifier: 2.10.0
-        version: 2.10.0(hono@4.13.16)
+        version: 2.10.0(hono@5.0.2)
       better-auth:
         specifier: ^1.7.30
         version: 1.7.30(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261005.1)(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(kysely@0.29.9))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)))(vue@3.5.47(typescript@7.0.2))
@@ -64,8 +64,8 @@ importers:
         specifier: 0.8.4
         version: 0.8.4
       hono:
-        specifier: ^4.13.16
-        version: 4.13.16
+        specifier: ^5.0.2
+        version: 5.0.2
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
@@ -2836,6 +2836,10 @@ packages:
     resolution: {integrity: sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A==}
     engines: {node: '>=16.9.0'}
 
+  hono@5.0.2:
+    resolution: {integrity: sha512-vaAqPgcBs82Oe037YZbFX8gzufCZ6iUQWuRRbAdOI1Gw2CWXaJ0Ytdi0BAFyiKfMn6t7HimkOWtpldE9ne547w==}
+    engines: {node: '>=22.12.0'}
+
   hookable@5.5.3:
     resolution: {integrity: sha512-Yc+BQe8SvoXH1643Qez1zqLRmbA5rCL+sSmk6TVos0LWVfNIB7PGncdlId77WzLGSIB5KaWgTaNTs2lNVEI6VQ==}
 
@@ -4379,9 +4383,9 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/node-server@2.1.11(hono@4.13.16)':
+  '@hono/node-server@2.1.11(hono@5.0.2)':
     dependencies:
-      hono: 4.13.16
+      hono: 5.0.2
 
   '@iconify-json/simple-icons@1.2.107':
     dependencies:
@@ -5517,6 +5521,10 @@ snapshots:
     optionalDependencies:
       hono: 4.13.16
 
+  altcha-lib@2.10.0(hono@5.0.2):
+    optionalDependencies:
+      hono: 5.0.2
+
   ansi-regex@5.0.1: {}
 
   ansi-regex@6.6.0: {}
@@ -5981,7 +5989,10 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.5
 
-  hono@4.13.16: {}
+  hono@4.13.16:
+    optional: true
+
+  hono@5.0.2: {}
 
   hookable@5.5.3: {}
 

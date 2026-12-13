@@ -10,6 +10,7 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
+import { routePath } from "hono/route";
 import { NONCE, secureHeaders } from "hono/secure-headers";
 import { type Auth, MEMBERSHIP_LIMIT, createAuth } from "./auth";
 import { NEW_ACCOUNT_JOB } from "./jobs/new-account";
@@ -490,7 +491,7 @@ export function createApp(deps: Deps, config: Config, opts: AppOptions = {}) {
     if (err instanceof z.ZodError) return c.json({ error: { code: "http_422", message: "Invalid input", details: err.issues } }, 422);
     console.error(err);
     // A bug, not a refusal: in the service error log as "Ferret itself", by route (not by id), so the server admin hears.
-    await recordServiceError(deps.db, "ferret", `${c.req.method} ${c.req.routePath}`, err).catch(() => {});
+    await recordServiceError(deps.db, "ferret", `${c.req.method} ${routePath(c)}`, err).catch(() => {});
     return c.json({ error: { code: "internal", message: "Something went wrong" } }, 500);
   });
 
