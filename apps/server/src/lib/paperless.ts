@@ -333,7 +333,7 @@ async function documentRow(v: Manager, server: PaperlessServer, paperlessId: num
   const paperless = available(v.deps);
   let found: PaperlessDoc | undefined;
   try {
-    found = (await paperless.documents(server, { query: `id:${paperlessId}`, pageSize: 5 })).results.find((d) => d.id === paperlessId);
+    found = (await paperless.documents(server, { id: paperlessId, pageSize: 1 })).results.find((d) => d.id === paperlessId);
   } catch (err) {
     throw refused(err);
   }

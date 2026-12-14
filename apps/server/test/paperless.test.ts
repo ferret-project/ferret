@@ -30,12 +30,13 @@ class FakePaperless implements Paperless {
     this.check(server, "findTag");
     return this.tags.find((t) => t.name.toLowerCase() === name.toLowerCase()) ?? null;
   }
-  async documents(server: PaperlessServer, q: { tagId?: number; query?: string; page?: number; pageSize?: number }) {
+  async documents(server: PaperlessServer, q: { id?: number; tagId?: number; query?: string; page?: number; pageSize?: number }) {
     this.check(server, "documents");
     let list = [...this.docs].sort((a, b) => b.id - a.id);
     if (q.tagId !== undefined) list = list.filter((d) => d.tags.includes(q.tagId!));
-    if (q.query?.startsWith("id:")) list = list.filter((d) => d.id === Number(q.query!.slice(3)));
-    else if (q.query) list = list.filter((d) => `${d.title} ${d.content}`.toLowerCase().includes(q.query!.toLowerCase()));
+    if (q.id !== undefined) list = list.filter((d) => d.id === q.id);
+    // Like Paperless's full-text search: words only ("id:9" finds nothing).
+    if (q.query) list = list.filter((d) => `${d.title} ${d.content}`.toLowerCase().includes(q.query!.toLowerCase()));
     const size = q.pageSize ?? 50;
     const page = q.page ?? 1;
     return { count: list.length, more: list.length > page * size, results: list.slice((page - 1) * size, page * size) };

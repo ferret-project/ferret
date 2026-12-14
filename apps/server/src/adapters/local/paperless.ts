@@ -109,12 +109,14 @@ export class NodePaperless implements Paperless {
     return found ? { id: found.id, name: found.name } : null;
   }
 
-  async documents(server: PaperlessServer, q: { tagId?: number; query?: string; page?: number; pageSize?: number }) {
+  async documents(server: PaperlessServer, q: { id?: number; tagId?: number; query?: string; page?: number; pageSize?: number }) {
     const params = new URLSearchParams({
       page: String(q.page ?? 1),
       page_size: String(q.pageSize ?? 50),
       fields: "id,title,correspondent,created,mime_type,content,tags",
     });
+    // One document by its number: a filter (Paperless's full-text search finds nothing for "id:7").
+    if (q.id !== undefined) params.set("id", String(q.id));
     if (q.tagId !== undefined) params.set("tags__id__all", String(q.tagId));
     if (q.query) params.set("query", q.query);
     else params.set("ordering", "-added");

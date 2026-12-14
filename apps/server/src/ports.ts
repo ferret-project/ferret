@@ -560,7 +560,7 @@ export interface Paperless {
   /** The tag with this name (case doesn't matter), or null. */
   findTag(server: PaperlessServer, name: string): Promise<{ id: number; name: string } | null>;
   /** Documents, newest added first: with a tag, or matching words (Paperless's full-text search). */
-  documents(server: PaperlessServer, q: { tagId?: number; query?: string; page?: number; pageSize?: number }): Promise<{ count: number; more: boolean; results: PaperlessDoc[] }>;
+  documents(server: PaperlessServer, q: { id?: number; tagId?: number; query?: string; page?: number; pageSize?: number }): Promise<{ count: number; more: boolean; results: PaperlessDoc[] }>;
   /** Correspondents' names by id. */
   correspondents(server: PaperlessServer, ids: number[]): Promise<Map<number, string>>;
   /** The document's file (its archived PDF when Paperless made one), up to `maxBytes`. */
