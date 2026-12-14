@@ -82,8 +82,9 @@ inventory.get("/me", requireUser, async (c) => {
   return c.json({
     user: c.var.user,
     activeHouseholdId,
-    /** That household, your role in it, and whether this sign-in may change things (a read-only key or app, a viewer). */
-    household: await householdAccess(c.var.db, c.var.user.id, activeHouseholdId, c.var.apiKey?.readOnly ?? false),
+    /** That household, your role in it, whether this sign-in may change things (a read-only key or app, a viewer), and
+     *  remove them (a key or app can be allowed to add and change only). */
+    household: await householdAccess(c.var.db, c.var.user.id, activeHouseholdId, c.var.apiKey?.readOnly ?? false, c.var.apiKey?.noDelete ?? false),
     /** The server admin sees Settings → Server (backups). */
     serverAdmin: await isServerAdmin(c.var.db, c.var.user.id),
     /** The language Ferret writes to them in (emails, push); null = not chosen (English). */

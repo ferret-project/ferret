@@ -127,7 +127,7 @@ const id = (what: string) => `The ${what}'s id`;
 
 export const OPERATIONS: Operation[] = [
   // ── Account ────────────────────────────────────────────────────────────────
-  { method: "get", path: "/me", tag: "Account", summary: "Who you are, and your active household", returns: "{ user, activeHouseholdId }" },
+  { method: "get", path: "/me", tag: "Account", summary: "Who you are, and your active household: your role, whether this sign-in may change things (readOnly) and remove them (canRemove), and what the server can do (features)", returns: "{ user, activeHouseholdId, household: { id, name, role, readOnly, canRemove }, serverAdmin, language, features }" },
   { method: "get", path: "/openapi.json", tag: "Account", summary: "This description of the API (OpenAPI 3.1)", auth: "none" },
   { method: "post", path: "/usage", tag: "Account", summary: "Count a visit, the Home Screen offer taken, a return or \"Run your own\" (the public demo; nothing about who)", auth: "none", body: z.object({ event: z.enum(BROWSER_EVENTS), ref: z.string().max(200).optional() }), returns: "204" },
   { method: "get", path: "/auth-options", tag: "Account", summary: "Whether sign-up is open, and whether password reset and emailed sign-in links (both need email) are", auth: "none", returns: "{ signUp, passwordReset, signInLink, humanCheck?, demo? }" },

@@ -269,6 +269,10 @@ describe("apps signing in with OAuth", () => {
     expect(rake.status).toBe(201);
     const { id: rakeId } = (await rake.json()) as { id: string };
     expect((await api(`/items/${rakeId}`, noDelete.access_token, { method: "DELETE" })).status).toBe(403);
+    // /me says so, for an app to hide Delete; the read-only and full sign-ins say theirs.
+    const access = async (token: string) => ((await (await api("/me", token)).json()) as { household: { readOnly: boolean; canRemove: boolean } }).household;
+    expect(await access(noDelete.access_token)).toMatchObject({ readOnly: false, canRemove: false });
+    expect(await access(readOnly.access_token)).toMatchObject({ readOnly: true, canRemove: false });
     const listed = ((await (await ann.as("/api/v1/oauth/grants")).json()) as { data: { readOnly: boolean; noDelete: boolean }[] }).data;
     expect(listed.filter((g) => g.noDelete)).toEqual([expect.objectContaining({ readOnly: false, noDelete: true })]);
 
@@ -318,7 +322,7 @@ describe("apps signing in with OAuth", () => {
       expect(cookie).not.toContain("ferret_at_");
 
       const me = (await (await web("/me", cookie)).json()) as { household: { id: string; name: string; role: string; readOnly: boolean } };
-      expect(me.household).toMatchObject({ id: ann.householdId, role: "owner", readOnly: false });
+      expect(me.household).toMatchObject({ id: ann.householdId, role: "owner", readOnly: false, canRemove: true });
       expect(me.household.name).not.toBe("");
       expect((await web("/items?q=drill", cookie)).status).toBe(200);
       // Ferret's own page: allowed. Another site: refused.

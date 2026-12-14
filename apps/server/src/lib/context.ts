@@ -128,12 +128,14 @@ export const requireHousehold = createMiddleware<AppEnv>(async (c, next) => {
 });
 
 /** `/me`'s household: its name, your role, and whether this sign-in can only look (a read-only key or app, a viewer). */
-export async function householdAccess(db: Db, userId: string, householdId: string | null, readOnly: boolean) {
+export async function householdAccess(db: Db, userId: string, householdId: string | null, readOnly: boolean, noDelete = false) {
   if (!householdId) return null;
   const role = await membership(db, householdId, userId);
   if (!role) return null;
   const [found] = await db.select({ name: organization.name }).from(organization).where(eq(organization.id, householdId));
-  return { id: householdId, name: found?.name ?? "", role, readOnly: readOnly || role === "viewer" };
+  const changes = !readOnly && role !== "viewer";
+  // canRemove: false for a key or app that may add and change things but not remove them (an app hides Delete).
+  return { id: householdId, name: found?.name ?? "", role, readOnly: !changes, canRemove: changes && !noDelete };
 }
 
 /** The user's role in a household, or undefined if they're not in it. */
