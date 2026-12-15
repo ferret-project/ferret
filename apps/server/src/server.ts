@@ -61,6 +61,7 @@ import { GitHubReleases } from "./adapters/local/github-releases";
 import { EIA_KEY } from "./lib/energy";
 import { serverKey } from "./lib/server-keys";
 import { GOOGLE_BOOKS_KEY } from "./lib/products";
+import { IFIXIT_KEY } from "./lib/repair-guides";
 import { QdrantVectors } from "./adapters/local/qdrant";
 import { VllmReranker } from "./adapters/local/reranker";
 import { OpenAiSpeech } from "./adapters/local/speech";
@@ -153,7 +154,7 @@ const recalls = new CpscRecalls();
 // VINs decoded and vehicle recalls, from NHTSA: also off until the server admin switches them on.
 const vehicles = new NhtsaVehicles();
 // "Repair guides on iFixit" links: off until the server admin switches them on.
-const repairGuides = new IfixitGuides();
+const repairGuides = new IfixitGuides(() => serverKey(db, config.FILES_KEY, IFIXIT_KEY));
 // How-to videos on maintenance tasks: pasted links described by oEmbed; YouTube search with YOUTUBE_API_KEY.
 const videos = new YouTubeVideos(config.YOUTUBE_API_KEY);
 // Books by ISBN from Open Library (a second barcode source): off until the server admin switches it on.

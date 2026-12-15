@@ -749,19 +749,32 @@ function RepairGuideLinks() {
         </h2>
         <p className="text-sm text-base-content/70">
           <Trans>Links a thing to iFixit's page for its exact model — repair guides, parts and troubleshooting — when its brand and model
-          surely match one. To find it, the brand and model are sent to iFixit's search (ifixit.com), each at most once a month; nothing
+          surely match one. To find it, the brand and model are sent to iFixit's search (ifixit.com), each at most once a day; nothing
           else is. Ferret only links to iFixit and never copies its guides.</Trans>
         </p>
         <label className="flex cursor-pointer items-center gap-3">
           <input type="checkbox" className="switch switch-primary" checked={s.enabled} disabled={toggle.isPending || !s.available} onChange={(e) => toggle.mutate(e.target.checked)} />
           <span>{s.enabled ? t`On` : t`Off`}</span>
         </label>
-        {s.enabled && (
+        {s.enabled && s.key && (
           <p className="text-sm text-base-content/70">
-            {plural(s.asked, { one: "# model asked about", other: "# models asked about" })}, {plural(s.found, { one: "# with guides", other: "# with guides" })}.
+            {plural(s.asked, { one: "# model asked about today", other: "# models asked about today" })}, {plural(s.found, { one: "# with guides", other: "# with guides" })}.
           </p>
         )}
         {toggle.isError && <div className="alert alert-soft alert-error">{toggle.error.message}</div>}
+        {s.enabled && (
+          <OptionalKey
+            intro={
+              <Trans>iFixit asks for an API key: nothing is looked up without one. Make one at ifixit.com/User/api_keys after signing in — it's free
+              for personal use, and lasts up to a year (then make a new one and paste it here).</Trans>
+            }
+            hint={s.key}
+            label={t`iFixit API key`}
+            removeQuestion={t`Remove the iFixit key? Repair guide links stop being looked up.`}
+            save={api.setRepairGuideKey}
+            onSaved={(data) => qc.setQueryData(["server-repair-guides"], data)}
+          />
+        )}
       </div>
     </section>
   );

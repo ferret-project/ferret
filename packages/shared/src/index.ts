@@ -2786,11 +2786,12 @@ export interface WeeklyDigestSetting {
   lastSentOn: string | null;
 }
 
-/** Recall checks, for the server admin (Settings → Server). */
 /** Repair guide links (iFixit) for Settings → Server. */
 export interface RepairGuideStatus {
   available: boolean;
   enabled: boolean;
+  /** The end of the saved iFixit API key ("…abcd"), or null: nothing is asked without one. */
+  key: string | null;
   /** Brands + models asked about, and those with a sure match. */
   asked: number;
   found: number;

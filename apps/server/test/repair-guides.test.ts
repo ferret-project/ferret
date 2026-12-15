@@ -1,7 +1,8 @@
 /** "Repair guides on iFixit" (lib/repair-guides.ts): a link only on a sure match, asked once per brand + model. */
 import type { ItemListing, VehicleInfo } from "@ferret/shared";
 import { describe, expect, it } from "vitest";
-import { guideQuery, pickGuide, REPAIR_GUIDE_JOB, repairGuideJob } from "../src/lib/repair-guides";
+import { repairGuide } from "../src/db/schema";
+import { deleteStaleGuides, guideQuery, pickGuide, REPAIR_GUIDE_JOB, repairGuideJob } from "../src/lib/repair-guides";
 import type { Deps, RepairGuides } from "../src/ports";
 import { setup } from "./helpers";
 
@@ -20,6 +21,9 @@ const DEVICES: Record<string, { title: string; url: string }[]> = {
 
 class FakeGuides implements RepairGuides {
   asked: string[] = [];
+  async check(key: string) {
+    return key === "good-ifixit-key";
+  }
   async searchDevices(query: string) {
     this.asked.push(query);
     return DEVICES[query] ?? [];
@@ -57,7 +61,13 @@ describe("repair guide links", () => {
     expect(guides.asked).toEqual([]); // off: nothing leaves the server
     expect((await json<ItemListing>(ann.as(`/api/v1/items/${drill.id}`))).repairGuide ?? null).toBeNull();
 
-    expect(await json(send(ann, "PUT", "/api/v1/server/repair-guides", { enabled: true }))).toMatchObject({ available: true, enabled: true });
+    expect(await json(send(ann, "PUT", "/api/v1/server/repair-guides", { enabled: true }))).toMatchObject({ available: true, enabled: true, key: null });
+    // On, but iFixit needs a key: still nothing is asked.
+    await ann.as(`/api/v1/items/${drill.id}`);
+    await s.jobs.drain();
+    expect(guides.asked).toEqual([]);
+    expect((await send(ann, "PUT", "/api/v1/server/repair-guides/key", { key: "wrong-ifixit-key" })).status).toBe(422);
+    expect(await json(send(ann, "PUT", "/api/v1/server/repair-guides/key", { key: "good-ifixit-key" }))).toMatchObject({ key: "…-key" });
     // Opening its page asks in the background; the link is there next time.
     expect((await json<ItemListing>(ann.as(`/api/v1/items/${drill.id}`))).repairGuide ?? null).toBeNull();
     await s.jobs.drain();
@@ -71,5 +81,28 @@ describe("repair guide links", () => {
     expect((await json<ItemListing>(bob.as(`/api/v1/items/${theirs.id}`))).repairGuide?.title).toBe("DeWalt DCD771C2");
     expect(guides.asked).toEqual(["DeWalt DCD771C2"]);
     expect(await json(ann.as("/api/v1/server/repair-guides"))).toMatchObject({ asked: 1, found: 1 });
+  });
+
+  it("keep iFixit's answers a day at most, then ask again", async () => {
+    const guides = new FakeGuides();
+    const s = await setup({ repairGuides: guides });
+    s.jobs.register({ [REPAIR_GUIDE_JOB]: repairGuideJob(s.deps as Deps) });
+    const ann = await s.user("ann");
+    await send(ann, "PUT", "/api/v1/server/repair-guides", { enabled: true });
+    await send(ann, "PUT", "/api/v1/server/repair-guides/key", { key: "good-ifixit-key" });
+    const drill = await ann.addItem({ name: "Drill", brand: "DeWalt", model: "DCD771C2" });
+    await s.jobs.drain();
+    expect(guides.asked).toEqual(["DeWalt DCD771C2"]);
+
+    await s.db.update(repairGuide).set({ checkedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) });
+    await deleteStaleGuides(s.db);
+    expect(await json(ann.as("/api/v1/server/repair-guides"))).toMatchObject({ asked: 0 });
+    await ann.as(`/api/v1/items/${drill.id}`);
+    await s.jobs.drain();
+    expect(guides.asked).toEqual(["DeWalt DCD771C2", "DeWalt DCD771C2"]);
+
+    // Removing the key stops the links (and the asking).
+    await send(ann, "PUT", "/api/v1/server/repair-guides/key", { key: null });
+    expect((await json<ItemListing>(ann.as(`/api/v1/items/${drill.id}`))).repairGuide ?? null).toBeNull();
   });
 });

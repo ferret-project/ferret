@@ -49,6 +49,8 @@ import { saveCatalogKey } from "./lib/collectibles";
 import { saveGradingKey } from "./lib/graded";
 import { EIA_KEY, setElectricityKey } from "./lib/energy";
 import { GOOGLE_BOOKS_KEY, setGoogleBooksKey } from "./lib/products";
+import { IFIXIT_KEY, setRepairGuideKey } from "./lib/repair-guides";
+import { IfixitGuides } from "./adapters/local/ifixit";
 import { savedKeyHints } from "./lib/server-keys";
 import type { Db } from "./ports";
 import { SECRETS_FILE, currentSecrets, readStoredSecrets, replaceAuthSecret, writeStoredSecrets } from "./adapters/local/secrets";
@@ -314,6 +316,7 @@ const SERVICE_KEYS: Record<string, ServiceKey> = {
     save: (db, filesKey, key) => setMarketKey({ db, marketListings: new EbayListings(noKey) }, filesKey, key),
   },
   psa: { name: "PSA (graded cards)", setting: "graded.psa.key", save: (db, filesKey, key) => saveGradingKey({ db, grading: { psa: new PsaGrading() } }, filesKey, "psa", key) },
+  ifixit: { name: "iFixit (repair guides)", setting: IFIXIT_KEY, save: (db, filesKey, key) => setRepairGuideKey({ db, repairGuides: new IfixitGuides(noKey) }, filesKey, key) },
 };
 
 async function serviceKeys(sub: string | undefined, rest: string[]) {

@@ -9,7 +9,7 @@ import { serverAdmin, setServerAdmin } from "../lib/server-admin";
 import { z } from "zod";
 import { RECALL_SYNC_JOB } from "../jobs/recalls";
 import { recallStatus, setRecallsEnabled } from "../lib/recalls";
-import { repairGuideStatus, setRepairGuidesEnabled } from "../lib/repair-guides";
+import { repairGuideStatus, setRepairGuideKey, setRepairGuidesEnabled } from "../lib/repair-guides";
 import { askSettings, setAskContextTokens } from "../lib/ask-settings";
 import { setPromptExtra } from "../lib/ai-prompts";
 import { promptSettings } from "../lib/prompt-settings";
@@ -293,6 +293,12 @@ server.put("/repair-guides", async (c) => {
   const { enabled } = await body(c.req.raw, z.object({ enabled: z.boolean() }));
   await setRepairGuidesEnabled(c.var.db, enabled);
   return c.json(await repairGuideStatus(c.var.deps));
+});
+
+/** iFixit's API key (free for personal use; nothing is asked without one): save it, checked with iFixit first, or `{ key: null }` to remove it. */
+server.put("/repair-guides/key", async (c) => {
+  const { key } = await body(c.req.raw, collectibleKeyInput);
+  return c.json(await setRepairGuideKey(c.var.deps, c.var.config.FILES_KEY, key));
 });
 
 /** Ask Ferret: the answering model's context size, and how much a question reads with it. */

@@ -457,6 +457,7 @@ export const api = {
   setPromptExtra: (kind: PromptKind, extra: string | null) => request<{ data: PromptSetting[] }>(`/server/prompts/${kind}`, { method: "PUT", body: JSON.stringify({ extra }) }),
   repairGuideStatus: () => request<RepairGuideStatus>("/server/repair-guides"),
   setRepairGuides: (enabled: boolean) => request<RepairGuideStatus>("/server/repair-guides", { method: "PUT", body: JSON.stringify({ enabled }) }),
+  setRepairGuideKey: (key: string | null) => request<RepairGuideStatus>("/server/repair-guides/key", { method: "PUT", body: JSON.stringify({ key }) }),
   searchIndexStatus: () => request<SearchIndexStatus>("/server/search-index"),
   rebuildSearchIndex: () => request<SearchIndexStatus>("/server/search-index/rebuild", { method: "POST" }),
   itemFuelEconomy: (itemId: string) => request<ItemFuelEconomyStatus>(`/items/${itemId}/fuel-economy`),

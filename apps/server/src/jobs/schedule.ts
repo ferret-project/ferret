@@ -36,7 +36,7 @@ import { BACKFILL_JOB, INDEX_JOB, backfillIndex, indexItem } from "./index-item"
 import { PDF_BACKFILL_JOB, PDF_THUMB_JOB, pdfThumbnail, pdfThumbnailBackfill } from "./pdf-thumbnail";
 import { PURGE_JOB, purgeJob } from "./purge";
 import { RECALL_CHECK_JOB, RECALL_SYNC_JOB, recallCheckJob, recallSyncJob } from "./recalls";
-import { REPAIR_GUIDE_JOB, repairGuideJob } from "../lib/repair-guides";
+import { deleteStaleGuides, REPAIR_GUIDE_JOB, repairGuideJob } from "../lib/repair-guides";
 import { VIN_BACKFILL_JOB, VIN_JOB, vinBackfillJob, vinLookupJob } from "../lib/vehicles";
 import { REMIND_JOB, sendReminders } from "./remind";
 import {
@@ -199,6 +199,7 @@ export function jobSchedule({
   const hourly = async () => {
     if (reminders) await enqueue(REMIND_JOB);
     if (deps.webhooks) await enqueue(WEBHOOK_STATES_JOB); // what newly needs attention, to the webhooks that listen
+    await deleteStaleGuides(db).catch((err) => console.warn(`Couldn't clear old repair guide answers: ${String(err)}`)); // kept a day at most (iFixit's terms)
     // Each reading server not read for a few hours (lib/reading-servers.ts).
     if (deps.readingServers) {
       const servers = await serversToSync(db).catch(() => [] as string[]);

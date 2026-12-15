@@ -441,6 +441,8 @@ export interface Videos {
 export interface RepairGuides {
   /** Devices iFixit has guides for, best match first: their title and their page (always on www.ifixit.com). */
   searchDevices(query: string): Promise<{ title: string; url: string }[]>;
+  /** Whether iFixit takes this API key (before it's saved). */
+  check(key: string): Promise<boolean>;
 }
 
 /** Home Assistant's registries as its WebSocket API returns them (the fields an import reads). */

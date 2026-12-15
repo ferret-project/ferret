@@ -234,8 +234,16 @@ one at a time.
 
 **Settings → Server → Repair guides** switches on [links to iFixit](../guide/repairs#repair-guides) for things whose
 brand and model iFixit knows. It's off until you switch it on, because it sends a thing's **brand and model** (a
-vehicle's make, model and year) to iFixit's public search — nothing else — each at most once a month, for every
-household together. Ferret only links to iFixit; it never copies its guides.
+vehicle's make, model and year) to iFixit's search — nothing else — each at most once a day, for every household
+together. Ferret only links to iFixit; it never copies its guides.
+
+iFixit's API needs a key: nothing is looked up until you paste one in under the switch. Sign in on
+[ifixit.com](https://www.ifixit.com), make one at [ifixit.com/User/api_keys](https://www.ifixit.com/User/api_keys)
+(read-only is enough), and paste it in; Ferret checks it with iFixit before saving it, sealed like the other keys. It's
+free for personal, non-commercial use. A key lasts 90 days unless you pick longer when making it (a year at most) —
+when repair guide errors show up in the server's problems, make a new key and paste it over the old one. iFixit's terms
+let its answers be kept a day at most, so Ferret clears them every hour and asks again when a thing's page is opened.
+The key can also be saved from the command line: `node dist/cli.js service-keys set ifixit`.
 
 ## Smart search
 
@@ -283,7 +291,8 @@ docker compose run --rm ferret node dist/cli.js backup list          # and backu
 
 [Certificates](./certificates) and [Backups](./backups) say more about theirs. `service-keys` saves the keys
 [Collector catalogs](#collector-catalogs), [Google Books](#book-look-ups), the EIA's
-[electricity and fuel prices](#energy-star-look-ups) and [graded coins and cards](#graded-coins-and-cards) take —
-`rebrickable`, `numista`, `comicvine`, `tmdb`, `igdb`, `discogs`, `google-books`, `eia`, `pcgs`, `psa` — checked
+[electricity and fuel prices](#energy-star-look-ups), [graded coins and cards](#graded-coins-and-cards) and
+[repair guides](#repair-guides) take — `rebrickable`, `numista`, `comicvine`, `tmdb`, `igdb`, `discogs`, `google-books`,
+`eia`, `pcgs`, `psa`, `ifixit` — checked
 with the service first, as in Settings. A key is typed at the hidden prompt or piped in, never given as an argument,
 so it stays out of your shell's history. A running Ferret uses it straight away.

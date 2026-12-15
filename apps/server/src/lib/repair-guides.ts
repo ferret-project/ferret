@@ -3,19 +3,34 @@
  * repair guides on (Settings → Server; `server_setting` "repairGuides.enabled" — a thing's brand and model leave the
  * server, nothing else). Only on a sure match: the device's title holds the model (with a digit in it — "DCD771",
  * "iPhone 12") and the brand, or, for a vehicle, its make and model and a year range that includes its year
- * ("2003-2007 Honda Accord"). Asked once per brand + model for every household (`repair_guide`, 30 days), in a job:
- * when a thing's brand or model changes, or its page is opened with no answer yet. Ferret links; it never copies.
+ * ("2003-2007 Honda Accord"). Asked once per brand + model for every household (`repair_guide`), in a job: when a
+ * thing's brand or model changes, or its page is opened with no answer yet. Ferret links; it never copies.
+ * iFixit's API needs a key (the server admin's own, sealed: lib/server-keys.ts); without one nothing is asked. Its
+ * terms let answers be kept a day at most, so `repair_guide` rows go after FRESH_MS (`deleteStaleGuides`, hourly).
  */
 import type { RepairGuideStatus } from "@ferret/shared";
-import { count, eq, gt, and, isNotNull } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
+import { count, eq, gt, and, isNotNull, lte } from "drizzle-orm";
 import { repairGuide, serverSetting, type item } from "../db/schema";
 import type { Db, Deps, JobHandler } from "../ports";
 import type { Caller } from "./inventory";
 import { normalise } from "./recalls";
+import { saveServerKey, savedKeyHints } from "./server-keys";
 
 export const REPAIR_GUIDE_JOB = "repair-guides.lookup";
 const ENABLED_KEY = "repairGuides.enabled";
-const FRESH_MS = 30 * 24 * 60 * 60 * 1000;
+const FRESH_MS = 24 * 60 * 60 * 1000;
+/** Where the server admin's iFixit API key is kept (sealed). */
+export const IFIXIT_KEY = "repairGuides.ifixit.key";
+
+async function keyHint(db: Db) {
+  return (await savedKeyHints(db, IFIXIT_KEY)).get(IFIXIT_KEY) ?? null;
+}
+
+/** On, and a key to ask with: only then does anything go to iFixit. */
+async function asking(db: Db) {
+  return (await repairGuidesEnabled(db)) && (await keyHint(db)) !== null;
+}
 
 export async function repairGuidesEnabled(db: Db) {
   const [row] = await db.select().from(serverSetting).where(eq(serverSetting.key, ENABLED_KEY));
@@ -32,7 +47,25 @@ export async function repairGuideStatus(deps: Pick<Deps, "db" | "repairGuides">)
     deps.db.select({ n: count() }).from(repairGuide),
     deps.db.select({ n: count() }).from(repairGuide).where(isNotNull(repairGuide.url)),
   ]);
-  return { available: Boolean(deps.repairGuides), enabled: await repairGuidesEnabled(deps.db), asked: asked?.n ?? 0, found: found?.n ?? 0 };
+  return { available: Boolean(deps.repairGuides), enabled: await repairGuidesEnabled(deps.db), key: await keyHint(deps.db), asked: asked?.n ?? 0, found: found?.n ?? 0 };
+}
+
+/** Save the iFixit API key (checked with iFixit first), or remove it with null. */
+export async function setRepairGuideKey(deps: Pick<Deps, "db" | "repairGuides">, filesKey: string, key: string | null) {
+  if (!deps.repairGuides) throw new HTTPException(409, { message: "Repair guides aren't available on this server" });
+  if (key != null) {
+    const ok = await deps.repairGuides.check(key).catch(() => {
+      throw new HTTPException(502, { message: "Couldn't reach iFixit to check the key — try again in a while" });
+    });
+    if (!ok) throw new HTTPException(422, { message: "iFixit didn't accept that key — check it hasn't expired" });
+  }
+  await saveServerKey(deps.db, filesKey, IFIXIT_KEY, key);
+  return repairGuideStatus(deps);
+}
+
+/** iFixit's answers are kept a day at most (its API terms). */
+export async function deleteStaleGuides(db: Db) {
+  await db.delete(repairGuide).where(lte(repairGuide.checkedAt, new Date(Date.now() - FRESH_MS)));
 }
 
 type Thing = Pick<typeof item.$inferSelect, "brand" | "model" | "vehicle">;
@@ -82,14 +115,14 @@ async function cached(db: Db, key: string) {
 export async function queueGuideLookup(v: Pick<Caller, "db" | "deps">, thing: Thing) {
   if (!v.deps.repairGuides || !v.deps.jobs) return;
   const q = guideQuery(thing);
-  if (!q || (await cached(v.db, q.key)) || !(await repairGuidesEnabled(v.db))) return;
+  if (!q || (await cached(v.db, q.key)) || !(await asking(v.db))) return;
   await v.deps.jobs.enqueue(REPAIR_GUIDE_JOB, { key: q.key, query: q.query, year: q.year, brand: thing.brand, model: thing.model, vehicle: thing.vehicle ?? null });
 }
 
 export function repairGuideJob(deps: Deps): JobHandler {
   return async (payload) => {
     const p = payload as { key: string; query: string; year: number | null } & Thing;
-    if (!deps.repairGuides || !(await repairGuidesEnabled(deps.db)) || (await cached(deps.db, p.key))) return;
+    if (!deps.repairGuides || !(await asking(deps.db)) || (await cached(deps.db, p.key))) return;
     const found = pickGuide(await deps.repairGuides.searchDevices(p.query), p, p.year);
     const values = { title: found?.title ?? null, url: found?.url ?? null, checkedAt: new Date() };
     await deps.db.insert(repairGuide).values({ key: p.key, ...values }).onConflictDoUpdate({ target: repairGuide.key, set: values });
@@ -98,7 +131,7 @@ export function repairGuideJob(deps: Deps): JobHandler {
 
 /** For a thing's page: its iFixit device, if one surely matches (and repair guides are on); asks in the background if not known. */
 export async function repairGuideFor(v: Caller, thing: Thing) {
-  if (!v.deps.repairGuides || !(await repairGuidesEnabled(v.db))) return null;
+  if (!v.deps.repairGuides || !(await asking(v.db))) return null;
   const q = guideQuery(thing);
   if (!q) return null;
   const row = await cached(v.db, q.key);
