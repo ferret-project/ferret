@@ -1,9 +1,10 @@
 /**
  * Lifespans and the replacement forecast (server: lib/lifespans.ts) — always worded as estimates: a line on a thing's
- * page ("A refrigerator lasts about 13 years · likely due around 2034 · about $1,500 to replace"), and #/replacements:
+ * page's Value card ("A refrigerator lasts about 13 years · likely due around 2034", "about $1,500 to replace"), and #/replacements:
  * what's past its typical life, then year by year, with what replacing it might cost.
  */
-import type { ForecastYear, ItemLifespan } from "@ferret/shared";
+import type { ForecastYear, ItemLifespan, ItemListing } from "@ferret/shared";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HelpLink } from "./HelpLink";
 import { api } from "./lib/api";
@@ -29,20 +30,43 @@ export function dueText(l: ItemLifespan) {
   return l.past ? t`Past its typical life (since about ${year})` : t`Likely due around ${year}`;
 }
 
-/** On a thing's page: how long it should last, when it's likely due, and what replacing it might cost. */
-export function LifespanLine({ lifespan: l }: { lifespan: ItemLifespan | null | undefined }) {
-  if (!l) return null;
-  const cost = l.costCents != null ? t`about ${ph({ amount: money(l.costCents) })} to replace` : null;
+/**
+ * On a thing's page, under its details: what it cost, what it's worth, what replacing it would cost, and how long it
+ * should last — the insurance-type figures together, out of its summary. Hidden when none is known.
+ */
+export function ValueCard({ item }: { item: ItemListing }) {
+  const l = item.lifespan;
+  const bought = item.purchaseDate ? new Date(`${item.purchaseDate}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null;
+  const estimate = (
+    <a href={REPLACEMENTS_HREF} className="tap link link-hover whitespace-nowrap text-base-content/70">
+      <Trans>(an estimate)</Trans>
+    </a>
+  );
+  const rows: [label: string, value: ReactNode, warn?: boolean][] = [];
+  if (item.purchasePriceCents != null) rows.push([t`Paid`, bought ? t`${ph({ amount: money(item.purchasePriceCents, true) })} on ${ph({ date: bought })}` : money(item.purchasePriceCents, true)]);
+  else if (bought) rows.push([t`Bought`, bought]);
+  if (item.valueCents != null) rows.push([t`Worth now`, money(item.valueCents, true)]);
+  if (item.replacementCents != null) rows.push([t`To replace new`, money(item.replacementCents, true)]);
+  else if (l?.costCents != null) rows.push([t`To replace new`, <>{t`about ${ph({ amount: money(l.costCents) })}`} {estimate}</>]);
+  if (l) rows.push([t`Lifespan`, <>{lifespanText(l)} · {dueText(l)} {estimate}</>, l.past]);
+  if (!rows.length) return null;
   return (
-    <p className={`flex items-start gap-1 text-sm ${l.past ? "text-warning" : "text-base-content/80"}`}>
-      <span className="icon-[tabler--hourglass] mt-0.5 size-4 shrink-0" />
-      <span>
-        {[lifespanText(l), dueText(l), cost].filter(Boolean).join(" · ")}{" "}
-        <a href={REPLACEMENTS_HREF} className="tap link link-hover whitespace-nowrap text-base-content/70">
-          <Trans>(an estimate)</Trans>
-        </a>
-      </span>
-    </p>
+    <section className="card" aria-labelledby="item-value-title">
+      <div className="card-body gap-2">
+        <h2 id="item-value-title" className="card-title flex items-center gap-2 text-base">
+          <span className="icon-[tabler--coin] size-5 text-primary" />
+          <Trans>Value</Trans>
+        </h2>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          {rows.map(([label, value, warn]) => (
+            <div key={label} className="contents">
+              <dt className="text-base-content/70">{label}</dt>
+              <dd className={warn ? "text-warning" : "text-base-content/80"}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
   );
 }
 

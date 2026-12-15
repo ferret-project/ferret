@@ -54,8 +54,8 @@ totals until you have it. Tick it off as **Bought** there and it's yours, alread
 
 ## Away for now
 
-A single thing can be away too, without a kit: the cooler in the car, the projector at the cabin. On its page, next to
-*Still here*, tap **Away for now…** and say where it is. It shows as away, with **Put back** to clear it, until you do.
+A single thing can be away too, without a kit: the cooler in the car, the projector at the cabin. On its page, open the
+**⋯** menu, tap **Away for now…** and say where it is. It shows as away, with **Put back** to clear it, until you do.
 
 Lent to someone? Use [Lend or borrow…](./lending) instead, so Ferret knows who has it and when it's due back.
 

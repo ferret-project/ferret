@@ -6,7 +6,8 @@
 import { ListingButton } from "./Listing";
 import { amazonSearchUrl, isBookThing, today } from "@ferret/shared/utils";
 import { AwayBanner, MissingBanner, SeenLine } from "./Tracking";
-import { LifespanLine } from "./Replacements";
+import { ValueCard } from "./Replacements";
+import { ItemMenu } from "./ItemMenu";
 import { ItemRepairs, OwnershipCard, ReplacedLine } from "./Repairs";
 import { UsageCard } from "./Usage";
 import { ReadingCard } from "./Reading";
@@ -32,12 +33,11 @@ import { ItemEditor } from "./ItemEditor";
 import { api } from "./lib/api";
 import { keepRecentOfflineSoon } from "./lib/offline-recent";
 import { useCanEdit } from "./lib/auth";
-import { categoryHref, itemHref, itemSheetHref, placeHref, tagHref, addedHref, roomScanHref } from "./lib/route";
+import { categoryHref, itemHref, placeHref, tagHref, addedHref, roomScanHref } from "./lib/route";
 import { ORIGIN_HOW } from "./lib/origin";
 import { BoxContents, LabelBadge } from "./Boxes";
 import { flattenCategories, ItemTagsDialog, useCategories } from "./Catalog";
 import { mergeFields, useTemplates } from "./Templates";
-import { money } from "./lib/money";
 import { CollectionBadge, CollectionBanner } from "./Collections";
 import { ItemMaintenance, maintenanceKey } from "./Maintenance";
 import { suggestedKey } from "./SuggestedMaintenance";
@@ -56,7 +56,7 @@ import { GradedCard } from "./Graded";
 import { DeviceSupport } from "./DeviceSupport";
 import { Suggestions, SuggestionsBringBack } from "./Suggestions";
 import { Warranties } from "./Warranties";
-import { ItemLinks, manualSearchUrl } from "./Links";
+import { ItemLinks } from "./Links";
 import { PartOfLine, PartsCard } from "./Parts";
 import { FromWeb } from "./FromWeb";
 import { PaperlessAttachButton } from "./Paperless";
@@ -306,17 +306,9 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
   const details = [
     item.data.brand,
     item.data.model,
-    item.data.valueCents != null ? money(item.data.valueCents, true) : null,
     item.data.quantity !== 1 ? t`${ph({ quantity: item.data.quantity })} of them` : null,
     item.data.condition && conditionPhrase(item.data.condition),
   ].filter(Boolean);
-  const purchase = [
-    item.data.purchaseDate &&
-      t`Bought ${ph({ date: new Date(`${item.data.purchaseDate}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) })}`,
-    item.data.purchasePriceCents != null && `for ${money(item.data.purchasePriceCents, true)}`,
-  ]
-    .filter(Boolean)
-    .join(" ");
 
   // The uploader is open while there's nothing yet, something's uploading, or someone asked for it.
   const showUploader = addingFiles || uploads.length > 0 || (attachments.data?.data.length ?? 1) === 0;
@@ -327,13 +319,22 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       wide
       onSearch={() => window.dispatchEvent(new Event(ITEM_SEARCH_EVENT))}
       action={
-        canEdit && (
-          <button type="button" className="btn btn-soft btn-primary btn-sm shrink-0" aria-label={t`Edit`} onClick={() => setEditing(true)}>
-            <span className="icon-[tabler--pencil] size-4" />
-            {/* On a phone: the pencil alone (the bar has the bell and account too). */}
-            <span className="max-sm:sr-only"><Trans>Edit</Trans></span>
-          </button>
-        )
+        <div className="flex shrink-0 items-center gap-2">
+          {canEdit && (
+            <button type="button" className="btn btn-soft btn-primary btn-sm shrink-0" aria-label={t`Edit`} onClick={() => setEditing(true)}>
+              <span className="icon-[tabler--pencil] size-4" />
+              {/* On a phone: the pencil alone (the bar has the bell and account too). */}
+              <span className="max-sm:sr-only"><Trans>Edit</Trans></span>
+            </button>
+          )}
+          <ItemMenu
+            item={item.data}
+            householdId={householdId}
+            canEdit={canEdit}
+            onAddAnother={editable && !item.data.wanted ? () => setCopying("app") : undefined}
+            onMerge={canEdit ? () => setMergingWith(true) : undefined}
+          />
+        </div>
       }
     >
       {editing && <ItemEditor item={item.data} householdId={householdId} onClose={() => setEditing(false)} />}
@@ -380,7 +381,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       {photos.length > 0 && (
         <PhotoHero photos={photos} name={item.data.name} onOpen={setViewing} />
       )}
-      <section className="card self-start">
+      <section className="card relative self-start">
         <div className="card-body gap-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-base-content flex items-center gap-2 text-xl font-semibold lg:text-2xl">
@@ -389,11 +390,6 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
             </h1>
             {/* Its QR label (and any labels people brought), beside its name — like a room's. */}
             <LabelBadge target={{ itemId }} code={item.data.labelCode} ownLabels={item.data.ownLabels} name={item.data.name} householdId={householdId} barcode={item.data.barcode} />
-            <CopyItemLink itemId={itemId} />
-            <a href={itemSheetHref(itemId)} className="tap badge badge-soft gap-1 border border-dashed border-base-content/30 text-base-content/70">
-              <span className="icon-[tabler--file-export] size-4 shrink-0" />
-              <Trans>Print or export</Trans>
-            </a>
           </div>
           {item.data.container && (
             <a href={itemHref(item.data.container.id)} className="tap link link-hover text-primary flex items-center gap-1 text-sm">
@@ -417,10 +413,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
           {item.data.serialNumber && (
             <p className="text-base-content/80 text-sm"><Trans>Serial: {ph({ serialNumber: item.data.serialNumber })}</Trans></p>
           )}
-          {purchase && <p className="text-base-content/80 text-sm">{purchase}</p>}
           <ReturnLine returnBy={item.data.returnBy} gone={Boolean(item.data.disposition)} />
-          {/* How long it should last and when it's likely due — an estimate. */}
-          <LifespanLine lifespan={item.data.lifespan} />
           <ReplacedLine item={item.data} />
           {item.data.partOfItemId && <PartOfLine partOfItemId={item.data.partOfItemId} householdId={householdId} />}
           {item.data.heir && <p className="text-base-content/80 text-sm"><Trans>Goes to {ph({ heir: item.data.heir })}</Trans></p>}
@@ -453,33 +446,17 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
               <Trans>Repair guides on iFixit: {ph({ device: item.data.repairGuide.title })}</Trans>
             </a>
           )}
-          {(() => {
-            // Look for its manual on the Internet Archive: a search link only — the browser opens it, nothing leaves Ferret.
-            const url = manualSearchUrl(item.data);
-            return url ? (
-              <a href={url} target="_blank" rel="noreferrer" className="tap link link-hover text-primary flex items-center gap-1 self-start text-sm">
-                <span className="icon-[tabler--book] size-4 shrink-0" />
-                <Trans>Look for its manual on archive.org</Trans>
-              </a>
-            ) : null;
-          })()}
           <AddedLine item={item.data} />
-          {editable && !item.data.wanted && (
-            <button type="button" className="tap link link-hover text-primary flex items-center gap-1 self-start text-sm" onClick={() => setCopying("app")}>
-              <span className="icon-[tabler--copy-plus] size-4 shrink-0" />
-              <Trans>Have another one? Add another like this</Trans>
-            </button>
-          )}
-          {canEdit && (
-            // The same thing twice (added by hand, then imported from Home Assistant): merge it with the other one.
-            <button type="button" className="tap link link-hover text-primary flex items-center gap-1 self-start text-sm" onClick={() => setMergingWith(true)}>
-              <span className="icon-[tabler--arrow-merge] size-4 shrink-0" />
-              <Trans>In Ferret twice? Merge with…</Trans>
-            </button>
-          )}
-          <SeenLine item={item.data} householdId={householdId} />
-          <div className="mt-2 flex flex-col gap-2">
-            <CollectionBanner householdId={householdId} item={item.data} />
+          {/* Room on the right for the link button in the corner. */}
+          <div className="pe-10">
+            <SeenLine item={item.data} />
+            <div className="mt-2 flex flex-col gap-2 empty:hidden">
+              <CollectionBanner householdId={householdId} item={item.data} />
+            </div>
+          </div>
+          {/* Its link, in the card's corner: out of the way of what the thing is. */}
+          <div className="absolute end-2 bottom-2">
+            <CopyItemLink itemId={itemId} />
           </div>
         </div>
       </section>
@@ -501,16 +478,17 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
         ]}
       />
 
+      <ValueCard item={item.data} />
       <CardDetails item={item.data} canEdit={canEdit} hasPhoto={photos.length > 0} />
       <CollectibleDetails item={item.data} canEdit={canEdit} hasPhoto={photos.length > 0} />
       <GradedCard item={item.data} canEdit={canEdit} />
       {!item.data.collectible && !item.data.card && <EnergyCard item={item.data} />}
       {!item.data.collectible && !item.data.card && <BikeIndexCard item={item.data} />}
       {!item.data.card && <DeviceSupport item={item.data} canEdit={canEdit} />}
+      {/* A book (ISBN or a book/comic): the person's own reading — viewers keep theirs too; before what the barcode found. */}
+      <ReadingCard item={item.data} householdId={householdId} canEdit={canEdit} />
       {canEdit && !item.data.card && !item.data.collectible && <ProductSuggestions item={item.data} householdId={householdId} />}
       {canEdit && <VehicleSuggestions item={item.data} householdId={householdId} />}
-      {/* A book (ISBN or a book/comic): the person's own reading — viewers keep theirs too. */}
-      <ReadingCard item={item.data} householdId={householdId} canEdit={canEdit} />
       {canEdit && (
         // What was dismissed, to bring back: the barcode's card and the files' suggestions, side by side (hidden when neither).
         <div className="-mt-2 flex flex-wrap gap-x-2 empty:hidden">
@@ -902,27 +880,28 @@ function ReturnLine({ returnBy, gone }: { returnBy: string | null | undefined; g
  * Copies this thing's address, to paste where it's useful: a password manager's entry for its login or Wi-Fi, a note,
  * a message to someone in the household. It opens for anyone signed in to this household, nobody else.
  */
+/** Copy its address in Ferret (for a password manager, a note, a message): an icon beside its QR label. */
 function CopyItemLink({ itemId }: { itemId: string }) {
-  const [copied, setCopied] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const label = copied ? t`Link copied` : failed ? t`Couldn't copy` : t`Copy link`;
+  const [state, setState] = useState<"copied" | "failed" | null>(null);
+  const label = state === "copied" ? t`Link copied` : state === "failed" ? t`Couldn't copy` : t`Copy link`;
   return (
     <button
       type="button"
-      className="tap badge badge-soft gap-1 border border-dashed border-base-content/30 text-base-content/70"
+      className="btn btn-text btn-sm btn-circle min-h-11 min-w-11 text-base-content/70"
+      aria-label={label}
+      title={label}
       onClick={async () => {
         try {
           await copyText(`${window.location.origin}${window.location.pathname}${itemHref(itemId)}`);
-          setCopied(true);
-          setFailed(false);
+          setState("copied");
         } catch {
-          setFailed(true);
+          setState("failed");
         }
-        setTimeout(() => (setCopied(false), setFailed(false)), 2000);
+        setTimeout(() => setState(null), 2000);
       }}
     >
-      <span className={`${copied ? "icon-[tabler--copy-check] text-success" : failed ? "icon-[tabler--alert-triangle] text-error" : "icon-[tabler--link]"} size-4 shrink-0`} />
-      <span aria-live="polite">{label}</span>
+      <span className={`${state === "copied" ? "icon-[tabler--copy-check] text-success" : state === "failed" ? "icon-[tabler--alert-triangle] text-error" : "icon-[tabler--link]"} size-5`} />
+      <span className="sr-only" aria-live="polite">{state ? label : ""}</span>
     </button>
   );
 }
@@ -981,8 +960,9 @@ function Classification({ item, fields, householdId, onAddTag }: { item: ItemLis
           </a>
         ))}
         {onAddTag && (
-          <button type="button" className="tap badge badge-outline badge-primary cursor-pointer gap-1" onClick={onAddTag} aria-label={item.tags.length ? t`Add or remove tags` : undefined}>
-            <span className="icon-[tabler--plus] size-3.5" />
+          // The same look as an empty "+ QR label": a dashed slot to fill in.
+          <button type="button" className="tap badge badge-soft cursor-pointer gap-1 border border-dashed border-base-content/30 text-base-content/70" onClick={onAddTag} aria-label={item.tags.length ? t`Add or remove tags` : undefined}>
+            <span className="icon-[tabler--plus] size-4 shrink-0" />
             {!item.tags.length && <Trans>Add a tag</Trans>}
           </button>
         )}

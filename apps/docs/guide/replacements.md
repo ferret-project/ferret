@@ -25,8 +25,8 @@ typical life of their own. Neither do boxes, or things you no longer have.
 
 ## On a thing's page
 
-Under its purchase details: *Typical life of a refrigerator: about 13 years · Likely due around 2034 · about $1,500 to
-replace*. Once it's past that: *Past its typical life*. If the kind is wrong, or yours is built to last, set
+In its **Value** section, with what it cost and what it's worth: *Lifespan — Typical life of a refrigerator: about 13
+years · Likely due around 2034*, and *To replace new — about $1,500*. Once it's past that: *Past its typical life*. If the kind is wrong, or yours is built to last, set
 **Lasts (years)** on it.
 
 ## Coming up for replacement

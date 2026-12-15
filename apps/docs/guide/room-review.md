@@ -9,7 +9,7 @@ review lets you check a whole room in a few minutes.
 A thing counts as seen when someone:
 
 - scans its [QR label](./labels), barcode or pairing code (with the phone's camera or Ferret's scanner),
-- taps **Still here** on its page, or
+- taps **Still here** in the **⋯** menu on its page, or
 - checks it in a room review.
 
 Its page says when, and who, under *Added…*: *Seen 3 days ago by Sam*, *Checked in a room review 2 months ago*.
@@ -43,7 +43,7 @@ changes* on the dashboard says what you found (*Reviewed Garage: 38 still here, 
 
 ## Can't find it
 
-**Can't find it** on a thing's page or in a review marks it missing. It still counts as yours (in totals and the
+**Can't find it** (in the **⋯** menu on a thing's page) or in a review marks it missing. It still counts as yours (in totals and the
 insurance report) until either:
 
 - **Found it** (or **Still here**, or checking it in a room review): it's back, and its history says *Found …*, or

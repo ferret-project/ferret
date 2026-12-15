@@ -61,7 +61,7 @@ version), so check yours is the same series.
 
 ## Last seen
 
-Each time someone scans a thing's [QR label](./labels), barcode or pairing code, taps **Still here** on its page, or
+Each time someone scans a thing's [QR label](./labels), barcode or pairing code, taps **Still here** on its page (the **⋯** menu), or
 checks it in a [room review](./room-review), Ferret notes when, and who. Its page says so under *Added…*, and
 **Everything → Last seen** finds what nobody has seen in a month, six months or a year. More in
 [Room review and last seen](./room-review#last-seen).

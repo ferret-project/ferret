@@ -30,7 +30,7 @@ const OUTCOMES: Record<ReviewOutcome, { label: MessageDescriptor; icon: string; 
 const formatDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 /** Every query that shows when things were seen or whether they're missing. */
-function useRefreshTracking(householdId: string) {
+export function useRefreshTracking(householdId: string) {
   const qc = useQueryClient();
   const all = useRefreshAll(householdId);
   return () => Promise.all([all(), ...["room-review", "room-reviews", "misplaced"].map((k) => qc.invalidateQueries({ queryKey: [k, householdId] }))]);
@@ -62,43 +62,15 @@ function Thumb({ item }: { item: ItemListing }) {
 
 // ── On an item's page ───────────────────────────────────────────────────────
 
-/** "Seen 3 days ago by Sam" with "Still here" and "Can't find it" beside it (writers, while it's still here). */
-export function SeenLine({ item, householdId }: { item: ItemListing; householdId: string }) {
-  const canEdit = useCanEdit(householdId) && !item.disposition;
-  const refresh = useRefreshTracking(householdId);
-  const seen = useMutation({ mutationFn: () => api.markSeen(item.id), onSuccess: refresh });
-  const missing = useMutation({ mutationFn: () => api.markMissing(item.id), onSuccess: refresh });
-  const [away, setAway] = useState(false);
+/** "Seen 3 days ago by Sam" (Still here, Can't find it and Away for now are in the page's ⋯ menu: ItemMenu.tsx). */
+export function SeenLine({ item }: { item: ItemListing }) {
   const text = lastSeenText(item.lastSeen);
-  // Seen just now: say so rather than offering it again.
-  const justNow = item.lastSeen && Date.now() - new Date(item.lastSeen.at).getTime() < 60_000;
-  if (!text && !canEdit) return null;
+  if (!text) return null;
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/70">
-      {text && (
-        <span title={new Date(item.lastSeen!.at).toLocaleString()} className="flex items-center gap-1">
-          <span className="icon-[tabler--eye] size-4 shrink-0" />
-          {text}
-        </span>
-      )}
-      {canEdit && !item.missingSince && (
-        <>
-          <button type="button" className="tap link link-primary link-hover" disabled={seen.isPending || Boolean(justNow)} onClick={() => seen.mutate()}>
-            {justNow ? t`Marked as still here` : item.isContainer && item.contents ? t`Still here, with what's inside` : t`Still here`}
-          </button>
-          <button type="button" className="tap link link-hover" disabled={missing.isPending} onClick={() => missing.mutate()}>
-            <Trans>Can't find it</Trans>
-          </button>
-          {!item.away && !item.loan && (
-            <button type="button" className="tap link link-hover" onClick={() => setAway(true)}>
-              <Trans>Away for now…</Trans>
-            </button>
-          )}
-        </>
-      )}
-      {away && <AwayDialog item={item} householdId={householdId} onClose={() => setAway(false)} />}
-      {(seen.isError || missing.isError) && <span className="w-full text-error">{(seen.error ?? missing.error)!.message}</span>}
-    </div>
+    <p title={new Date(item.lastSeen!.at).toLocaleString()} className="mt-1 flex items-center gap-1 text-xs text-base-content/70">
+      <span className="icon-[tabler--eye] size-4 shrink-0" />
+      {text}
+    </p>
   );
 }
 
@@ -179,7 +151,7 @@ export function AwayBanner({ item, householdId }: { item: ItemListing; household
 }
 
 /** "Away for now…": where it is instead — its place stays where it goes back. */
-function AwayDialog({ item, householdId, onClose }: { item: ItemListing; householdId: string; onClose: () => void }) {
+export function AwayDialog({ item, householdId, onClose }: { item: ItemListing; householdId: string; onClose: () => void }) {
   const refresh = useRefreshTracking(householdId);
   const [note, setNote] = useState("");
   const save = useMutation({

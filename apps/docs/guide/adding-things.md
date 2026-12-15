@@ -107,11 +107,11 @@ Gumtree or Vinted — and tick **My listing**: its button reads **Your eBay list
 says it's already listed. For eBay, the thing's page also shows how it's doing — see
 [your own listing](./past-things#your-own-listing).
 
-The other way round, **Copy link** beside a thing's name copies its address in Ferret, to paste wherever it helps: the
+The other way round, the **link** button (**Copy link**) in the bottom corner of a thing's details copies its address in Ferret, to paste wherever it helps: the
 password manager entry for its login or Wi-Fi, a note, a message to someone in your household. The link opens the thing
 for anyone signed in to your household, and nobody else.
 
-**Print or export**, next to it, puts everything about the thing on one page: its details, notes, links, warranties
+**Print or export**, in the **⋯** menu on its page, puts everything about the thing on one page: its details, notes, links, warranties
 and claims, maintenance and when it was done, repairs, loans, stock, photos, documents and history. Untick what you
 don't want (the details are always there), then:
 
@@ -288,7 +288,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 ## Several of the same
 
 Bought three of something, like a TV box for each room? Usually each should be its own thing, with its own serial
-number, place, label and pairing code. On the first one's page, tap **Add another like this**. The editor opens with
+number, place, label and pairing code. On the first one's page, open the **⋯** menu and tap **Add another like this**. The editor opens with
 the same name, brand, model, barcode, category, tags, price and purchase details. Serial number, place, notes and
 labels start empty. Fill in what's different and tap **Add it**.
 

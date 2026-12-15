@@ -178,7 +178,7 @@ goes to [Recently deleted](./recently-deleted), and its old links lead to the on
 remembered. Nothing is ever merged by itself.
 
 Not on the list? The names may be too different for Ferret to spot (*Bambu Lab X1 Carbon* and Home Assistant's
-*X1C-00M09A*). Open either one, tap **In Ferret twice? Merge with…** and pick the other. The same Merge screen
+*X1C-00M09A*). Open either one, tap **Merge with…** in its **⋯** menu and pick the other. The same Merge screen
 opens. A link to a Home Assistant device goes along to whichever you keep.
 
 ## Ready for a claim
