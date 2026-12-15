@@ -1619,6 +1619,7 @@ function UnknownBarcode({ code, onDone, locationId }: { code: string; onDone: ()
               <Trans>Never mind</Trans>
             </button>
           </div>
+          <ThingIHave code={code} onDone={onDone} />
         </div>
       </section>
     );
@@ -1653,7 +1654,73 @@ function UnknownBarcode({ code, onDone, locationId }: { code: string; onDone: ()
       </div>
     </form>
     {/* Not a product's code (8–14 digits): maybe an asset tag or a sticker from elsewhere. */}
-    {!/^\d{8,14}$/.test(code) && <StickLabel code={code} onDone={onDone} />}
+    {/^\d{8,14}$/.test(code) ? <ThingIHave code={code} onDone={onDone} /> : <StickLabel code={code} onDone={onDone} />}
+    </div>
+  );
+}
+
+/**
+ * A product's code for something already in Ferret without one (added from a receipt, say): saved as its barcode, so
+ * its page offers what the barcode finds, and the next scan opens it. A different barcode it has is replaced only when
+ * asked.
+ */
+function ThingIHave({ code, onDone }: { code: string; onDone: () => void }) {
+  const { householdId } = useHousehold();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState<Choice | null>(null);
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: async ({ value, replace }: { value: Choice; replace: boolean }) => {
+      if (!replace) {
+        const current = (await api.getItem(value.id)).barcode;
+        if (current && current !== code) return { saved: false, current };
+      }
+      await api.updateItem(value.id, { barcode: code });
+      return { saved: true, current: null };
+    },
+    onSuccess: (result, { value }) => {
+      if (!result.saved) return setReplacing(result.current);
+      void qc.invalidateQueries({ queryKey: ["item", householdId] });
+      void qc.invalidateQueries({ queryKey: ["items", householdId] });
+      onDone();
+      navigateTo(itemHref(value.id));
+    },
+  });
+  const name = target?.label ?? "";
+  if (!open) {
+    return (
+      <button type="button" className="btn btn-soft btn-wrap self-start" onClick={() => setOpen(true)}>
+        <span className="icon-[tabler--link] size-4" />
+        <Trans>It's a thing I have</Trans>
+      </button>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-box bg-base-200 p-3">
+      <ItemPicker householdId={householdId} id="barcode-item" name="barcodeItem" label={t`Which thing is it?`} value={target} onChange={(v) => (setTarget(v), setReplacing(null))} />
+      {replacing && target ? (
+        <>
+          <p className="text-sm">
+            <Trans>{name} already has barcode <span className="font-mono">{replacing}</span>. Replace it with <span className="font-mono">{code}</span>?</Trans>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate({ value: target, replace: true })}>
+              <Trans>Replace it</Trans>
+            </button>
+            <button type="button" className="btn btn-text" onClick={() => (setTarget(null), setReplacing(null))}>
+              <Trans>Pick another</Trans>
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className="btn btn-primary self-start" disabled={!target || save.isPending} onClick={() => target && save.mutate({ value: target, replace: false })}>
+          {save.isPending && <span className="loading loading-spinner loading-sm" />}
+          <Trans>Save the barcode on it</Trans>
+        </button>
+      )}
+      {save.isError && <p className="text-sm text-error">{save.error.message}</p>}
+      <p className="text-xs text-base-content/70"><Trans>Its page then shows what the barcode finds, to apply what you want.</Trans></p>
     </div>
   );
 }

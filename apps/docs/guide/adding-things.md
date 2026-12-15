@@ -159,6 +159,11 @@ cleaning supplies, batteries, light bulbs and toiletries are also looked up on
 [that](../hosting/server-admin#groceries-and-household-goods) on. These are the things people scan to keep
 [stock](./stock) and the shopping list.
 
+Something you added another way — from a receipt, say — has no barcode yet, so scanning its box finds nothing of
+yours: tap **It's a thing I have** under the scan, pick it, and **Save the barcode on it**. Its page then shows
+**From the barcode** (below), to apply what you want. If it already has a different barcode, Ferret asks before
+replacing it. In a thing's editor, the button beside **Barcode** scans one in too.
+
 If you **already have it**, Ferret says so instead of making a second one: **Add 1 (now 3)** puts one more on the
 count of the thing you have (it shows in its history), and **Add as a separate item** makes a new one — say, the same
 drill for the cabin. If several of your things have that code, pick which one to add to.

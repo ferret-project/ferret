@@ -343,7 +343,7 @@ export function ItemEditor({
             <Field label={t`Brand`} name="brand" defaultValue={item.brand} maxLength={120} />
             <Field label={t`Model`} name="model" defaultValue={item.model} maxLength={120} />
             <Field label={t`Serial number`} name="serialNumber" defaultValue={copy ? null : item.serialNumber} maxLength={120} />
-            <Field label={t`Barcode`} name="barcode" defaultValue={item.barcode} maxLength={64} inputMode="numeric" />
+            <BarcodeField defaultValue={item.barcode} />
           </div>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -477,6 +477,35 @@ function Field({ label, name, defaultValue, ...props }: InputProps) {
         {label}
       </label>
       <input id={`item-${name}`} name={name} className="input" defaultValue={defaultValue ?? ""} {...props} />
+    </div>
+  );
+}
+
+/** The Barcode field, with a button that scans it in (a product's code; a QR label isn't one). */
+function BarcodeField({ defaultValue }: { defaultValue: string | null | undefined }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [scanning, setScanning] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  function onScanned(code: string) {
+    setScanning(false);
+    const value = code.trim();
+    if (!value || value.includes("://") || value.length > 64) return setNote(t`That's a label, not a product's barcode.`);
+    setNote(null);
+    if (input.current) input.current.value = value;
+  }
+  return (
+    <div>
+      <label className="label-text" htmlFor="item-barcode">
+        <Trans>Barcode</Trans>
+      </label>
+      <div className="join w-full">
+        <input id="item-barcode" ref={input} name="barcode" className="input join-item min-w-0 grow" defaultValue={defaultValue ?? ""} maxLength={64} inputMode="numeric" />
+        <button type="button" className="btn btn-soft btn-primary join-item min-w-11" aria-label={t`Scan the barcode`} title={t`Scan the barcode`} onClick={() => (setNote(null), setScanning(true))}>
+          <span className="icon-[tabler--barcode] size-5" />
+        </button>
+      </div>
+      {note && <p className="helper-text text-error" role="status">{note}</p>}
+      {scanning && <Scanner onResult={onScanned} onClose={() => setScanning(false)} />}
     </div>
   );
 }
