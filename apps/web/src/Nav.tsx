@@ -324,8 +324,12 @@ export function HouseholdBadge({
           </span>
         </button>
       ) : (
-        <button type="button" className="btn btn-soft btn-primary btn-sm gap-1" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {householdName}
+        <button type="button" className="btn btn-soft btn-primary btn-sm gap-1" aria-haspopup="menu" aria-expanded={open} title={householdName} onClick={() => setOpen(!open)}>
+          {/* Below lg (the bar's busy there): the first letter, the name for screen readers. */}
+          <span className="font-semibold lg:hidden" aria-hidden>
+            {householdName.slice(0, 1).toUpperCase()}
+          </span>
+          <span className="max-lg:sr-only">{householdName}</span>
           <span className="icon-[tabler--selector] size-4" />
         </button>
       )}
@@ -375,7 +379,8 @@ export function DesktopLinks({ route }: { route: Route["name"] }) {
         return (
           <a key={l.href} href={l.href} className={`btn btn-text btn-sm gap-1.5 ${on ? "text-primary" : ""}`} aria-current={on ? "page" : undefined} title={t(l.label)}>
             <span className={`${l.icon} size-5`} />
-            <span className="max-lg:sr-only">{t(l.label)}</span>
+            {/* Icons only (with their names as tooltips): the bar is busy until the sidebar takes over at xl. */}
+            <span className="sr-only">{t(l.label)}</span>
           </a>
         );
       })}

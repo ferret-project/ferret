@@ -254,12 +254,12 @@ export function SearchBox(props: {
   return (
     <div className="relative">
       <div className="flex gap-2">
-        <label className="input flex-1 items-center gap-3">
+        <label className="input min-w-0 flex-1 items-center gap-3">
           <span className="icon-[tabler--search] size-5 shrink-0 text-base-content/70" />
           <input
             ref={input}
             type="search"
-            className="grow [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 grow [&::-webkit-search-cancel-button]:hidden"
             placeholder={props.placeholder}
             value={props.value}
             onChange={(e) => props.onChange(e.target.value)}
@@ -287,7 +287,7 @@ export function SearchBox(props: {
             </button>
           ) : (
             !focused && (
-              <span className="flex shrink-0 items-center gap-1 text-base-content/70 pointer-coarse:hidden" title={t`${COMMAND_K} or / to search`}>
+              <span className="flex shrink-0 items-center gap-1 text-base-content/70 max-lg:hidden pointer-coarse:hidden" title={t`${COMMAND_K} or / to search`}>
                 <kbd className="kbd border-base-content/15 bg-base-200 font-sans text-sm text-base-content/70">{COMMAND_K}</kbd>
               </span>
             )

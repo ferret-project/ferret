@@ -1186,7 +1186,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
         <a href={HOME_HREF} className="tap shrink-0 xl:hidden" aria-label={t`Ferret home`}>
           <Logo className="text-lg text-primary" />
         </a>
-        <div className="order-last w-full min-w-0 sm:order-none sm:mx-auto sm:max-w-2xl sm:flex-1">
+        <div className="order-last w-full min-w-0 sm:order-none sm:mx-auto sm:min-w-32 sm:max-w-2xl sm:flex-1">
           <SearchBox
             householdId={householdId}
             value={search}
