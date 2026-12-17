@@ -34,7 +34,7 @@ import { TagKitButton } from "./Kits";
 import { CategoryTiles, categoryIcon, flattenCategories, useCategories } from "./Catalog";
 import { useAccountLanguage } from "./Language";
 import { LabelBadge } from "./Boxes";
-import { MoveHereButton } from "./MoveHere";
+import { AlreadyInFerret, MoveHereButton } from "./MoveHere";
 import { AttentionBell } from "./AttentionBell";
 import { AddFromPhotos } from "./PhotoAdd";
 import { ScanSession } from "./ScanSession";
@@ -1159,6 +1159,9 @@ export function Home({ householdName, householdId, view }: { householdName: stri
     ]);
   const create = useMutation({ mutationFn: api.createItem, onSuccess: invalidate });
   const [adding, setAdding] = useState(false);
+  // What's typed in a place's Add line: things already in Ferret by that name show under it (AlreadyInFerret).
+  const [typed, setTyped] = useState("");
+  const addForm = useRef<HTMLFormElement>(null);
 
   function onAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -1175,7 +1178,12 @@ export function Home({ householdName, householdId, view }: { householdName: stri
         categoryId: categoryId ?? null,
         tags: tag ? [tag] : [],
       },
-      { onSuccess: () => form.reset() },
+      {
+        onSuccess: () => {
+          form.reset();
+          setTyped("");
+        },
+      },
     );
   }
 
@@ -1350,7 +1358,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
             {canEdit && !missing && !origin && !query && (
               // One line until you start typing (the room's things come first); then brand, value, a box — and the
               // other ways in (photos, a walkthrough), which + Add has too.
-              <form onSubmit={onAdd} className="card">
+              <form ref={addForm} onSubmit={onAdd} className="card">
                 <div className="card-body flex-row flex-wrap items-end gap-2 p-3 sm:p-4">
                   <label className="input min-w-0 flex-1 basis-40 gap-2">
                     <span className="icon-[tabler--plus] my-auto size-5 shrink-0 text-base-content/70" />
@@ -1361,6 +1369,7 @@ export function Home({ householdName, householdId, view }: { householdName: stri
                       placeholder={place ? t`Add to ${ph({ name: place.node.name })}…` : kind ? t`Add to ${ph({ name: kind.name })}…` : tag ? t`Add to ${tag}…` : t`Add an item…`}
                       required
                       onFocus={() => setAdding(true)}
+                      onChange={(e) => setTyped(e.target.value)}
                     />
                   </label>
                   {adding && (
@@ -1376,6 +1385,19 @@ export function Home({ householdName, householdId, view }: { householdName: stri
                   <button className="btn btn-primary" disabled={create.isPending}>
                     <Trans>Add</Trans>
                   </button>
+                  {view.name === "place" && place && (
+                    <AlreadyInFerret
+                      key={view.locationId}
+                      householdId={householdId}
+                      text={typed}
+                      target={{ locationId: view.locationId, name: place.node.name }}
+                      onMoved={() => {
+                        addForm.current?.reset();
+                        setTyped("");
+                        addForm.current?.querySelector<HTMLInputElement>("input[name=name]")?.focus();
+                      }}
+                    />
+                  )}
                   {adding && (
                     <div className="flex w-full flex-wrap gap-2">
                       <AddFromPhotos householdId={householdId} locationId={locationId} categoryId={categoryId} tags={tag ? [tag] : []} />

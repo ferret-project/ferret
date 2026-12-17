@@ -6,9 +6,8 @@
 import { lastSeenText } from "./lib/last-scanned";
 import type { ItemListing, LabelTarget, OwnLabel } from "@ferret/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { barcodeVariants, isProductBarcode } from "@ferret/shared/utils";
-import { type Choice, ItemPicker } from "./Combobox";
 import { api } from "./lib/api";
 import { useCanEdit } from "./lib/auth";
 import { itemHref, printLabelsHref, scanRoomHref } from "./lib/route";
@@ -17,7 +16,7 @@ import { QrCode, labelUrl } from "./Labels";
 import { copyText } from "./lib/secure-context";
 import { Modal } from "./Modal";
 import { Scanner } from "./Scanner";
-import { MoveHereButton } from "./MoveHere";
+import { AlreadyInFerret, MoveHereButton } from "./MoveHere";
 import { AddFromPhotos } from "./PhotoAdd";
 import { t, ph } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -37,16 +36,23 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
       qc.invalidateQueries({ queryKey: ["places", householdId] }),
     ]);
   const add = useMutation({ mutationFn: (name: string) => api.createItem({ name, containerItemId: box.id }), onSuccess: refresh });
-  const putIn = useMutation({ mutationFn: (id: string) => api.updateItem(id, { containerItemId: box.id }), onSuccess: refresh });
   const takeOut = useMutation({ mutationFn: (id: string) => api.updateItem(id, { containerItemId: null }), onSuccess: refresh });
-  const [picked, setPicked] = useState<Choice | null>(null);
-  const error = add.error ?? putIn.error ?? takeOut.error;
+  // What's typed in the Add line: things already in Ferret by that name show under it, to put in (AlreadyInFerret).
+  const [typed, setTyped] = useState("");
+  const addForm = useRef<HTMLFormElement>(null);
+  const error = add.error ?? takeOut.error;
 
   function onAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const name = String(new FormData(form).get("name")).trim();
-    if (name) add.mutate(name, { onSuccess: () => form.reset() });
+    if (name)
+      add.mutate(name, {
+        onSuccess: () => {
+          form.reset();
+          setTyped("");
+        },
+      });
   }
 
   const list = contents.data?.data ?? [];
@@ -61,8 +67,15 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
       {canEdit && (
         <div className="card">
           <div className="card-body gap-3 p-4">
-            <form className="flex flex-wrap gap-2" onSubmit={onAdd}>
-              <input name="name" className="input min-w-40 flex-1" placeholder={t`Add to ${ph({ name: box.name })}…`} required />
+            <form ref={addForm} className="flex flex-wrap gap-2" onSubmit={onAdd}>
+              <input
+                name="name"
+                className="input min-w-40 flex-1"
+                placeholder={t`Add to ${ph({ name: box.name })}…`}
+                aria-label={t`Add to ${ph({ name: box.name })}`}
+                required
+                onChange={(e) => setTyped(e.target.value)}
+              />
               <button className="btn btn-primary" disabled={add.isPending}>
                 <Trans>Add</Trans>
               </button>
@@ -75,27 +88,17 @@ export function BoxContents({ box, householdId }: { box: ItemListing; householdI
                 </a>
               )}
             </form>
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <ItemPicker
-                  householdId={householdId}
-                  id="put-in"
-                  name="putIn"
-                  label={t`Or put something already in Ferret in it`}
-                  value={picked}
-                  onChange={setPicked}
-                  exclude={[box.id, ...list.map((i) => i.id)]}
-                />
-              </div>
-              <button
-                type="button"
-                className="btn btn-soft btn-primary"
-                disabled={!picked || putIn.isPending}
-                onClick={() => picked && putIn.mutate(picked.id, { onSuccess: () => setPicked(null) })}
-              >
-                <Trans>Put in</Trans>
-              </button>
-            </div>
+            <AlreadyInFerret
+              key={box.id}
+              householdId={householdId}
+              text={typed}
+              target={{ boxId: box.id, name: box.name }}
+              onMoved={() => {
+                addForm.current?.reset();
+                setTyped("");
+                addForm.current?.querySelector<HTMLInputElement>("input[name=name]")?.focus();
+              }}
+            />
             {error && <div className="alert alert-soft alert-error text-sm">{error.message}</div>}
           </div>
         </div>

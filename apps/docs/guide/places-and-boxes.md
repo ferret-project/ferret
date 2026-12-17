@@ -36,6 +36,16 @@ they're wherever the box is: move the box to the attic and everything in it move
 
 Box things up from an item's page (choose its box) or from the box (add what's in it).
 
+## Moving something here
+
+To move something that's already in Ferret, open the place (or the box) it's going to and start typing its name in
+the **Add** line. Things already in Ferret by that name show underneath, with where they are now. Tap **Move here** and
+it moves, with **Undo** in case it was the wrong one. Press Enter or **Add** instead and it's added as a new thing, as
+before. It also stops you adding the same thing twice.
+
+Moving lots of things to the same place? Search for them, tap **Select**, tick them and choose **Move**
+([Changing many things at once](./finding-things#changing-many-things-at-once)).
+
 Boxes can go inside boxes, up to 20 deep. A box can't go inside itself or inside anything that's already in it.
 
 ## Moving things by scanning {#scan}

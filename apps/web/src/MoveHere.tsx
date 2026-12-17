@@ -2,12 +2,15 @@
  * "Move things here": a scanning session on a place's page or a box's. Each thing scanned (its QR label, a sticker of
  * its own, or its barcode) moves here at once — beep, a line saying where it came from, Undo — and the camera keeps
  * going. A code on several things asks which. Moving a box brings what's in it (the server keeps them in step).
+ * AlreadyInFerret is the same without a code: what's typed into a place's or a box's Add line also finds things
+ * already in Ferret, each with Move here.
  */
 import type { ItemListing, ScanCandidate } from "@ferret/shared";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "./lib/api";
 import { Scanner } from "./Scanner";
+import { useDebounced } from "./Combobox";
 import { useFeedback } from "./ScanSession";
 import { t, ph, plural } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -16,6 +19,11 @@ export type MoveTarget = { locationId: string; name: string } | { boxId: string;
 
 type Moved = { id: string; name: string; from: string | null; was: { locationId: string | null; containerItemId: string | null }; undone?: boolean };
 type Panel = { kind: "moved"; moved: Moved } | { kind: "note"; text: string } | { kind: "choose"; items: ScanCandidate[] };
+
+/** Is it kept right here already (a box: directly inside; a place: there, not in a box)? */
+function isHere(it: ItemListing, target: MoveTarget) {
+  return "boxId" in target ? it.container?.id === target.boxId : !it.container && it.locationId === target.locationId;
+}
 
 /** Where it was, in words, for "from …". */
 function whereOf(it: ItemListing) {
@@ -39,8 +47,7 @@ export function MoveHere({ target, onClose }: { target: MoveTarget; onClose: () 
       beep(false);
       return setPanel({ kind: "note", text: t`That's ${ph({ name: target.name })} itself.` });
     }
-    const here = boxId ? it.container?.id === boxId : !it.container && it.locationId === (target as { locationId: string }).locationId;
-    if (here) {
+    if (isHere(it, target)) {
       beep(true);
       return setPanel({ kind: "note", text: t`${ph({ name: it.name })} is already here.` });
     }
@@ -170,5 +177,100 @@ export function MoveHereButton({ target, className = "btn btn-soft btn-primary b
       </button>
       {open && <MoveHere target={target} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/**
+ * Under a place's or a box's Add line: things already in Ferret whose name matches what's typed, kept somewhere else,
+ * each with Move here — so a thing without a label moves in without opening it, and a second one isn't added by
+ * mistake. Enter in the Add line still adds a new thing. After a move: a line saying so, with Undo.
+ */
+export function AlreadyInFerret({ householdId, text, target, onMoved }: { householdId: string; text: string; target: MoveTarget; onMoved?: () => void }) {
+  const qc = useQueryClient();
+  const q = useDebounced(text.trim(), 250);
+  const [moved, setMoved] = useState<Moved | null>(null);
+  const matches = useQuery({
+    queryKey: ["items", householdId, "already", q],
+    queryFn: () => api.listItems(q, { limit: 8 }),
+    enabled: q.length >= 2,
+    placeholderData: (previous) => previous,
+  });
+  const changed = () => {
+    for (const key of ["items", "item", "places", "overview", "misplaced", "room-review", "room-reviews"]) void qc.invalidateQueries({ queryKey: [key] });
+  };
+  const boxId = "boxId" in target ? target.boxId : null;
+  const move = useMutation({
+    mutationFn: async (it: ItemListing) => {
+      await api.updateItem(it.id, boxId ? { containerItemId: boxId } : { containerItemId: null, locationId: (target as { locationId: string }).locationId });
+      // Found it to move it, so it isn't missing any more.
+      if (it.missingSince) await api.markSeen(it.id).catch(() => {});
+      return { id: it.id, name: it.name, from: whereOf(it), was: { locationId: it.locationId ?? null, containerItemId: it.container?.id ?? null } };
+    },
+    onSuccess: (m) => {
+      setMoved(m);
+      changed();
+      onMoved?.();
+    },
+  });
+  const undo = useMutation({
+    mutationFn: (m: Moved) =>
+      api.updateItem(m.id, m.was.containerItemId ? { containerItemId: m.was.containerItemId } : { containerItemId: null, locationId: m.was.locationId }),
+    onSuccess: (_, m) => {
+      setMoved({ ...m, undone: true });
+      changed();
+    },
+  });
+
+  const list = q.length >= 2 ? (matches.data?.data ?? []).filter((it) => it.id !== boxId && !isHere(it, target)).slice(0, 4) : [];
+  const error = move.error ?? undo.error;
+  if (!list.length && !moved && !error) return null;
+  return (
+    <div className="flex w-full flex-col gap-2">
+      {moved && (
+        <p className="flex flex-wrap items-center gap-x-3 text-sm text-base-content/80" role="status">
+          <span className="icon-[tabler--check] size-4 text-success" />
+          <span className="min-w-0 flex-1">
+            {moved.undone
+              ? t`${ph({ name: moved.name })} is back where it was.`
+              : moved.from
+                ? t`Moved ${ph({ name: moved.name })} here from ${ph({ from: moved.from })}.`
+                : t`Moved ${ph({ name: moved.name })} here.`}
+          </span>
+          {!moved.undone && (
+            <button type="button" className="link link-primary tap" disabled={undo.isPending} onClick={() => undo.mutate(moved)}>
+              <Trans>Undo</Trans>
+            </button>
+          )}
+        </p>
+      )}
+      {error && <div className="alert alert-soft alert-error text-sm">{error.message}</div>}
+      {list.length > 0 && (
+        <section aria-label={t`Already in Ferret`} className="flex flex-col gap-1">
+          <h3 className="text-xs font-medium text-base-content/70"><Trans>Already in Ferret</Trans></h3>
+          <ul className="flex flex-col divide-y divide-base-content/10">
+            {list.map((it) => (
+              <li key={it.id} className="flex items-center gap-3 py-1.5">
+                {it.photoId ? (
+                  <img src={api.thumbnailUrl(it.photoId)} alt="" loading="lazy" className="size-10 shrink-0 rounded-field object-cover" />
+                ) : (
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-base-200 text-base-content/40">
+                    <span className={`${it.isContainer ? "icon-[tabler--package]" : "icon-[tabler--box]"} size-5`} />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-base-content">{it.name}</span>
+                  <span className="block truncate text-xs text-base-content/70">
+                    {it.container ? t`In ${ph({ box: it.container.name })}` : (it.place ?? t`No place yet`)}
+                  </span>
+                </span>
+                <button type="button" className="btn btn-soft btn-primary shrink-0" disabled={move.isPending} onClick={() => move.mutate(it)}>
+                  <Trans>Move here</Trans>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }
