@@ -195,6 +195,7 @@ export function ItemEditor({
       quantity: Math.max(0, Number.parseInt(String(f.get("quantity")), 10) || 0),
       condition: (text("condition") as ItemPatch["condition"]) ?? null,
       purchaseDate: text("purchaseDate"),
+      installedOn: text("installedOn"),
       returnBy: text("returnBy"),
       purchasePriceCents: toCents(f.get("purchasePrice")),
       valueCents: toCents(f.get("value")),
@@ -348,6 +349,8 @@ export function ItemEditor({
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Field label={t`Bought on`} name="purchaseDate" type="date" defaultValue={item.purchaseDate} />
+            {/* Put in or first used (a water heater, what came with the house): its expected life counts from here. */}
+            <Field label={t`Installed on`} name="installedOn" type="date" defaultValue={item.installedOn} />
             <Money label={t`Paid`} name="purchasePrice" cents={item.purchasePriceCents} />
             <Money label={t`Worth now`} name="value" cents={item.valueCents} />
             <Field label={t`Quantity`} name="quantity" type="number" min={0} defaultValue={copy ? "1" : String(item.quantity)} inputMode="numeric" />

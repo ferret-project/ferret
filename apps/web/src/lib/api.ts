@@ -56,6 +56,10 @@ import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSh
   HouseholdSettingsInput,
   ShareViewEntry,
   ItemHistoryEntry,
+  ItemLife,
+  ItemNote,
+  ItemNoteInput,
+  ItemNotePatch,
   HaRegistryView,
   HomeAssistantApply,
   HomeAssistantConnect,
@@ -366,6 +370,11 @@ export const api = {
   deleteReading: (id: string) => request<void>(`/usage/${id}`, { method: "DELETE" }),
   shopping: () => request<ShoppingList>("/shopping"),
   /** HomeKit / Matter pairing codes on an item: listed without the code; reveal shows it (and is logged). */
+  /** A thing's life, dated by when things happened, then what's ahead (lib/life.ts on the server). */
+  itemLife: (itemId: string) => request<ItemLife>(`/items/${itemId}/life`),
+  addItemNote: (itemId: string, input: ItemNoteInput) => request<ItemNote>(`/items/${itemId}/notes`, { method: "POST", body: JSON.stringify(input) }),
+  updateItemNote: (id: string, patch: ItemNotePatch) => request<ItemNote>(`/item-notes/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteItemNote: (id: string) => request<void>(`/item-notes/${id}`, { method: "DELETE" }),
   itemHistory: (itemId: string, offset = 0, limit = 30) =>
     request<{ data: ItemHistoryEntry[]; more: boolean }>(`/items/${itemId}/history?limit=${limit}&offset=${offset}`),
   pairing: (itemId: string) => request<{ data: PairingCodeSummary[] }>(`/items/${itemId}/pairing`),

@@ -265,6 +265,7 @@ const itemFields = z.object({
   usageUnit: z.enum(usageUnits).optional().nullable().describe("What its counter measures, for maintenance by use (a car's miles, a mower's hours)"),
   condition: z.enum(itemConditions).optional().nullable().describe("What shape it's in"),
   purchaseDate: z.iso.date().optional().nullable().describe("When it was bought, yyyy-mm-dd"),
+  installedOn: z.iso.date().optional().nullable().describe("When it was installed or first put to use, yyyy-mm-dd (a water heater, a furnace, an appliance that came with the house): its expected life counts from here"),
   returnBy: z.iso.date().optional().nullable().describe("The last day the store takes it back, yyyy-mm-dd — what_needs_attention says so the week before"),
   purchasePriceCents: cents.describe("What was paid for one, in cents (12999 = $129.99)"),
   valueCents: cents.describe("What one is worth now, in cents — used for the insurance report"),
@@ -1282,9 +1283,9 @@ export interface ItemLifespan {
   from: string | null;
   /** For a typical lifespan: its key in TYPICAL_LIFESPANS ("refrigerator"). */
   kind?: string;
-  /** When its life started: bought (purchaseDate) or, not knowing that, added to Ferret. */
+  /** When its life started: installed (installedOn), else bought (purchaseDate), else added to Ferret. */
   since: string;
-  sinceFrom: "bought" | "added";
+  sinceFrom: "installed" | "bought" | "added";
   /** The year it's likely due: since + years. */
   dueYear: number;
   /** Already past its typical life. */
@@ -1676,6 +1677,7 @@ export interface ExportRow {
   quantity: number;
   condition: string | null | undefined;
   purchaseDate: string | null | undefined;
+  installedOn?: string | null;
   purchasePriceCents: number | null | undefined;
   valueCents: number | null | undefined;
   /** Value (or price paid) × quantity. */
@@ -2400,6 +2402,7 @@ export const importRow = z.object({
   quantity: z.number().int().min(0).max(100000).optional().nullable(),
   condition: z.enum(itemConditions).optional().nullable(),
   purchaseDate: z.iso.date().optional().nullable(),
+  installedOn: z.iso.date().optional().nullable(),
   returnBy: z.iso.date().optional().nullable(),
   purchasePriceCents: cents,
   valueCents: cents,
@@ -2567,6 +2570,57 @@ export type HomeAssistantApply = z.infer<typeof homeAssistantApply>;
 
 // ── Item history ────────────────────────────────────────────────────────────
 /** One thing that happened to an item: added, edited (what changed), moved, a photo, a warranty, maintenance, stock… */
+/** A dated note on a thing: on its life's timeline at that day (lib/life.ts). */
+export const itemNoteInput = z.object({
+  on: z.iso.date().describe("The day it's about, yyyy-mm-dd (today, or earlier for something that happened then)"),
+  text: z.string().trim().min(1).max(5000).describe('What to remember: "anode rod looked worn", "pilot light keeps going out"'),
+});
+export type ItemNoteInput = z.infer<typeof itemNoteInput>;
+export const itemNotePatch = itemNoteInput.partial();
+export type ItemNotePatch = z.infer<typeof itemNotePatch>;
+export interface ItemNote {
+  id: string;
+  itemId: string;
+  on: string;
+  text: string;
+}
+
+/**
+ * What a moment in a thing's life was (lib/life.ts). Past: bought, installed, added (only when neither is known),
+ * photos, note, moved, warranty (started), warranty-ended, repair, maintenance (done), claim, claim-closed, lent,
+ * lent-back, borrowed, borrowed-back, kept, gone, worn (reached its typical life). Upcoming: return-by, warranty-ends,
+ * maintenance-due, replace (likely due — only its year is meant).
+ */
+export type ItemLifeKind =
+  | "bought" | "installed" | "added" | "photos" | "note" | "moved" | "warranty" | "warranty-ended" | "repair" | "maintenance"
+  | "claim" | "claim-closed" | "lent" | "lent-back" | "borrowed" | "borrowed-back" | "kept" | "gone" | "worn"
+  | "return-by" | "warranty-ends" | "maintenance-due" | "replace";
+
+export interface ItemLifeEvent {
+  /** yyyy-mm-dd, in the household's time zone. */
+  on: string;
+  kind: ItemLifeKind;
+  /** Still ahead (or overdue: `on` before today). */
+  upcoming?: true;
+  /** The household's own words: a note, a repair's work, a task's title, a warranty's provider, who has it, a move, a claim's problem. */
+  text?: string;
+  /** gone: sold, given…; claim-closed: approved, denied, resolved; worn/replace: the lifespan in years. */
+  detail?: string;
+  costCents?: number;
+  /** Photos from then: that day's, a repair's, a done record's (newest few). */
+  photoIds?: string[];
+  /** A note's id (to change or remove it), a repair's or a task's. */
+  noteId?: string;
+  repairId?: string;
+  taskId?: string;
+}
+
+/** A thing's life, oldest first, then what's ahead. */
+export interface ItemLife {
+  today: string;
+  events: ItemLifeEvent[];
+}
+
 export interface ItemHistoryEntry {
   id: string;
   at: string;

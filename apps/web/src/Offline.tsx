@@ -347,6 +347,7 @@ function OfflineThingDetails({ thing, onClose }: { thing: OfflineThing; onClose:
     [t`Category`, item.category],
     [t`Tags`, item.tags?.length ? item.tags.join(", ") : null],
     [t`Bought`, item.purchaseDate ? day(item.purchaseDate) : null],
+    [t`Installed`, item.installedOn ? day(item.installedOn) : null],
     [t`Paid`, item.purchasePriceCents != null ? money(item.purchasePriceCents) : null],
     [t`Worth`, item.valueCents != null ? money(item.valueCents) : null],
     [t`Description`, item.description],

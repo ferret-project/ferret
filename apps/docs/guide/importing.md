@@ -10,7 +10,7 @@ Any list with a header row, saved as CSV — from Numbers, Excel or Google Sheet
 
 1. **Choose a CSV file.** It's read on your device; only the rows you tick are sent.
 2. **Check the columns.** Ferret guesses which column is which — name, brand, model, serial number, price, purchase
-   date, where it is, category, tags… Change any guess that's wrong, or leave a column out. Several columns can go into
+   date, install date, where it is, category, tags… Change any guess that's wrong, or leave a column out. Several columns can go into
    the notes (each as *"Column: value"*).
 3. **Tick what to import.** Every row is ticked to start with, except ones that can't be (no name). Rows with something
    Ferret couldn't read — a date like *"someday"* — say so, and come in without it. **Leave out under** an amount drops cheap

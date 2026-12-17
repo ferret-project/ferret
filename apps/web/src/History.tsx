@@ -28,11 +28,14 @@ function iconFor(e: ItemHistoryEntry) {
   if (e.action === "maintenance.done") return "icon-[tabler--circle-check]";
   if (e.action.startsWith("loan.")) return "icon-[tabler--arrows-exchange]";
   if (e.action.startsWith("maintenance.")) return "icon-[tabler--tool]";
+  if (e.action.startsWith("note.")) return "icon-[tabler--note]";
   return "icon-[tabler--point]";
 }
 
-export function ItemHistory({ itemId, householdId }: { itemId: string; householdId: string }) {
+/** `folded`: its life shows above (Life.tsx) — the record of edits waits behind a button. */
+export function ItemHistory({ itemId, householdId, folded }: { itemId: string; householdId: string; folded?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
   const history = useInfiniteQuery({
     queryKey: ["item", householdId, itemId, "history"],
     queryFn: ({ pageParam }) => api.itemHistory(itemId, pageParam),
@@ -47,6 +50,14 @@ export function ItemHistory({ itemId, householdId }: { itemId: string; household
     else entries.push({ ...e, times: 1 });
   }
   if (!entries.length) return null;
+  if (folded && !unfolded) {
+    return (
+      <button type="button" className="btn btn-text btn-sm" onClick={() => setUnfolded(true)}>
+        <span className="icon-[tabler--history] size-4" />
+        <Trans>Show the record of changes</Trans>
+      </button>
+    );
+  }
   const shown = open ? entries : entries.slice(0, FIRST);
   const hidden = entries.length > FIRST || history.hasNextPage;
   return (

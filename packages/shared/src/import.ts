@@ -55,6 +55,7 @@ export const IMPORT_FIELDS = {
   quantity: "Quantity",
   condition: "Condition",
   purchaseDate: "Purchase date",
+  installedOn: "Installed on",
   returnBy: "Return by",
   purchasePrice: "Price paid (each)",
   purchaseTotal: "Price paid (total)",
@@ -93,6 +94,7 @@ const SYNONYMS: Record<string, ImportField> = {
   quantity: "quantity", qty: "quantity", count: "quantity",
   condition: "condition", productcondition: "condition",
   purchasedate: "purchaseDate", purchasetime: "purchaseDate", orderdate: "purchaseDate", dateofpurchase: "purchaseDate", purchased: "purchaseDate", datepurchased: "purchaseDate", bought: "purchaseDate",
+  installed: "installedOn", installedon: "installedOn", installdate: "installedOn", dateinstalled: "installedOn", installationdate: "installedOn",
   price: "purchasePrice", unitprice: "purchasePrice", pricepaideach: "purchasePrice", purchaseprice: "purchasePrice", pricepaid: "purchasePrice", cost: "purchasePrice",
   total: "purchaseTotal", totalprice: "purchaseTotal", totalowed: "purchaseTotal",
   value: "value", valueeach: "value", currentvalue: "value", replacementvalue: "value", estimatedvalue: "value",
@@ -227,6 +229,7 @@ export interface ImportDraft {
   quantity?: number;
   condition?: "new" | "excellent" | "good" | "fair" | "poor";
   purchaseDate?: string;
+  installedOn?: string;
   returnBy?: string;
   purchasePriceCents?: number;
   valueCents?: number;
@@ -344,6 +347,9 @@ export function draftRows(table: string[][], mapping: ColumnMapping, today?: str
         }
         case "purchaseDate":
           d.purchaseDate = date();
+          break;
+        case "installedOn":
+          d.installedOn = date();
           break;
         case "returnBy":
           d.returnBy = date();

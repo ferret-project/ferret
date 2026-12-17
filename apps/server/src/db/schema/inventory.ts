@@ -161,6 +161,11 @@ export const item = sqliteTable(
     disposalNote: text("disposal_note"),
     condition: text("condition"),
     purchaseDate: text("purchase_date"), // ISO yyyy-mm-dd
+    /**
+     * When it was put in or first used (a water heater, a furnace, a house's dishwasher that came with it): when set, its
+     * life counts from here — lifespan and replacement (lib/lifespans.ts), its life on its page (lib/life.ts).
+     */
+    installedOn: text("installed_on"), // ISO yyyy-mm-dd
     /** The last day the store takes it back (ISO yyyy-mm-dd) — in the bell the week before (lib/attention.ts). */
     returnBy: text("return_by"),
     purchasePriceCents: integer("purchase_price_cents"),
@@ -425,6 +430,11 @@ export const attachment = sqliteTable(
      * the order they were added (lib/attachments.ts PHOTO_ORDER). Null: never chosen.
      */
     mainAt: integer("main_at", { mode: "timestamp_ms" }),
+    /**
+     * The day a photo was taken, from its EXIF (lib/exif-date.ts; a crop keeps its original's): its place in the thing's
+     * life (lib/life.ts). Null: not known — it's dated by when it was added.
+     */
+    takenOn: text("taken_on"), // ISO yyyy-mm-dd
     /** A repair's before/after photo or invoice (lib/repairs.ts): still its item's, shown with the repair too. */
     repairId: text("repair_id").references((): AnySQLiteColumn => repair.id, { onDelete: "set null" }),
     /** A done record's invoice or photos (its task's thing's, or the task's for a house-wide one), shown with it too. */
@@ -710,6 +720,26 @@ export const repair = sqliteTable(
     ...timestamps,
   },
   (t) => [index("repair_item_idx").on(t.householdId, t.itemId)],
+);
+
+/**
+ * A dated note on a thing (lib/life.ts): "anode rod looked worn", "pilot light keeps going out" — on its life's timeline
+ * at that day, beside its repairs and maintenance. The item's own `notes` stay for what's always true of it. Soft-deleted.
+ */
+export const itemNote = sqliteTable(
+  "item_note",
+  {
+    id: id(),
+    householdId: householdId(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => item.id, { onDelete: "cascade" }),
+    on: text("on").notNull(), // ISO yyyy-mm-dd
+    text: text("text").notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("item_note_item_idx").on(t.householdId, t.itemId, t.on)],
 );
 
 /**

@@ -36,7 +36,9 @@ export function dueText(l: ItemLifespan) {
  */
 export function ValueCard({ item }: { item: ItemListing }) {
   const l = item.lifespan;
-  const bought = item.purchaseDate ? new Date(`${item.purchaseDate}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null;
+  const dateText = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null);
+  const bought = dateText(item.purchaseDate);
+  const installed = dateText(item.installedOn);
   const estimate = (
     <a href={REPLACEMENTS_HREF} className="tap link link-hover whitespace-nowrap text-base-content/70">
       <Trans>(an estimate)</Trans>
@@ -45,6 +47,7 @@ export function ValueCard({ item }: { item: ItemListing }) {
   const rows: [label: string, value: ReactNode, warn?: boolean][] = [];
   if (item.purchasePriceCents != null) rows.push([t`Paid`, bought ? t`${ph({ amount: money(item.purchasePriceCents, true) })} on ${ph({ date: bought })}` : money(item.purchasePriceCents, true)]);
   else if (bought) rows.push([t`Bought`, bought]);
+  if (installed) rows.push([t`Installed`, installed]);
   if (item.valueCents != null) rows.push([t`Worth now`, money(item.valueCents, true)]);
   if (item.replacementCents != null) rows.push([t`To replace new`, money(item.replacementCents, true)]);
   else if (l?.costCents != null) rows.push([t`To replace new`, <>{t`about ${ph({ amount: money(l.costCents) })}`} {estimate}</>]);
@@ -161,7 +164,7 @@ export function Replacements({ householdId }: { householdId: string }) {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-base-content">{i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name}</span>
                         <span className="block truncate text-xs text-base-content/70">
-                          {[lifespanText(i.lifespan), i.lifespan.sinceFrom === "bought" ? t`bought ${ph({ year: i.lifespan.since.slice(0, 4) })}` : t`added ${ph({ year: i.lifespan.since.slice(0, 4) })}`].join(" · ")}
+                          {[lifespanText(i.lifespan), i.lifespan.sinceFrom === "installed" ? t`installed ${ph({ year: i.lifespan.since.slice(0, 4) })}` : i.lifespan.sinceFrom === "bought" ? t`bought ${ph({ year: i.lifespan.since.slice(0, 4) })}` : t`added ${ph({ year: i.lifespan.since.slice(0, 4) })}`].join(" · ")}
                         </span>
                       </span>
                       <span className="shrink-0 text-sm text-base-content/80">{i.lifespan.costCents != null ? money(i.lifespan.costCents) : ""}</span>

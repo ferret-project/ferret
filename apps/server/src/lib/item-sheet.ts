@@ -21,8 +21,8 @@
  */
 import { formatMoney, type ItemSheet, type ItemSheetPart, type ItemSheetSection } from "@ferret/shared";
 import { youtubeWatchUrl } from "@ferret/shared/utils";
-import { and, eq, isNull } from "drizzle-orm";
-import { attachment } from "../db/schema";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { attachment, itemNote } from "../db/schema";
 import { PHOTO_ORDER } from "./photo-order";
 import { categoryInfo } from "./catalog";
 import { listClaims } from "./claims";
@@ -79,7 +79,7 @@ function every(tr: Tr, count: number | null, unit: string | null) {
 async function gather(v: Caller, itemId: string, parts: Set<ItemSheetPart>) {
   const it = await itemDetail(v, itemId);
   const want = (p: ItemSheetPart) => parts.has(p);
-  const [files, warranties, claims, tasks, repairs, loans, stock, history, categories, template] = await Promise.all([
+  const [files, warranties, claims, tasks, repairs, loans, stock, history, categories, template, datedNotes] = await Promise.all([
     want("photos") || want("documents")
       ? v.db
           .select()
@@ -96,13 +96,20 @@ async function gather(v: Caller, itemId: string, parts: Set<ItemSheetPart>) {
     want("history") ? itemHistory(v, itemId, { limit: HISTORY_LINES, offset: 0 }).then((h) => h.data) : [],
     it.categoryId ? categoryInfo(v) : null,
     it.templateId ? getTemplate(v, it.templateId).catch(() => null) : null,
+    want("notes")
+      ? v.db
+          .select({ on: itemNote.on, text: itemNote.text })
+          .from(itemNote)
+          .where(and(eq(itemNote.itemId, itemId), eq(itemNote.householdId, v.householdId), isNull(itemNote.deletedAt)))
+          .orderBy(asc(itemNote.on), asc(itemNote.createdAt))
+      : [],
   ]);
   const logs = new Map(await Promise.all(tasks.map(async (t) => [t.id, await taskHistory(v, t.id)] as const)));
   const catFields = (it.categoryId && categories?.get(it.categoryId)?.fields) || [];
   const fields = [...catFields, ...(template?.fields ?? []).filter((f) => !catFields.some((c) => c.key === f.key))];
   const photos = want("photos") ? files.filter((f) => f.kind === "photo") : [];
   const documents = want("documents") ? files.filter((f) => f.kind !== "photo") : [];
-  return { it, fields, photos, documents, warranties, claims, tasks, logs, repairs, loans, stock, history, parts };
+  return { it, fields, photos, documents, warranties, claims, tasks, logs, repairs, loans, stock, history, parts, datedNotes };
 }
 type Gathered = Awaited<ReturnType<typeof gather>>;
 
@@ -137,6 +144,7 @@ function buildSheet(v: Caller, tr: Tr, g: Gathered, publicUrl: string): ItemShee
       [tr("QR label"), it.labelCode ?? ""],
       [tr("Other labels"), (it.ownLabels ?? []).map((l) => l.code).join(", ")],
       [tr("Bought"), joined([it.purchaseDate && day(it.purchaseDate), it.purchasePriceCents != null && money(it.purchasePriceCents)])],
+      [tr("Installed"), it.installedOn ? day(it.installedOn) : ""],
       [tr("Return by"), it.returnBy ? day(it.returnBy) : ""],
       [tr("Value"), it.valueCents != null ? money(it.valueCents) : ""],
       [tr("Replacement cost"), it.replacementCents != null ? money(it.replacementCents) : ""],
@@ -150,7 +158,10 @@ function buildSheet(v: Caller, tr: Tr, g: Gathered, publicUrl: string): ItemShee
       ],
     ]),
   });
-  if (want("notes") && it.notes) sections.push({ id: "notes", title: tr("Notes"), text: it.notes });
+  // Its notes, and its dated notes in order (lib/life.ts).
+  if (want("notes") && (it.notes || g.datedNotes.length)) {
+    sections.push({ id: "notes", title: tr("Notes"), text: it.notes, ...(g.datedNotes.length ? { lines: g.datedNotes.map((n) => `${day(n.on)} — ${n.text}`) } : {}) });
+  }
 
   if (want("links")) {
     const links = [
@@ -334,6 +345,7 @@ function itemData(v: Caller, g: Gathered, paths: Map<string, string>, madeAt: Da
       usageUnit: it.usageUnit ?? null,
       condition: it.condition ?? null,
       purchaseDate: it.purchaseDate ?? null,
+      installedOn: it.installedOn ?? null,
       returnBy: it.returnBy ?? null,
       purchasePriceCents: it.purchasePriceCents ?? null,
       valueCents: it.valueCents ?? null,
@@ -371,6 +383,7 @@ function itemData(v: Caller, g: Gathered, paths: Map<string, string>, madeAt: Da
       lastDoneOn: t.lastDoneOn,
       done: (g.logs.get(t.id) ?? []).map((l) => ({ doneOn: l.doneOn, by: l.doneByName, provider: l.providerName, note: l.note, costCents: l.costCents })),
     })),
+    datedNotes: g.datedNotes.map((n) => ({ on: n.on, text: n.text })),
     repairs: g.repairs.map((r) => ({ id: r.id, repairedOn: r.repairedOn, work: r.work, problem: r.problem, provider: r.providerName, parts: r.parts, costCents: r.costCents })),
     loans: g.loans.map((l) => ({ direction: l.direction, person: l.person, since: l.since, dueOn: l.dueOn, returnedOn: l.returnedOn, note: l.note })),
     stock: g.stock ? { quantity: g.stock.quantity, movements: g.stock.movements.filter((m) => !m.undone).map((m) => ({ at: m.at, delta: m.delta, quantityAfter: m.quantityAfter, reason: m.reason, note: m.note })) } : null,

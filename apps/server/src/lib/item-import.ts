@@ -24,6 +24,7 @@ import { type Caller, itemChanged, logActivity, updateItem } from "./inventory";
 import { ITEM_FORMAT } from "./item-sheet";
 import { createTask } from "./maintenance";
 import { createRepair } from "./repairs";
+import { addItemNote } from "./life";
 import { addItemVideo } from "./videos";
 import { sshVerify } from "./signing";
 import { trFor } from "./language";
@@ -44,6 +45,7 @@ interface ItemJson {
   warranties?: { id: string; provider: string | null; startsOn: string | null; endsOn: string; coverage: string | null; notes: string | null }[];
   claims?: { warrantyId: string; filedOn: string; problem: string; reference: string | null; status: string; resolution: string | null; resolvedOn: string | null; costCents: number | null; notes: string | null }[];
   maintenance?: { title: string; notes: string | null; intervalCount: number | null; intervalUnit: string | null; dueOn: string | null; done?: { doneOn: string; by: string | null; provider: string | null; note: string | null; costCents: number | null }[] }[];
+  datedNotes?: { on: string; text: string }[];
   repairs?: { repairedOn: string; work: string; problem: string | null; provider: string | null; parts: string | null; costCents: number | null }[];
   loans?: { direction: string; person: string; since: string; dueOn: string | null; returnedOn: string | null; note: string | null }[];
   stock?: { quantity: number; movements: { at: string; delta: number; quantityAfter: number; reason: string; note: string | null }[] } | null;
@@ -209,6 +211,7 @@ export async function importItemZip(
         quantity: int(it.quantity),
         condition,
         purchaseDate: isoDay(it.purchaseDate),
+        installedOn: isoDay(it.installedOn),
         returnBy: isoDay(it.returnBy),
         purchasePriceCents: int(it.purchasePriceCents),
         valueCents: int(it.valueCents),
@@ -340,6 +343,12 @@ export async function importItemZip(
         })),
       );
     }
+  }
+
+  for (const n of (data.datedNotes ?? []).slice(0, 500)) {
+    const on = isoDay(n.on);
+    const text = str(n.text, 5000);
+    if (on && text) await addItemNote(v, itemId, { on, text });
   }
 
   for (const r of data.repairs ?? []) {

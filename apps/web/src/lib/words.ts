@@ -89,6 +89,7 @@ const IMPORT_FIELD: Record<ImportField, MessageDescriptor> = {
   quantity: msg`Quantity`,
   condition: msg`Condition`,
   purchaseDate: msg`Purchase date`,
+  installedOn: msg`Installed on`,
   returnBy: msg`Return by`,
   purchasePrice: msg`Price paid (each)`,
   purchaseTotal: msg`Price paid (total)`,

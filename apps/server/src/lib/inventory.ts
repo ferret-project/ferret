@@ -1071,6 +1071,7 @@ const TEXT_FIELDS = [
   ["barcode", "barcode"],
   ["condition", "condition"],
   ["purchaseDate", "bought on"],
+  ["installedOn", "installed on"],
   ["returnBy", "return by"],
   ["heir", "goes to"],
 ] as const;

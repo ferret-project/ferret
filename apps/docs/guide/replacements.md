@@ -16,7 +16,9 @@ For each thing:
   - the typical life of its kind, which Ferret knows for about 65 kinds of household thing: a water heater
     about 10 years, a fridge 13, a dishwasher 10, a furnace 18, a roof 22, a laptop 5, a TV 8. It goes by the
     thing's name, then its category's.
-- **When its life started**: the day it was bought, or, if you didn't record that, the day it was added to Ferret.
+- **When its life started**: the day it was installed (**Edit → Installed on**), else the day it was bought, or, if
+  you recorded neither, the day it was added to Ferret. A water heater bought in March and installed in May counts
+  from May; one that came with the house can have the install date the inspection report gives.
 - **What replacing it might cost**: its *To replace new* price if you set one, otherwise what you paid, otherwise
   what it's worth, times how many there are.
 

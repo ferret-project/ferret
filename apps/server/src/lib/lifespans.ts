@@ -4,7 +4,7 @@
  *
  * A thing's lifespan is, first that's set: its own (`item.lifespan_years`), its category's or the nearest parent
  * category's (`category.lifespan_years`), or the typical one for its kind (`TYPICAL_LIFESPANS` in @ferret/shared,
- * matched on its name, then its category's names). Its life starts when it was bought, or else when it was added.
+ * matched on its name, then its category's names). Its life starts when it was installed, else when it was bought, else when it was added.
  * What replacing it might cost: today's replacement cost if someone set it, else what was paid, else its value —
  * times how many there are. Gone and wanted things are left out (itemScope); so are boxes.
  */
@@ -15,7 +15,7 @@ import { category, item } from "../db/schema";
 import { todayFor } from "./household-time";
 import { asListing, type Caller, itemScope } from "./inventory";
 
-type Row = Pick<typeof item.$inferSelect, "name" | "categoryId" | "partOfItemId" | "lifespanYears" | "purchaseDate" | "createdAt" | "replacementCents" | "purchasePriceCents" | "valueCents" | "quantity">;
+type Row = Pick<typeof item.$inferSelect, "name" | "categoryId" | "partOfItemId" | "lifespanYears" | "purchaseDate" | "installedOn" | "createdAt" | "replacementCents" | "purchasePriceCents" | "valueCents" | "quantity">;
 type Cat = { id: string; name: string; parentId: string | null; lifespanYears: number | null };
 
 /** The household's categories by id, to walk up from a thing's category. */
@@ -58,7 +58,7 @@ export function lifespanOf(row: Row, cats: Map<string, Cat>, timeZone: string, t
     from = typical.name;
     kind = typical.key;
   }
-  const since = row.purchaseDate ?? today(row.createdAt, timeZone);
+  const since = row.installedOn ?? row.purchaseDate ?? today(row.createdAt, timeZone);
   const dueYear = Number(since.slice(0, 4)) + years;
   const each = row.replacementCents ?? row.purchasePriceCents ?? row.valueCents;
   return {
@@ -67,7 +67,7 @@ export function lifespanOf(row: Row, cats: Map<string, Cat>, timeZone: string, t
     from,
     ...(kind ? { kind } : {}),
     since,
-    sinceFrom: row.purchaseDate ? "bought" : "added",
+    sinceFrom: row.installedOn ? "installed" : row.purchaseDate ? "bought" : "added",
     dueYear,
     past: dueYear < thisYear,
     costCents: each != null ? each * Math.max(1, row.quantity) : null,

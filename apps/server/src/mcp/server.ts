@@ -67,7 +67,7 @@ import { markAway, markBack } from "../lib/away";
 import { itemLifespan, replacementForecast } from "../lib/lifespans";
 import * as repairs from "../lib/repairs";
 import type { ItemListing, Kit, RoomReview } from "@ferret/shared";
-import { repairInput, repairPatch, reviewOutcomes } from "@ferret/shared";
+import { itemNotePatch, repairInput, repairPatch, reviewOutcomes } from "@ferret/shared";
 import type { FileStore } from "../lib/files";
 import * as upkeep from "../lib/maintenance";
 import * as products from "../lib/products";
@@ -75,6 +75,8 @@ import * as providers from "../lib/providers";
 import * as stock from "../lib/stock";
 import * as usage from "../lib/usage";
 import { itemHistory } from "../lib/history";
+import { addItemNote, itemLife, updateItemNote } from "../lib/life";
+import { todayFor } from "../lib/household-time";
 import * as loans from "../lib/loans";
 import * as roomScans from "../lib/room-scans";
 import { addCoverage, coverageChecks, deleteCoverage, updateCoverage } from "../lib/coverage";
@@ -323,7 +325,7 @@ function buildServer(v: McpCaller) {
     {
       title: "An item's history",
       description:
-        "What happened to one item, newest first: when it was added, each edit in words (moved from where to where, value, name…), photos and documents added, warranties and claims, maintenance done, stock used or restocked, loans. Use it for \"when did we move the ladder?\" or \"when was the furnace last serviced?\"; for the item as it is now use get_item. Get the id from search_inventory first. Returns entries with when (at), what happened in words, who, and how (the app, Claude, a script); more is true when there are older ones.",
+        "One item's life and its history. life: what happened to it dated by when it happened, oldest first — bought, installed, photos (by the day taken), dated notes, moves, warranties, repairs, maintenance done, claims, loans, gone — then what's ahead (upcoming: return by, warranty ends, maintenance due, replace = likely due for replacement around that year). history: the record of edits, newest first — when it was added, each edit in words (moved from where to where, value, name…), photos and documents added, stock used or restocked — with who and how (the app, Claude, a script); more is true when there are older ones. Use it for \"when did we move the ladder?\", \"when was the furnace last serviced?\" or \"how old is the water heater, what's been done to it?\"; for the item as it is now use get_item. Get the id from search_inventory first.",
       inputSchema: z.object({
         itemId: z.string().min(1).describe("The item's id, from search_inventory or list_items"),
         limit: z.number().int().min(1).max(100).default(30).describe("How many entries at most, newest first"),
@@ -332,8 +334,13 @@ function buildServer(v: McpCaller) {
     },
     async ({ itemId, limit }) =>
       run(async () => {
-        const h = await itemHistory(v, itemId, { limit, offset: 0 });
-        return { history: h.data.map(({ at, summary, by, via }) => compact({ at, what: summary, by, via: via === "web" ? undefined : via })), more: h.more || undefined };
+        const [h, life] = await Promise.all([itemHistory(v, itemId, { limit, offset: 0 }), itemLife(v, itemId)]);
+        return {
+          today: life.today,
+          life: life.events.map(({ photoIds, noteId, repairId, taskId, ...e }) => compact({ ...e, photos: photoIds?.length, noteId })),
+          history: h.data.map(({ at, summary, by, via }) => compact({ at, what: summary, by, via: via === "web" ? undefined : via })),
+          more: h.more || undefined,
+        };
       }),
   );
 
@@ -1299,6 +1306,28 @@ function buildServer(v: McpCaller) {
         }
         if (!itemId) throw new HTTPException(422, { message: "To log a repair, give the item's itemId" });
         return view(await repairs.createRepair(v, itemId, parseAs(repairInput, fields, "log a repair")));
+      }),
+  );
+
+  server.registerTool(
+    "save_item_note",
+    {
+      title: "Add or change a dated note on an item",
+      description:
+        "Adds a note on a day to an item's life — something noticed or said, not a field: \"the anode rod looked worn\", \"pilot light keeps going out\", \"the installer said to flush it every year\" — or, with id (a noteId from item_history's life), changes one. on: the day it's about (today by default; earlier for something that happened then). For a fix use save_repair, for scheduled upkeep save_maintenance; for what's always true of the item (settings, where the spare key is) update_item's notes. Returns the note with its id.",
+      inputSchema: itemNotePatch.extend({
+        id: idOf("note", "item_history"),
+        itemId: z.string().min(1).optional().describe("To add one: the item's id, from search_inventory"),
+      }),
+      annotations: write,
+    },
+    async ({ id, itemId, on, text }) =>
+      run(async () => {
+        const view = (n: { id: string; on: string; text: string }) => ({ id: n.id, on: n.on, text: n.text });
+        if (id) return view(await updateItemNote(v, id, parseAs(itemNotePatch, compact({ on, text }), "change a note")));
+        if (!itemId) throw new HTTPException(422, { message: "To add a note, give the item's itemId" });
+        if (!text) throw new HTTPException(422, { message: "Say what the note is (text)" });
+        return view(await addItemNote(v, itemId, { on: on ?? todayFor(v), text }));
       }),
   );
 

@@ -17,6 +17,7 @@ import { addDays, type DeletedItem, TRASH_DAYS } from "@ferret/shared";
 import { and, asc, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { repair,
+  itemNote,
   collection,
   itemTemplate,
   activity,
@@ -199,6 +200,7 @@ export async function purgeDeleted(p: Purger, now = Date.now()) {
   const counts: Record<string, number> = { items: items.length, files: files.length, "room scans": roomScans };
   for (const [name, table] of [
     ["repairs", repair],
+    ["notes", itemNote],
     ["claims", warrantyClaim],
     ["warranties", warranty],
     ["maintenance", maintenanceTask],

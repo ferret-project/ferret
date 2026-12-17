@@ -19,6 +19,7 @@ export function ItemMenu({
   canEdit,
   onAddAnother,
   onMerge,
+  onAddNote,
 }: {
   item: ItemListing;
   householdId: string;
@@ -26,6 +27,8 @@ export function ItemMenu({
   /** "Add another like this" (writers; not on a wanted thing). */
   onAddAnother?: () => void;
   onMerge?: () => void;
+  /** A dated note on its life (writers). */
+  onAddNote?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [away, setAway] = useState(false);
@@ -90,6 +93,14 @@ export function ItemMenu({
               <li className="my-1 border-t border-base-content/10" role="separator" />
             </>
           )}
+          {onAddNote && (
+            <li>
+              <button type="button" className="dropdown-item" role="menuitem" onClick={() => (close(), onAddNote())}>
+                <span className="icon-[tabler--note] size-5 shrink-0" />
+                <Trans>Add a note</Trans>
+              </button>
+            </li>
+          )}
           {onAddAnother && (
             <li>
               <button type="button" className="dropdown-item" role="menuitem" onClick={() => (close(), onAddAnother())}>
@@ -106,7 +117,7 @@ export function ItemMenu({
               </button>
             </li>
           )}
-          {(onAddAnother || onMerge) && <li className="my-1 border-t border-base-content/10" role="separator" />}
+          {(onAddNote || onAddAnother || onMerge) && <li className="my-1 border-t border-base-content/10" role="separator" />}
           <li>
             <a className="dropdown-item" role="menuitem" href={itemSheetHref(item.id)} onClick={close}>
               <span className="icon-[tabler--file-export] size-5 shrink-0" />

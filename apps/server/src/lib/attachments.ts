@@ -15,6 +15,8 @@ import type { FileStore } from "./files";
 import { type Caller, itemChanged, itemScope, logActivity, notFound } from "./inventory";
 import { allow, requireAllowed, requireRoom } from "./plan";
 import { PHOTO_ORDER } from "./photo-order";
+import { photoTakenOn } from "./exif-date";
+import { todayFor } from "./household-time";
 import { sniffContentType } from "./sniff";
 import { inList } from "./sql";
 import { fileTextSearch, refreshFileSearch } from "./fulltext";
@@ -377,7 +379,7 @@ export async function addAttachment(
     upload.croppedFrom && owner.itemId
       ? (
           await v.db
-            .select({ analysisStatus: attachment.analysisStatus, analysis: attachment.analysis, analyzedAt: attachment.analyzedAt, suggestionsDismissedAt: attachment.suggestionsDismissedAt })
+            .select({ analysisStatus: attachment.analysisStatus, analysis: attachment.analysis, analyzedAt: attachment.analyzedAt, suggestionsDismissedAt: attachment.suggestionsDismissedAt, takenOn: attachment.takenOn })
             .from(attachment)
             .where(and(eq(attachment.id, upload.croppedFrom), eq(attachment.householdId, v.householdId), eq(attachment.itemId, owner.itemId), isNull(attachment.deletedAt)))
         )[0]
@@ -417,6 +419,8 @@ export async function addAttachment(
       filename: upload.filename.replace(/[\\/\x00-\x1f]/g, "_").slice(0, 200) || kind,
       contentType,
       size: bytes.length,
+      // When it was taken (a crop has no EXIF: its original's day).
+      takenOn: kind === "photo" ? (source?.takenOn ?? photoTakenOn(bytes, todayFor(v))) : null,
       blobKey,
       thumbnailKey,
       analysisStatus: reading ? "done" : analyze ? "pending" : null,

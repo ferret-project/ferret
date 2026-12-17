@@ -65,6 +65,7 @@ import { StockCard } from "./Stock";
 import { ItemVideos } from "./Videos";
 import { PairingCard } from "./Pairing";
 import { ItemHistory } from "./History";
+import { ItemLife, NoteDialog } from "./Life";
 import { LoanCard } from "./Loans";
 import { RecallCard } from "./PayOff";
 import { GoneBanner, GoneDialog } from "./Gone";
@@ -231,6 +232,9 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
   }
 
   const [viewing, setViewing] = useState<number | null>(null); // the photo shown full screen
+  // Its life (Life.tsx): shown once there's a story; its history then folds away. A dated note from the ⋯ menu.
+  const [lifeShown, setLifeShown] = useState(false);
+  const [addingNote, setAddingNote] = useState(false);
   const [cropping, setCropping] = useState<Attachment | null>(null); // the photo being cropped (PhotoCrop.tsx)
   // A photo just taken with the camera, shown to use, crop or retake before it's added (CapturedPhoto).
   const [taken, setTaken] = useState<{ file: File; kind: AttachmentKind } | null>(null);
@@ -333,11 +337,13 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
             canEdit={canEdit}
             onAddAnother={editable && !item.data.wanted ? () => setCopying("app") : undefined}
             onMerge={canEdit ? () => setMergingWith(true) : undefined}
+            onAddNote={canEdit && !item.data.wanted ? () => setAddingNote(true) : undefined}
           />
         </div>
       }
     >
       {editing && <ItemEditor item={item.data} householdId={householdId} onClose={() => setEditing(false)} />}
+      {addingNote && <NoteDialog itemId={itemId} householdId={householdId} note={null} today={today()} onClose={() => setAddingNote(false)} />}
       {copying && (
         <ItemEditor
           item={item.data}
@@ -474,6 +480,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
           ["item-maintenance", t`Maintenance`, tasks.data?.data.length ?? 0, show.maintenance],
           ["item-repairs", t`Repairs`, repairs.data?.data.length ?? 0, show.repairs],
           ["item-documents", t`Documents`, documents.length, show.documents],
+          ["item-life", t`Its life`, 0, lifeShown],
           ["item-history", t`History`, 0, true],
         ]}
       />
@@ -737,6 +744,20 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       {/* Paid + maintenance + repairs − what it sold for, per year. */}
       <OwnershipCard itemId={itemId} householdId={householdId} lifespan={item.data.lifespan} />
 
+      {/* Its life: what happened to it, dated by when it happened, and what's ahead. */}
+      <div id="item-life" className="scroll-mt-20 empty:hidden">
+        <ItemLife
+          itemId={itemId}
+          householdId={householdId}
+          canEdit={canEdit && !item.data.wanted}
+          onShown={setLifeShown}
+          onOpenPhoto={(id) => {
+            const at = photos.findIndex((p) => p.id === id);
+            if (at >= 0) setViewing(at);
+          }}
+        />
+      </div>
+
       {/* ④ Documents */}
       {show.documents && (
       <section id="item-documents" className="flex scroll-mt-20 flex-col gap-3">
@@ -815,7 +836,7 @@ export function ItemPage({ itemId, householdId }: { itemId: string; householdId:
       )}
 
       <div id="item-history" className="scroll-mt-20">
-        <ItemHistory itemId={itemId} householdId={householdId} />
+        <ItemHistory itemId={itemId} householdId={householdId} folded={lifeShown} />
       </div>
 
       {/* Now and then: an estimate of what replacing it costs, what it's listed for on eBay, a listing to sell it. */}

@@ -15,7 +15,7 @@ import { householdSummary } from "../lib/summary";
 import { addItemVideo, canSearchVideos, itemVideosOf, removeItemVideo } from "../lib/videos";
 import { PHOTO_ORDER } from "../lib/photo-order";
 import * as usage from "../lib/usage";
-import { fileOwnerQuery, usageReadingInput, itemsBulk, reviewItemBody, repairInput, repairPatch,
+import { fileOwnerQuery, usageReadingInput, itemsBulk, reviewItemBody, repairInput, repairPatch, itemNoteInput, itemNotePatch,
   askInput,
   languageInput,
   dismissPartInput,
@@ -64,6 +64,7 @@ import { addAttachment, analyzeAgain, attachmentFields, listFiles, removeFile, s
 import { sniffContentType } from "../lib/sniff";
 import { isServerAdmin } from "../lib/server-admin";
 import { itemHistory } from "../lib/history";
+import { addItemNote, deleteItemNote, itemLife, updateItemNote } from "../lib/life";
 import { markMissing, markSeen } from "../lib/sightings";
 import { markAway, markBack } from "../lib/away";
 import { getKit, kitChecked, listKits, packKit, unpackKit } from "../lib/kits";
@@ -141,6 +142,7 @@ inventory.use("/recently-viewed", requireUser, requireHousehold);
 inventory.use("/dashboard-layout", requireUser, requireHousehold);
 inventory.use("/setup", requireUser, requireHousehold);
 inventory.use("/repairs/*", requireUser, requireHousehold);
+inventory.use("/item-notes/*", requireUser, requireHousehold);
 inventory.use("/warranties/*", requireUser, requireHousehold);
 inventory.use("/warranties", requireUser, requireHousehold);
 
@@ -357,6 +359,15 @@ inventory.post("/room-reviews/:locationId/items/:itemId", requireWriter, async (
   return c.json(await checkInReview(callerOf(c), c.req.param("locationId"), c.req.param("itemId"), outcome, locationId));
 });
 inventory.post("/room-reviews/:locationId/finish", requireWriter, async (c) => c.json(await finishRoomReview(callerOf(c), c.req.param("locationId"))));
+
+// ── A thing's life, and dated notes on it (lib/life.ts) ─────────────────────
+inventory.get("/items/:id/life", async (c) => c.json(await itemLife(callerOf(c), c.req.param("id"))));
+inventory.post("/items/:id/notes", requireWriter, async (c) => c.json(await addItemNote(callerOf(c), c.req.param("id"), await body(c.req.raw, itemNoteInput)), 201));
+inventory.patch("/item-notes/:id", requireWriter, async (c) => c.json(await updateItemNote(callerOf(c), c.req.param("id"), await body(c.req.raw, itemNotePatch))));
+inventory.delete("/item-notes/:id", requireWriter, async (c) => {
+  await deleteItemNote(callerOf(c), c.req.param("id"));
+  return c.body(null, 204);
+});
 
 inventory.get("/items/:id/history", async (c) => {
   const page = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30), offset: z.coerce.number().int().min(0).default(0) }).parse(c.req.query());

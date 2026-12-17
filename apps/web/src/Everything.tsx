@@ -956,6 +956,7 @@ function QuickView(props: { householdId: string; item: ItemListing; onClose: () 
       [t`Serial`, item.serialNumber && <span className="font-mono">{item.serialNumber}</span>],
       [t`Value`, value != null && money(value)],
       [t`Bought`, [item.purchaseDate, item.purchasePriceCents != null && money(item.purchasePriceCents)].filter(Boolean).join(" · ")],
+      [t`Installed`, item.installedOn ?? ""],
       [t`Quantity`, item.quantity > 1 && String(item.quantity)],
       [t`Lent`, item.loan && (item.loan.direction === "lent" ? t`To ${ph({ person: item.loan.person })} since ${ph({ since: item.loan.since })}` : t`From ${ph({ person: item.loan.person })} since ${ph({ since: item.loan.since })}`)],
     ] as [string, ReactNode][]

@@ -97,6 +97,7 @@ async function annHousehold() {
   }
   const loan = await make("POST", `/api/v1/items/${drill.id}/loans`, { direction: "lent", person: `${SECRET} Sam` });
   const reading = await make("POST", `/api/v1/items/${drill.id}/usage`, { value: 12, note: `${SECRET} reading` });
+  const note = await make("POST", `/api/v1/items/${drill.id}/notes`, { on: "2026-01-03", text: `${SECRET} chuck sticks` });
   const fix = await make("POST", `/api/v1/items/${drill.id}/repairs`, { repairedOn: "2026-01-02", work: `${SECRET} new chuck`, problem: `${SECRET} wobble`, costCents: 4500, warrantyEndsOn: "2027-01-02" });
   const rule = await make("PUT", `/api/v1/items/${filters.id}/stock-rules`, { code: `${SECRET}CODE`, behaviour: "use" });
   const moved = await make<{ movementId: string }>("POST", `/api/v1/items/${filters.id}/stock`, { delta: 1, note: `${SECRET} restock` });
@@ -166,6 +167,7 @@ async function annHousehold() {
     "security/sessions": sessions.data[0]!.id,
     usage: reading.id,
     repairs: fix.id,
+    "item-notes": note.id,
     webhooks: hook.id,
     "paperless/documents": "41",
     inbox: waiting.id,

@@ -39,6 +39,7 @@ import {
   roomReview,
   roomReviewEntry,
   repair,
+  itemNote,
   usageReading,
   stockRule,
   tag,
@@ -128,7 +129,7 @@ export async function householdData(v: Caller, root: string, householdName: stri
   const collections = await listCollections(v);
   const owned = await v.db.select().from(ownLabel).where(eq(ownLabel.householdId, h)).orderBy(asc(ownLabel.createdAt));
   const waiting = await v.db.select().from(inboxEntry).where(eq(inboxEntry.householdId, h)).orderBy(asc(inboxEntry.createdAt));
-  const [rules, moves, readings, sightings, reviews, reviewEntries, fixes] = await Promise.all([
+  const [rules, moves, readings, sightings, reviews, reviewEntries, fixes, datedNotes] = await Promise.all([
     v.db.select().from(stockRule).where(eq(stockRule.householdId, h)),
     v.db.select().from(stockMovement).where(eq(stockMovement.householdId, h)).orderBy(asc(stockMovement.createdAt)),
     v.db.select().from(usageReading).where(eq(usageReading.householdId, h)).orderBy(asc(usageReading.readOn)),
@@ -136,6 +137,7 @@ export async function householdData(v: Caller, root: string, householdName: stri
     v.db.select().from(roomReview).where(eq(roomReview.householdId, h)).orderBy(asc(roomReview.startedAt)),
     v.db.select().from(roomReviewEntry).where(eq(roomReviewEntry.householdId, h)),
     v.db.select().from(repair).where(and(eq(repair.householdId, h), isNull(repair.deletedAt))).orderBy(asc(repair.repairedOn)),
+    v.db.select().from(itemNote).where(and(eq(itemNote.householdId, h), isNull(itemNote.deletedAt))).orderBy(asc(itemNote.on)),
   ]);
   // Reading is each person's own: only the downloader's rows go in (lib/reading.ts).
   const [myReaders, myProgress, myReads, servers, sources] = await Promise.all([
@@ -315,6 +317,7 @@ export async function householdData(v: Caller, root: string, householdName: stri
       keepAtLeast: i.minQuantity,
       condition: i.condition,
       purchaseDate: i.purchaseDate,
+      installedOn: i.installedOn,
       returnBy: i.returnBy,
       purchasePriceCents: i.purchasePriceCents,
       valueCents: i.valueCents,
@@ -336,6 +339,8 @@ export async function householdData(v: Caller, root: string, householdName: stri
           files: files.filter((f) => f.repairId === r.id).map((f) => f.id),
         })),
       notes: i.notes,
+      /** Dated notes: on its life's timeline at that day. */
+      datedNotes: datedNotes.filter((n) => n.itemId === i.id).map((n) => ({ on: n.on, text: n.text })),
       favorite: i.favorite,
       heir: i.heir,
       /** Null while you still have it. */

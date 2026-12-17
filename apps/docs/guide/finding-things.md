@@ -42,12 +42,37 @@ on). See [Documents and photos of a place](./places-and-boxes#files).
 A search stays in the page's address, so **Back** from a thing returns to your results, and a search can be
 bookmarked or shared with the household. Tapping the empty box shows your **recent searches** on that device.
 
+## A thing's life
+
+Once a thing has more than one moment to tell (bought and installed, a repair, a dated note…), its page shows **Its
+life**: what happened to it, dated by when it happened rather than when it was typed in, by year:
+
+- when it was **bought** and **installed** (**Edit → Installed on**: for a water heater, a furnace, or an appliance
+  that came with the house),
+- its **photos**, on the day they were taken (read from the photo itself; one without that date goes on the day it
+  was added), so you can see it new, after the leak, before you sold it,
+- your **notes**, each on its own day,
+- moves, warranties, repairs, maintenance done, warranty claims, lending and borrowing, and when it went.
+
+Below **Today** is what's ahead: the last day to return it, when its warranty ends, the next maintenance due (overdue
+in orange), and roughly when it's likely due for [replacement](./replacements). The most recent moments show first;
+**Show earlier moments** opens the rest. Tap a photo to see it full screen.
+
+### Notes on a day
+
+**Add a note** (on Its life, or in the thing's **⋯** menu) keeps something you noticed or were told, on the day it's
+about: *Anode rod looked worn*, *Pilot light went out twice this week*, *The installer said to flush it every year*.
+The date is today unless you change it, so you can add something from years back too. Tap a note to change or remove
+it. Notes are found by search, and Claude can read them and add them (*"note on the furnace that the pilot light keeps
+going out"*). **Notes** in **Edit** stay for what's always true of a thing: its settings, where the spare key is.
+
 ## A thing's history
 
 At the bottom of every item's page, **History** lists what happened to it, newest first: when it was added, each edit
 in words (*Moved Drill: Garage → Basement*, *value $80.00 → $95.00*), photos and documents, warranties and claims,
 maintenance done, and stock used or bought — with who did it, and whether through Claude or the API. **Show all**
-opens the rest. It stays for things you no longer have, too. Claude can read it as well: *"when did we move the
+opens the rest. It stays for things you no longer have, too. When the thing's life shows above it, the history waits
+behind **Show the record of changes**. Claude can read it as well: *"when did we move the
 ladder?"*
 
 ## Energy use

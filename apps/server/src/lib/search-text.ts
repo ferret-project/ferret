@@ -3,9 +3,9 @@
  * photos and documents contain. Full-text search and the vector index both
  * read items through here, so they always agree.
  */
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { type CategoryField, formatMoney } from "@ferret/shared";
-import { attachment, category, collection, householdSetting, item, itemTag, itemTemplate, label, location, ownLabel, property, readingServer, readingSource, tag, warranty } from "../db/schema";
+import { attachment, category, collection, householdSetting, item, itemNote, itemTag, itemTemplate, label, location, ownLabel, property, readingServer, readingSource, tag, warranty } from "../db/schema";
 import type { Db } from "../ports";
 
 export type SearchDoc = NonNullable<Awaited<ReturnType<typeof loadSearchDoc>>>;
@@ -22,6 +22,13 @@ export async function loadSearchDoc(db: Db, itemId: string) {
     .select()
     .from(warranty)
     .where(and(eq(warranty.itemId, itemId), isNull(warranty.deletedAt)));
+  // Dated notes ("pilot light keeps going out"): the newest few.
+  const notes = await db
+    .select({ on: itemNote.on, text: itemNote.text })
+    .from(itemNote)
+    .where(and(eq(itemNote.itemId, itemId), isNull(itemNote.deletedAt)))
+    .orderBy(desc(itemNote.on))
+    .limit(20);
   const tags = await db
     .select({ name: tag.name })
     .from(itemTag)
@@ -56,6 +63,7 @@ export async function loadSearchDoc(db: Db, itemId: string) {
     labelCodes: codes.map((c) => c.code),
     files,
     warranties,
+    notes,
     currency: (await db.select({ currency: householdSetting.currency }).from(householdSetting).where(eq(householdSetting.householdId, it.householdId)))[0]?.currency ?? undefined,
   };
 }
@@ -110,7 +118,7 @@ export async function locationPath(db: Db, locationId: string | null) {
 }
 
 /** The item's own fields and location, as lines of text. */
-export function itemFields({ item: it, locationPath, categoryPath, categoryFields, collectionName, tags, formats, awayKitName, boxName, contents, labelCodes, warranties, currency }: SearchDoc) {
+export function itemFields({ item: it, locationPath, categoryPath, categoryFields, collectionName, tags, formats, awayKitName, boxName, contents, labelCodes, warranties, notes, currency }: SearchDoc) {
   const custom = Object.entries(it.customFields ?? {}).map(([key, value]) => {
     const field = categoryFields.find((f) => f.key === key);
     return `${field?.label ?? key}: ${value}${field?.unit ? ` ${field.unit}` : ""}`;
@@ -134,6 +142,7 @@ export function itemFields({ item: it, locationPath, categoryPath, categoryField
     // Away from there right now (lib/away.ts): where it is instead — the answer to "where's the headlamp?".
     it.awaySince && `Away from its place since ${it.awaySince.toISOString().slice(0, 10)}: ${[awayKitName && `packed for ${awayKitName}`, it.awayNote].filter(Boolean).join(", ") || "not where it's kept"}`,
     it.purchaseDate && `Purchased: ${it.purchaseDate}`,
+    it.installedOn && `Installed: ${it.installedOn}`,
     it.purchasePriceCents != null && `Price paid: ${formatMoney(it.purchasePriceCents, currency, { exact: true, locale: "en-US" })}`,
     // Dates, not "active/expired": the index shouldn't go stale as time passes.
     ...warranties.map((w) =>
@@ -143,6 +152,7 @@ export function itemFields({ item: it, locationPath, categoryPath, categoryField
     ),
     it.description,
     it.notes,
+    ...notes.map((n) => `Note (${n.on}): ${n.text.slice(0, 500)}`),
   ].filter(Boolean) as string[];
 }
 
