@@ -21,6 +21,7 @@ import { householdAmazon, todayFor } from "./household-time";
 import { batch, inList, insertWhere } from "./sql";
 import { listMaintenance } from "./maintenance";
 import { stockChanged } from "./webhooks";
+import { afterRestock } from "./automations";
 
 /** How a movement came about. */
 type Reason = StockMovement["reason"];
@@ -90,7 +91,9 @@ export async function adjustStock(v: Caller, itemId: string, delta: number, reas
       insertWhere(v.db, activity, activityRow(v, "item.stock", itemId, `${applied < 0 ? `Used ${-applied}` : `Added ${applied}`} ${current.name} (${next} left)`), changed),
     ])) as [{ quantity: number }[]];
     if (!updated.length) continue; // someone else changed it in between
-    if (applied < 0) await stockChanged(v, itemId, current.quantity, next);
+    const restocked = await stockChanged(v, itemId, current.quantity, next);
+    // "Do it for us": restocking a consumable off the shopping list is buying it (lib/automations.ts).
+    if (restocked) await afterRestock(v, itemId, restocked.hasMinimum);
     return { quantity: next, applied, movementId };
   }
   throw new HTTPException(409, { message: "The count kept changing — try again" });

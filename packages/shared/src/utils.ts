@@ -25,7 +25,7 @@ export function isTimeZone(name: string) {
 export const sightingKinds = ["scanned", "confirmed", "reviewed"] as const;
 export type SightingKind = (typeof sightingKinds)[number];
 /** How it was seen: a label, barcode or pairing code scanned; a tap in the app; its box confirmed (so it's in there). */
-export const sightingHows = ["label", "barcode", "pairing", "app", "box"] as const;
+export const sightingHows = ["label", "barcode", "pairing", "app", "box", "moved"] as const;
 export type SightingHow = (typeof sightingHows)[number];
 
 export const claimStatuses = ["filed", "in_progress", "approved", "denied", "resolved"] as const;

@@ -3,6 +3,7 @@
  * with its job runner and drives the periodic work with timers; another runtime drives the same schedule its own way.
  * Only what's configured is registered (no push, no reminder job).
  */
+import { ALERT_JOB, sendAlertsJob } from "../lib/alerts";
 import type { Extensions } from "../app";
 import { KEY_FILE_JOB, keyFileNotice } from "../lib/key-file-log";
 import type { Auth } from "../auth";
@@ -167,10 +168,10 @@ export function jobSchedule({
     handlers[INDEX_JOB] = indexItem({ db, ai: deps.ai!, vectors: deps.vectors!, profile: deps.searchProfile, limits: deps.documentLimits });
     handlers[BACKFILL_JOB] = backfillIndex({ db, jobs, ai: deps.ai, vectors: deps.vectors, limits: deps.documentLimits });
   }
-  if (deps.webhooks) {
-    handlers[WEBHOOK_JOB] = deliverWebhookJob({ db, webhooks: deps.webhooks, files, appUrl });
-    handlers[WEBHOOK_STATES_JOB] = webhookStatesJob(deps);
-  }
+  if (deps.webhooks) handlers[WEBHOOK_JOB] = deliverWebhookJob({ db, webhooks: deps.webhooks, files, appUrl });
+  // What newly needs attention: for webhooks, and for people who asked to hear about recalls (lib/alerts.ts).
+  if (deps.webhooks || reminders) handlers[WEBHOOK_STATES_JOB] = webhookStatesJob(deps);
+  if (reminders) handlers[ALERT_JOB] = sendAlertsJob({ ...deps, files, appUrl });
   if (deps.paperless) handlers[PAPERLESS_SYNC_JOB] = paperlessSyncJob(deps, files);
   if (deps.readingServers) {
     handlers[READING_SYNC_JOB] = readingSyncJob(deps, files);
@@ -198,7 +199,7 @@ export function jobSchedule({
   const enqueue = (type: string) => jobs.enqueue(type, {}).catch((err) => console.warn(`Couldn't queue ${type}: ${String(err)}`));
   const hourly = async () => {
     if (reminders) await enqueue(REMIND_JOB);
-    if (deps.webhooks) await enqueue(WEBHOOK_STATES_JOB); // what newly needs attention, to the webhooks that listen
+    if (deps.webhooks || reminders) await enqueue(WEBHOOK_STATES_JOB); // what newly needs attention, to the webhooks and people that listen
     await deleteStaleGuides(db).catch((err) => console.warn(`Couldn't clear old repair guide answers: ${String(err)}`)); // kept a day at most (iFixit's terms)
     // Each reading server not read for a few hours (lib/reading-servers.ts).
     if (deps.readingServers) {

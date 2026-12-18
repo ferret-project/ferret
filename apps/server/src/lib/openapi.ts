@@ -24,6 +24,7 @@ import {
   cardGames,
   coverageInput,
   weeklyDigestInput,
+  alertSettingInput,
   languageInput,
   loanInput,
   loanKeep,
@@ -479,7 +480,7 @@ export const OPERATIONS: Operation[] = [
   { method: "post", path: "/items/{id}/merge", tag: "AI", summary: "Merge another item into this one: its details fill the gaps (or replace, per `take`), everything pointing at it moves here, and it goes to Recently deleted", body: mergeInput, writes: true, returns: "Item" },
   { method: "get", path: "/household/signing-key", tag: "Household", summary: "The household's public signing key: exports are signed with it (OpenSSH format, its fingerprint, and an allowed_signers line)", returns: "SigningKey" },
   { method: "get", path: "/household/settings", tag: "Household", summary: "The household's settings: its time zone (null: not chosen — the server's own zone is used) and its currency (ISO 4217; USD until chosen)", returns: "HouseholdSettings" },
-  { method: "put", path: "/household/settings", tag: "Household", summary: "Set the household's time zone and/or currency (owners/admins; only what's sent changes): what \"today\" is, the hour reminders go out, and how amounts are written", body: householdSettingsInput, writes: true, returns: "HouseholdSettings" },
+  { method: "put", path: "/household/settings", tag: "Household", summary: "Set the household's settings (owners/admins; only what's sent changes): its time zone (what \"today\" is, the hour reminders go out), currency, Amazon store, what AI fills in by itself, and \"Do it for us\" (automations)", body: householdSettingsInput, writes: true, returns: "HouseholdSettings" },
   // ── Collections ────────────────────────────────────────────────────────────
   { method: "get", path: "/collections", tag: "Categories & tags", summary: "Collections, with what's owned (and pieces, counting duplicates), on the want list, worth and cost", returns: "{ data: CollectionSummary[] }" },
   { method: "post", path: "/collections", status: 201, tag: "Categories & tags", summary: "Start a collection (a template's fields are its columns)", body: collectionInput, writes: true, returns: "CollectionSummary" },
@@ -690,6 +691,8 @@ export const OPERATIONS: Operation[] = [
   { method: "put", path: "/coverage/{id}", tag: "Coverage", summary: "Change a limit", body: coverageInput, writes: true, returns: "CoverageCheck" },
   { method: "delete", path: "/coverage/{id}", tag: "Coverage", summary: "Remove a limit", writes: true },
   { method: "put", path: "/me/language", tag: "Account", summary: "The language Ferret writes to you in — emails, push, notifications (a real sign-in; null: English)", body: languageInput, returns: "{ language }" },
+  { method: "get", path: "/me/alerts", tag: "Reminders", summary: "What you're told about right away in this household: events, and maybe only one place or tag (a real sign-in)", returns: "AlertSetting" },
+  { method: "put", path: "/me/alerts", tag: "Reminders", summary: "Choose what you're told about right away (push and your notification channels), maybe only for one place (and inside it) or tag", body: alertSettingInput, returns: "AlertSetting" },
   { method: "get", path: "/me/weekly", tag: "Reminders", summary: "Your weekly summary: which day, and by email too (a real sign-in)", returns: "WeeklyDigestSetting" },
   { method: "put", path: "/me/weekly", tag: "Reminders", summary: "Set your weekly summary's day (null: none) and whether it's emailed", body: weeklyDigestInput, returns: "WeeklyDigestSetting" },
 

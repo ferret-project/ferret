@@ -2258,14 +2258,19 @@ export const WEBHOOK_EVENTS = [
   "item.updated",
   "item.gone",
   "item.deleted",
+  "item.moved",
   "items.imported",
   "stock.low",
+  "stock.restocked",
   "task.due",
+  "task.done",
   "task.overdue",
   "warranty.ending",
   "support.ending",
   "return.closing",
   "recall.found",
+  "loan.started",
+  "loan.returned",
   "loan.due",
   "kit.packed",
   "kit.unpacked",
@@ -2273,6 +2278,43 @@ export const WEBHOOK_EVENTS = [
   "library.synced",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
+
+/**
+ * What a person can be told about right away (Settings → Notifications → Tell me right away; lib/alerts.ts): the
+ * events a family cares about as they happen. Due dates and endings stay in the daily reminder.
+ */
+export const ALERT_EVENTS = [
+  "stock.low",
+  "stock.restocked",
+  "recall.found",
+  "item.created",
+  "item.moved",
+  "item.gone",
+  "loan.started",
+  "loan.returned",
+  "task.done",
+  "kit.packed",
+  "kit.unpacked",
+] as const satisfies readonly WebhookEvent[];
+export type AlertEvent = (typeof ALERT_EVENTS)[number];
+
+/** A person's "tell me right away" (only for this household): which events, maybe only about one place or tag. */
+export const alertSettingInput = z.object({
+  events: z.array(z.enum(ALERT_EVENTS)).max(ALERT_EVENTS.length),
+  /** Only things in this place (or anywhere inside it); null = anywhere. */
+  locationId: z.string().min(1).max(100).nullable().default(null),
+  /** Only things with this tag; null = any. */
+  tagId: z.string().min(1).max(100).nullable().default(null),
+});
+export type AlertSettingInput = z.input<typeof alertSettingInput>;
+export interface AlertSetting {
+  events: AlertEvent[];
+  locationId: string | null;
+  tagId: string | null;
+  /** Where they'd hear: devices with push and channels (Apprise) — none means nothing would arrive. */
+  devices: number;
+  channels: number;
+}
 
 const webhookUrl = z.url({ protocol: /^https?$/, error: "Use a web address starting with https:// (or http://)" }).max(2000);
 
@@ -3505,6 +3547,8 @@ export interface HouseholdSettings {
   aiFillDefaults: Record<AiFillKind, boolean>;
   /** Kinds the household chose itself (the rest follow the server). */
   aiFillChosen: AiFillKind[];
+  /** "Do it for us": what Ferret does by itself after a change here. */
+  automations: HouseholdAutomations;
 }
 
 /** Settings → Household's invitations: whether this server emails them, and when each pending one went out. */
@@ -3599,6 +3643,27 @@ export interface PlanReport {
   people: { userId: string | null; name: string; aiActions: number; asks: number; photos: number; documents: number; barcodeLookups: number }[];
 }
 
+/**
+ * "Do it for us" (Settings → Household; lib/automations.ts): small things Ferret does by itself after a change, each off
+ * until the household's owner or an admin switches it on.
+ */
+export const householdAutomationsInput = z.object({
+  /** Moving a thing (editing its place or box, Move here) counts as seeing it: "Last seen" is the move. */
+  moveIsSeen: z.boolean().optional(),
+  /** Lending something with no due date makes it due back this many weeks later; null = off. */
+  lendWeeks: z.number().int().min(1).max(52).nullable().optional(),
+  /** Marking a thing gone ends its open loan and takes it out of its kits. */
+  goneEndsOpen: z.boolean().optional(),
+  /** Restocking something with a "keep at least" that was on the shopping list sets its purchase date to that day. */
+  restockIsPurchase: z.boolean().optional(),
+});
+export interface HouseholdAutomations {
+  moveIsSeen: boolean;
+  lendWeeks: number | null;
+  goneEndsOpen: boolean;
+  restockIsPurchase: boolean;
+}
+
 /** Settings → Household: only what's sent changes. */
 export const householdSettingsInput = z.object({
   timeZone: z.string().trim().min(1).max(64).refine(isTimeZone, "That isn't a time zone").nullable().optional(),
@@ -3607,6 +3672,8 @@ export const householdSettingsInput = z.object({
   amazonSite: z.string().trim().toLowerCase().refine((site): boolean => isAmazonSite(site), "That isn't an Amazon store").nullable().optional(),
   /** Per kind: on, off, or null to follow the server's default. */
   aiFill: z.partialRecord(z.enum(aiFillKinds), z.boolean().nullable()).optional(),
+  /** "Do it for us": only the switches sent change. */
+  automations: householdAutomationsInput.optional(),
 });
 export type HouseholdSettingsInput = z.infer<typeof householdSettingsInput>;
 

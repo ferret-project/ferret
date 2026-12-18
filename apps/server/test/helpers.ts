@@ -29,6 +29,7 @@ import { PRODUCT_JOB, PRODUCT_PHOTOS_JOB, productLookupJob, productPhotosJob } f
 import { DownloadError } from "../src/ports";
 import { PAPERLESS_SYNC_JOB, paperlessSyncJob } from "../src/lib/paperless";
 import { READING_PROGRESS_JOB, READING_SYNC_JOB, readingProgressJob, readingSyncJob } from "../src/lib/reading-servers";
+import { ALERT_JOB, sendAlertsJob } from "../src/lib/alerts";
 import { WEBHOOK_JOB, WEBHOOK_STATES_JOB, deliverWebhookJob, webhookStatesJob } from "../src/lib/webhooks";
 import type { TlsSettings,
   BackupElsewhere, HostingUsage, PdfPages, ProductQuota, DocumentLimits } from "../src/ports";
@@ -440,6 +441,7 @@ export async function setup(
   if (opts.cards) jobs.register({ [CARD_READ_JOB]: cardReadJob({ ...full, files }), [CARD_VALUES_JOB]: cardValuesJob(full) });
   if (products || opts.books || opts.openFacts) jobs.register({ [PRODUCT_JOB]: productLookupJob({ db, products, books: opts.books, googleBooks: opts.googleBooks, hardcover: opts.hardcover, openFacts: opts.openFacts }) });
   if (downloader) jobs.register({ [PRODUCT_PHOTOS_JOB]: productPhotosJob({ db, downloader }, files) });
+  if (push || notifier) jobs.register({ [ALERT_JOB]: sendAlertsJob({ ...full, push, notifier, files, appUrl: appConfig.PUBLIC_URL }) });
   if (opts.webhooks) {
     jobs.register({
       [WEBHOOK_JOB]: deliverWebhookJob({ db, webhooks: opts.webhooks, files, appUrl: appConfig.PUBLIC_URL }),

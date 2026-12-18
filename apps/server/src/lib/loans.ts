@@ -19,6 +19,8 @@ import { activity, item, loan, loanReminderStop, organization, user } from "../d
 import type { Db, Deps } from "../ports";
 import type { FileStore } from "./files";
 import { type Caller, itemScope, logActivity, notFound, updateItem } from "./inventory";
+import { emitEvent } from "./webhooks";
+import { defaultDueOn } from "./automations";
 import { sendEmail } from "./notifications";
 import { trFor } from "./language";
 import { hashToken, newToken } from "./shares";
@@ -46,6 +48,19 @@ const summary = (r: Row, itemName: string, on: string): LoanSummary => ({
   returnedOn: r.returnedOn,
   kept: r.kept,
   overdue: !r.returnedOn && Boolean(r.dueOn && r.dueOn < on),
+});
+
+/** A loan as events say it (lib/webhooks.ts): no note, no borrower's email. */
+const loanData = (r: Row, name: string) => ({
+  id: r.id,
+  direction: r.direction,
+  person: r.person,
+  since: r.since,
+  dueOn: r.dueOn,
+  returnedOn: r.returnedOn,
+  kept: r.kept,
+  item: { id: r.itemId, name, url: `/#/items/${encodeURIComponent(r.itemId)}` },
+  url: "/#/loans",
 });
 
 const words = (r: Pick<Row, "direction" | "person">, name: string) => (r.direction === "lent" ? `Lent ${name} to ${r.person}` : `Borrowed ${name} from ${r.person}`);
@@ -111,6 +126,8 @@ export async function createLoan(v: Caller, files: FileStore, itemId: string, in
   if (open) throw new HTTPException(409, { message: `${thing.name} is already lent or borrowed — mark it back first` });
   const lent = input.direction === "lent";
   const since = input.since ?? todayFor(v);
+  // No due date given at all (not "none"): the household's usual, if it has one (lib/automations.ts).
+  if (input.dueOn === undefined) input = { ...input, dueOn: await defaultDueOn(v, input.direction, since) };
   if (input.dueOn && input.dueOn < since) throw new HTTPException(422, { message: "It can't be due back before it went" });
   const [row] = await v.db
     .insert(loan)
@@ -129,6 +146,7 @@ export async function createLoan(v: Caller, files: FileStore, itemId: string, in
     .returning();
   await withToken(v, files, row!);
   await logActivity(v, "loan.create", row!.id, `${words(row!, thing.name)}${input.dueOn ? ` (due back ${input.dueOn})` : ""}`, itemId);
+  await emitEvent(v, "loan.started", () => ({ loan: loanData(row!, thing.name) }));
   return summary(row!, thing.name, todayFor(v));
 }
 
@@ -162,6 +180,7 @@ export async function returnLoan(v: Caller, id: string, on?: string | null) {
   const day = on ?? todayFor(v);
   const [row] = await v.db.update(loan).set({ returnedOn: day, tokenHash: null, tokenSealed: null }).where(eq(loan.id, id)).returning();
   await logActivity(v, "loan.return", id, l.direction === "lent" ? `${name} is back from ${l.person}` : `Gave ${name} back to ${l.person}`, l.itemId);
+  await emitEvent(v, "loan.returned", () => ({ loan: loanData(row!, name) }));
   let movedToPast = false;
   if (l.direction === "borrowed") {
     const [thing] = await v.db.select({ disposition: item.disposition }).from(item).where(and(eq(item.id, l.itemId), itemScope(v, { gone: "include" })));
@@ -197,6 +216,7 @@ export async function keepLoan(v: Caller, id: string, input: LoanKeep) {
     throw new HTTPException(409, { message: "That loan has already ended" });
   }
   await logActivity(v, "loan.keep", id, said, l.itemId);
+  if (!l.returnedOn) await emitEvent(v, "loan.returned", () => ({ loan: loanData(row!, name) }));
   if (bought) await updateItem(v, l.itemId, { purchasePriceCents: input.priceCents, purchaseDate: day });
   return summary(row!, name, todayFor(v));
 }

@@ -128,6 +128,7 @@ export default defineConfig({
           text: "Claude and automation",
           items: [
             { text: "Claude and the API", link: "/guide/claude" },
+            { text: "Automating Ferret", link: "/guide/automating" },
             { text: "Webhooks", link: "/guide/webhooks" },
             { text: "API reference", link: "/api/" },
             { text: "Home dashboards", link: "/hosting/dashboards" },

@@ -6,7 +6,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { SightingHow, SightingKind } from "@ferret/shared/utils";
-import type { CollectionSeriesLink, CardInfo, DashboardLayout, SetupGoal, ItemCard, ItemCollectible, ItemGraded, ItemSupport, ItemFuelEconomy, VideoHit, VehicleInfo, AiFill, AiFillSwitches, AnalysisStatus, AttachmentAnalysis, CategoryField, CustomFieldValues, HaSnapshot, ItemLink, ItemOrigin, ProductInfo, ReviewOutcome, RoomScanCandidate, RoomScanStatus } from "@ferret/shared";
+import type { CollectionSeriesLink, CardInfo, DashboardLayout, SetupGoal, ItemCard, ItemCollectible, ItemGraded, ItemSupport, ItemFuelEconomy, VideoHit, VehicleInfo, AiFill, AiFillSwitches, AlertEvent, HouseholdAutomations, AnalysisStatus, AttachmentAnalysis, CategoryField, CustomFieldValues, HaSnapshot, ItemLink, ItemOrigin, ProductInfo, ReviewOutcome, RoomScanCandidate, RoomScanStatus } from "@ferret/shared";
 import { invitation, oauthClient, organization, session, user } from "./auth";
 
 const id = () =>
@@ -363,6 +363,8 @@ export const householdSetting = sqliteTable("household_setting", {
   amazonSite: text("amazon_site"),
   /** Which kinds of AI results it lets fill in by themselves (lib/ai-fill.ts); a kind left out follows the server's default. */
   aiFill: text("ai_fill", { mode: "json" }).$type<AiFillSwitches>(),
+  /** "Do it for us" (lib/automations.ts): what Ferret does by itself after a change; missing = off. */
+  automations: text("automations", { mode: "json" }).$type<Partial<HouseholdAutomations>>(),
   /** The last day (UTC, yyyy-mm-dd) anyone in it used Ferret — written at most once a day (lib/plan.ts markActive). */
   lastActiveOn: text("last_active_on"),
   /**
@@ -1557,6 +1559,8 @@ export const personSetting = sqliteTable(
     dashboard: text("dashboard", { mode: "json" }).$type<DashboardLayout>(),
     /** Their Getting started (lib/setup.ts): the goals they chose, and whether they hid it; null = neither yet. */
     setup: text("setup", { mode: "json" }).$type<{ goals: SetupGoal[]; hidden: boolean }>(),
+    /** "Tell me right away" (lib/alerts.ts): which events, maybe only one place's or tag's; null = none. */
+    alerts: text("alerts", { mode: "json" }).$type<{ events: AlertEvent[]; locationId: string | null; tagId: string | null }>(),
   },
   (t) => [primaryKey({ columns: [t.householdId, t.userId] })],
 );

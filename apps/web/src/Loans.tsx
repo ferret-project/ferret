@@ -9,7 +9,7 @@
  */
 import { TopBar } from "./Nav";
 import type { LoanDirection, LoanInput, LoanSummary } from "@ferret/shared";
-import { today } from "@ferret/shared/utils";
+import { addDays, today } from "@ferret/shared/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Logo } from "./AuthLayout";
@@ -151,6 +151,10 @@ function LoanDialog({
     },
   });
   const lent = direction === "lent";
+  // "Do it for us" (Settings → Household): a new loan of ours starts with the household's usual due date — shown, so it can be cleared.
+  const settings = useQuery({ queryKey: ["household-settings", householdId], queryFn: api.householdSettings, enabled: !loan });
+  const weeks = settings.data?.automations.lendWeeks ?? null;
+  const dueDefault = loan ? (loan.dueOn ?? "") : lent && weeks ? addDays(today(), weeks * 7) : "";
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -196,7 +200,7 @@ function LoanDialog({
             <label className="label-text" htmlFor="loan-due">
               <Trans>Due back</Trans>
             </label>
-            <input id="loan-due" name="due" type="date" className="input" defaultValue={loan?.dueOn ?? ""} />
+            <input key={dueDefault} id="loan-due" name="due" type="date" className="input" defaultValue={dueDefault} />
           </div>
         </div>
         {lent && (

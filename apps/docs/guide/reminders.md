@@ -56,6 +56,26 @@ Get reminders in **ntfy, Pushover, Telegram, email** and many other apps, by add
 on; see [Email and notifications](../hosting/email).) An address on the server's own network — a self-hosted ntfy or
 Home Assistant at home — can only be added by whoever runs Ferret (its server admin).
 
+## Tell me right away
+
+**Settings → Notifications → Tell me right away**: tick what you want to hear about as it happens, from the others in
+your household:
+
+- something runs low or out, or is restocked
+- a [recall](./recalls) may match one of your things
+- someone adds, moves or marks a thing sold, given away or lost
+- someone lends or borrows something, or it's back
+- someone marks maintenance done
+- someone packs or unpacks a [kit](./kits)
+
+It comes where your reminders do (push on your devices and your other apps), never by email, and never for what you did
+yourself. To hear only about part of the house, pick **a place** (and everything inside it, so *Garage* covers the
+garage's shelves) or **a tag**. Then only things there or with that tag count. A thing moved out of the place counts
+too.
+
+Everyone chooses their own. A viewer can choose too. If nothing arrives, check you've turned on **Push on this device**
+or added another app: the card warns you when you have neither.
+
 ## Weekly summary
 
 **Settings → Notifications → Weekly summary**: pick a day, and once a week Ferret sends you *everything* in the bell —

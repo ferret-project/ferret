@@ -168,7 +168,8 @@ Postman, Bruno or Insomnia, or generate a client from it.
 | Search, see what needs doing and add things from your Mac's menu bar | [Ferret Menu](./mac) |
 | Show counts on a home dashboard (Heimdall, Homepage) | `GET /api/v1/summary` — [Home dashboards](../hosting/dashboards) |
 | Get maintenance in a calendar app | the calendar feed — [Reminders](./reminders#calendar) |
-| Tell n8n, Home Assistant or a script when things change | [Webhooks](./webhooks) |
+| Have Ferret tidy up after a change, or tell you as things happen | [Automating Ferret](./automating) |
+| Tell n8n, Home Assistant or a script when things change | [Webhooks](./webhooks) and [recipes](./automating#recipes) |
 | Send reminders to ntfy, Pushover, Telegram… | [Other apps](./reminders#other-apps) |
 | Bring in devices and rooms from Home Assistant | [Importing](./importing#home-assistant) |
 | Load or move things in bulk | a spreadsheet, [importing](./importing#a-spreadsheet-csv) and the [insurance report's CSV](./insurance-report) |

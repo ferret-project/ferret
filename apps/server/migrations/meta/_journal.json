@@ -659,6 +659,13 @@
       "when": 1797481789779,
       "tag": "0093_item_life",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "6",
+      "when": 1797561794617,
+      "tag": "0094_alerts_automations",
+      "breakpoints": true
     }
   ]
 }

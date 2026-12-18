@@ -28,6 +28,7 @@ import { localHostName } from "./notifications";
 import { isServerAdmin } from "./server-admin";
 import { inList } from "./sql";
 import { addDays } from "@ferret/shared/utils";
+import { ALERT_JOB, type AlertPayload, alertListeners, householdsWantingRecalls, isAlertEvent } from "./alerts";
 
 export const WEBHOOK_JOB = "webhook.deliver";
 export const WEBHOOK_STATES_JOB = "webhook.states";
@@ -320,39 +321,53 @@ async function listeners(v: Pick<Caller, "db" | "householdId">, type: WebhookEve
 }
 
 /**
- * Queues an event for every webhook of the household that wants it. `data` is only worked out when one does (null:
- * nothing to send after all). Never throws: a webhook's trouble mustn't stop the change that caused it.
+ * Queues an event for every webhook of the household that wants it, and for every person in it who asked to be told
+ * right away (lib/alerts.ts — never whoever caused it, `v.userId`). `data` is only worked out when someone wants it
+ * (null: nothing to send after all). Never throws: a webhook's trouble mustn't stop the change that caused it.
  */
-export async function emitEvent(v: Pick<Caller, "db" | "deps" | "householdId">, type: WebhookEvent, data: () => Promise<object | null> | object | null) {
-  if (!v.deps.webhooks || !v.deps.jobs) return;
+export async function emitEvent(v: Pick<Caller, "db" | "deps" | "householdId"> & { userId?: string }, type: WebhookEvent, data: () => Promise<object | null> | object | null) {
+  if (!v.deps.jobs) return;
   try {
-    const targets = await listeners(v, type);
-    if (!targets.length) return;
+    const targets = v.deps.webhooks ? await listeners(v, type) : [];
+    const people = (v.deps.push || v.deps.notifier) && isAlertEvent(type) ? await alertListeners(v, type, v.userId || undefined) : [];
+    if (!targets.length && !people.length) return;
     const payload = await data();
     if (!payload) return;
     const eventId = crypto.randomUUID();
-    const body = JSON.stringify({ id: eventId, type, version: VERSION, createdAt: new Date().toISOString(), household: await householdOf(v), data: payload });
-    const rows = await v.db
-      .insert(webhookDelivery)
-      .values(targets.map((webhookId) => ({ householdId: v.householdId, webhookId, eventId, event: type, body })))
-      .returning({ id: webhookDelivery.id });
-    for (const r of rows) await v.deps.jobs.enqueue(WEBHOOK_JOB, { deliveryId: r.id });
+    if (targets.length) {
+      const body = JSON.stringify({ id: eventId, type, version: VERSION, createdAt: new Date().toISOString(), household: await householdOf(v), data: payload });
+      const rows = await v.db
+        .insert(webhookDelivery)
+        .values(targets.map((webhookId) => ({ householdId: v.householdId, webhookId, eventId, event: type, body })))
+        .returning({ id: webhookDelivery.id });
+      for (const r of rows) await v.deps.jobs.enqueue(WEBHOOK_JOB, { deliveryId: r.id });
+    }
+    if (people.length && isAlertEvent(type)) {
+      await v.deps.jobs.enqueue(ALERT_JOB, { householdId: v.householdId, type, eventId, actorId: v.userId || null, people, data: payload as AlertPayload["data"] } satisfies AlertPayload);
+    }
   } catch (err) {
     console.warn(`Couldn't queue the ${type} webhook: ${String(err)}`);
   }
 }
 
+/** Where a thing is, as events say it: its place (id and path) and the box it's in (id and name). */
+export async function placeData(v: Caller, row: Pick<typeof item.$inferSelect, "locationId" | "containerItemId">) {
+  const place = row.locationId ? ((await locationPaths(v)).get(row.locationId) ?? null) : null;
+  const [box] = row.containerItemId
+    ? await v.db.select({ id: item.id, name: item.name }).from(item).where(and(eq(item.id, row.containerItemId), eq(item.householdId, v.householdId)))
+    : [];
+  return { location: row.locationId ? { id: row.locationId, path: place } : null, containerItemId: row.containerItemId ?? null, container: box ?? null };
+}
+
 /** What an event says about a thing: ids, names and plain details — never notes. */
 export async function itemData(v: Caller, row: typeof item.$inferSelect) {
-  const place = row.locationId ? ((await locationPaths(v)).get(row.locationId) ?? null) : null;
   return {
     id: row.id,
     name: row.name,
     brand: row.brand ?? null,
     model: row.model ?? null,
     quantity: row.quantity,
-    location: row.locationId ? { id: row.locationId, path: place } : null,
-    containerItemId: row.containerItemId ?? null,
+    ...(await placeData(v, row)),
     categoryId: row.categoryId ?? null,
     valueCents: row.valueCents ?? null,
     currency: v.currency,
@@ -361,14 +376,30 @@ export async function itemData(v: Caller, row: typeof item.$inferSelect) {
   };
 }
 
-/** After a count went down: a thing that just went onto the shopping list (at or below its "keep at least", or out). */
+/**
+ * After a count changed: down — a thing that just went onto the shopping list (at or below its "keep at least", or
+ * out); up — one that just came off it. Returns whether it came off (restocked), with whether it has a minimum.
+ */
 export async function stockChanged(v: Caller, itemId: string, before: number, after: number) {
-  if (after >= before) return;
-  await emitEvent(v, "stock.low", async () => {
-    const [row] = await v.db.select().from(item).where(and(eq(item.id, itemId), itemScope(v)));
-    if (!row || !crossedLow(before, after, row.minQuantity ?? null)) return null;
-    return { item: await itemData(v, row), quantity: after, minQuantity: row.minQuantity ?? null, out: after === 0 };
-  });
+  if (after < before) {
+    await emitEvent(v, "stock.low", async () => {
+      const [row] = await v.db.select().from(item).where(and(eq(item.id, itemId), itemScope(v)));
+      if (!row || !crossedLow(before, after, row.minQuantity ?? null)) return null;
+      return { item: await itemData(v, row), quantity: after, minQuantity: row.minQuantity ?? null, out: after === 0 };
+    });
+    return null;
+  }
+  if (after === before) return null;
+  const [row] = await v.db.select().from(item).where(and(eq(item.id, itemId), itemScope(v)));
+  if (!row || !crossedBack(before, after, row.minQuantity ?? null)) return null;
+  await emitEvent(v, "stock.restocked", async () => ({ item: await itemData(v, row), quantity: after, minQuantity: row.minQuantity ?? null }));
+  return { hasMinimum: row.minQuantity != null };
+}
+
+/** Whether a count going up took a thing off the shopping list just now (above its minimum again, or no longer out). */
+export function crossedBack(before: number, after: number, min: number | null) {
+  if (after <= before) return false;
+  return min !== null ? before <= min && after > min : before === 0;
 }
 
 /** Whether a count change put a thing on the shopping list just now (crossed its minimum, or ran out). */
@@ -448,12 +479,14 @@ export async function checkStates(v: Caller) {
   return fresh.length;
 }
 
-/** Hourly: every household with a webhook that listens for what needs attention. */
+/** Hourly: every household with a webhook that listens for what needs attention, or a person who wants recalls. */
 export function webhookStatesJob(deps: Deps): JobHandler {
   return async () => {
-    if (!deps.webhooks) return;
-    const rows = await deps.db.select({ householdId: webhook.householdId, events: webhook.events }).from(webhook).where(and(isNull(webhook.pausedAt), isNull(webhook.disabledAt)));
-    const households = [...new Set(rows.filter((r) => r.events.some((e) => STATE_EVENTS.includes(e as WebhookEvent))).map((r) => r.householdId))];
+    const rows = deps.webhooks
+      ? await deps.db.select({ householdId: webhook.householdId, events: webhook.events }).from(webhook).where(and(isNull(webhook.pausedAt), isNull(webhook.disabledAt)))
+      : [];
+    const alerting = deps.push || deps.notifier ? await householdsWantingRecalls(deps.db) : [];
+    const households = [...new Set([...rows.filter((r) => r.events.some((e) => STATE_EVENTS.includes(e as WebhookEvent))).map((r) => r.householdId), ...alerting])];
     for (const householdId of households) {
       const v: Caller = { deps, db: deps.db, householdId, userId: "", ...(await householdLocale(deps.db, householdId)), via: "ferret" };
       await checkStates(v).catch((err) => console.warn(`Webhook check for a household failed: ${String(err)}`));

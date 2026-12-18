@@ -42,6 +42,8 @@ import type { InboxCreate, InboxEntry, ItemImportCheck, ItemImportResult, ItemSh
   ServiceErrorEntry,
   WeeklyDigestInput,
   WeeklyDigestSetting,
+  AlertSetting,
+  AlertSettingInput,
   BorrowerView,
   LoanInput,
   LoanPatch,
@@ -772,6 +774,8 @@ export const api = {
   updateCoverage: (id: string, input: CoverageInput) => request<CoverageCheck>(`/coverage/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   deleteCoverage: (id: string) => request<void>(`/coverage/${id}`, { method: "DELETE" }),
   weekly: () => request<WeeklyDigestSetting>("/me/weekly"),
+  alerts: () => request<AlertSetting>("/me/alerts"),
+  setAlerts: (input: AlertSettingInput) => request<AlertSetting>("/me/alerts", { method: "PUT", body: JSON.stringify(input) }),
   setWeekly: (input: WeeklyDigestInput) => request<WeeklyDigestSetting>("/me/weekly", { method: "PUT", body: JSON.stringify(input) }),
 
   places: () => request<PlacesTree>("/locations/tree"),

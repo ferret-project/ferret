@@ -31,10 +31,15 @@ network it runs on. A Ferret run as a service for you can only post to internet 
 | --- | --- |
 | `item.created` | A thing is added |
 | `item.updated` | A thing is changed (`summary` says what changed, in the words its history uses) |
+| `item.moved` | A thing moves to another place or box (sent as well as `item.updated`) |
 | `item.gone` | A thing is marked sold, given away, donated, thrown out, lost or stolen |
 | `item.deleted` | A thing is deleted |
 | `items.imported` | Things were imported (one event per batch, not one per thing) |
 | `stock.low` | A count falls to its "keep at least", or runs out, so it's on the shopping list |
+| `stock.restocked` | A count goes back above its "keep at least" (or up from nothing), so it's off the shopping list |
+| `task.done` | [Maintenance](./maintenance) is marked done |
+| `loan.started` | Something is [lent or borrowed](./lending) |
+| `loan.returned` | Something lent comes back, something borrowed is given back, or a borrowed thing becomes yours |
 | `kit.packed` | Things in a [kit](./kits) are packed (one event each time, listing what was packed) |
 | `kit.unpacked` | Things in a [kit](./kits) are put back |
 | `book.finished` | Someone finishes a [book](./reading) |
@@ -68,6 +73,7 @@ Changes are sent as they happen. The rest (due, ending, closing, found) are chec
       "quantity": 1,
       "location": { "id": "…", "path": "Home › Garage › Shelf" },
       "containerItemId": null,
+      "container": null,
       "categoryId": "…",
       "valueCents": 12900,
       "currency": "USD",
@@ -82,7 +88,13 @@ Changes are sent as they happen. The rest (due, ending, closing, found) are chec
 - `version` changes only if the format changes in a way a receiver would notice.
 - Messages hold ids, names and a few plain details, plus links into Ferret. They **never hold notes**. To read more,
   call the [API](/api/) with a key.
-- `stock.low` adds `quantity`, `minQuantity` and `out`. `item.gone` adds `disposedOn`. `kit.packed` and
+- A thing's `container` is the box it's in (`id` and `name`), or null. `item.moved` adds `from`: where it was
+  (`location`, `containerItemId`, `container`).
+- `stock.low` adds `quantity`, `minQuantity` and `out`. `stock.restocked` adds `quantity` and `minQuantity`.
+  `item.gone` adds `disposedOn`. `task.done` carries the `task`: its `title`, `doneOn`, `nextDueOn` (null for a
+  one-off) and the `item` it's for, never the note or cost. `loan.started` and `loan.returned` carry the `loan`: its
+  `direction` (lent or borrowed), the `person`, `since`, `dueOn`, `returnedOn`, `kept` (a borrowed thing that became
+  yours) and the `item`, never the note or the borrower's email. `kit.packed` and
   `kit.unpacked` carry the `kit` (id and name) and the `items` packed or put back (ids and names). `book.finished` carries the `item` (id and name), the `person`, the `format` (print, ebook, audio) and
   `finishedOn` — never ratings or to-read lists. `library.synced` carries the `server` (id, name, kind) and how many `titles` it has, how
   many were `added`, `linked` to your books, and are left `toCheck`. The "needs attention" events
@@ -140,6 +152,9 @@ event id.
 If **5 deliveries in a row** fail every try, Ferret **switches the webhook off** and the bell tells the household's
 owner and admins. Fix the address (**Change**), then **Turn on**. **Pause** stops a webhook for a while. Nothing that
 happens while it's paused is kept to send later.
+
+For ready-made workflows (low stock onto a Home Assistant to-do list and off again, recalls to your phone, overdue
+maintenance nagging in a chat app), see [Automating Ferret](./automating).
 
 ## n8n
 

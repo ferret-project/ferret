@@ -1,7 +1,7 @@
 import type { ItemListing } from "@ferret/shared";
 import { t, ph, msg } from "@lingui/core/macro";
 
-const WHAT = { label: msg`Label`, barcode: msg`Barcode`, pairing: msg`Pairing code`, app: msg`Label`, box: msg`Label` } as const;
+const WHAT = { label: msg`Label`, barcode: msg`Barcode`, pairing: msg`Pairing code`, app: msg`Label`, box: msg`Label`, moved: msg`Label` } as const;
 
 /** "3 days ago", "2 months ago", "just now" — in the device's language. */
 export function whenAgo(iso: string) {
@@ -35,5 +35,6 @@ export function lastSeenText(s: ItemListing["lastSeen"], short = false) {
     return person ? t`Checked in a room review ${when} by ${person}` : t`Checked in a room review ${when}`;
   }
   if (s.how === "box") return person ? t`Seen in its box ${when} by ${person}` : t`Seen in its box ${when}`;
+  if (s.how === "moved") return person ? t`Moved ${when} by ${person}` : t`Moved ${when}`;
   return person ? t`Seen ${when} by ${person}` : t`Seen ${when}`;
 }

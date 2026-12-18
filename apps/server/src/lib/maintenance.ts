@@ -27,6 +27,7 @@ import { and, desc, eq, isNull, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { attachment, item, location, maintenanceLog, maintenanceTask, provider, usageReading, user } from "../db/schema";
 import { type Caller, itemScope, locationIn, locationPaths, logActivity, notFound } from "./inventory";
+import { emitEvent } from "./webhooks";
 import { checkProvider } from "./providers";
 import { alias } from "drizzle-orm/sqlite-core";
 import { adjustStock } from "./stock";
@@ -304,6 +305,16 @@ export async function markDone(v: Caller, id: string, input: MaintenanceDone) {
     const [stillThere] = await v.db.select({ id: item.id }).from(item).where(and(eq(item.id, task.partItemId), itemScope(v)));
     if (stillThere) await adjustStock(v, task.partItemId, -task.partQuantity, "maintenance", `For ${task.title}`);
   }
+  await emitEvent(v, "task.done", () => ({
+    task: {
+      id,
+      title: task.title,
+      doneOn,
+      nextDueOn: dueOn ?? null,
+      item: task.itemId && owner ? { id: task.itemId, name: owner.name, url: `/#/items/${encodeURIComponent(task.itemId)}` } : null,
+      url: "/#/maintenance",
+    },
+  }));
   // The record just made (its invoice or photos can be added to it: POST /attachments with doneId).
   return { ...(await getTask(v, id)), doneId: log!.id };
 }

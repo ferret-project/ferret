@@ -1,0 +1,69 @@
+blueprint:
+  name: Ferret — shopping list on a to-do list
+  description: >-
+    When something in Ferret runs low or out, it goes onto a Home Assistant to-do list; when it's restocked, it's
+    ticked off. In Ferret, add a webhook (Household & settings → Claude & API → Webhooks) with the events
+    stock.low and stock.restocked, pointed at http://<your Home Assistant>:8123/api/webhook/<the webhook ID below>.
+  domain: automation
+  source_url: https://github.com/ferret-project/ferret/blob/main/contrib/home-assistant/ferret-shopping-list.yaml
+  input:
+    webhook_id:
+      name: Webhook ID
+      description: Make up a long, random one — it's the secret part of the address you give Ferret.
+      selector:
+        text:
+    todo_list:
+      name: To-do list
+      description: Where the shopping goes, e.g. the Shopping list.
+      selector:
+        entity:
+          filter:
+            - domain: todo
+
+mode: queued
+
+triggers:
+  - trigger: webhook
+    webhook_id: !input webhook_id
+    allowed_methods: [POST]
+    local_only: true
+
+variables:
+  todo_list: !input todo_list
+  kind: "{{ trigger.json.type | default('') }}"
+  thing: "{{ trigger.json.data.item.name if trigger.json.data is defined and trigger.json.data.item is defined else '' }}"
+
+conditions:
+  - condition: template
+    value_template: "{{ kind in ['stock.low', 'stock.restocked'] and thing != '' }}"
+
+actions:
+  # What's on the list now, so nothing is added twice.
+  - action: todo.get_items
+    target:
+      entity_id: !input todo_list
+    data:
+      status: needs_action
+    response_variable: open
+  - variables:
+      listed: "{{ thing in (open[todo_list]['items'] | map(attribute='summary') | list) }}"
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ kind == 'stock.low' and not listed }}"
+        sequence:
+          - action: todo.add_item
+            target:
+              entity_id: !input todo_list
+            data:
+              item: "{{ thing }}"
+      - conditions:
+          - condition: template
+            value_template: "{{ kind == 'stock.restocked' and listed }}"
+        sequence:
+          - action: todo.update_item
+            target:
+              entity_id: !input todo_list
+            data:
+              item: "{{ thing }}"
+              status: completed

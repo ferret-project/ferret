@@ -35,6 +35,7 @@ import { HelpLink } from "./HelpLink";
 import { TimeZoneCard } from "./TimeZone";
 import { AmazonStoreCard, CurrencyCard } from "./Currency";
 import { AiFillCard } from "./AiFill";
+import { DoItForUsCard, TellMeCard } from "./Automations";
 import { NotInPlan, PlanUsage, usePlanFeature } from "./PlanUsage";
 import { inFerretApp } from "./lib/install";
 import { useRole } from "./lib/auth";
@@ -107,6 +108,7 @@ export function Settings(props: { section: SettingsSection; householdName: strin
             <CurrencyCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <AmazonStoreCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <AiFillCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
+            <DoItForUsCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <PaperlessCard householdId={householdId} canManage={role === "owner" || role === "admin"} />
             <ReadingServersCard householdId={householdId} canManage={role !== "viewer"} />
             <DataExport householdName={householdName} householdId={householdId} />
@@ -119,6 +121,7 @@ export function Settings(props: { section: SettingsSection; householdName: strin
         {section === "notifications" && (
           <>
             <Reminders householdId={householdId} />
+            <TellMeCard householdId={householdId} />
             <WeeklySummary />
             <Notifications householdId={householdId} />
           </>

@@ -15,6 +15,7 @@ import { emailEnabled } from "../lib/email-verification";
 import { signingKey } from "../lib/signing";
 import { invitationEmails } from "../lib/invitation-email";
 import { aiFillSettings, setHouseholdAiFill } from "../lib/ai-fill";
+import { householdAutomations, setHouseholdAutomations } from "../lib/automations";
 import { chosenTimeZone, householdAmazon, householdCurrency, serverTimeZone, setHouseholdAmazon, setHouseholdCurrency, setHouseholdTimeZone } from "../lib/household-time";
 
 export const household = new Hono<AppEnv>();
@@ -27,6 +28,7 @@ const settings = async (c: { var: AppEnv["Variables"] }): Promise<HouseholdSetti
   currency: await householdCurrency(c.var.db, c.var.householdId),
   ...(await householdAmazon(c.var.db, c.var.householdId).then((a) => ({ amazonSite: a.site, amazonSiteChosen: a.chosen }))),
   ...(await aiFillSettings(c.var.db, c.var.householdId)),
+  automations: await householdAutomations(c.var.db, c.var.householdId),
 });
 
 household.get("/settings", async (c) => c.json(await settings(c)));
@@ -41,6 +43,7 @@ household.put("/settings", requireWriter, async (c) => {
   if (input.currency !== undefined) await setHouseholdCurrency(c.var.db, c.var.householdId, input.currency);
   if (input.amazonSite !== undefined) await setHouseholdAmazon(c.var.db, c.var.householdId, input.amazonSite);
   if (input.aiFill) await setHouseholdAiFill(c.var.db, c.var.householdId, input.aiFill);
+  if (input.automations) await setHouseholdAutomations(c.var.db, c.var.householdId, input.automations);
   return c.json(await settings(c));
 });
 

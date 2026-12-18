@@ -62,7 +62,8 @@ import { moneyText, startOfDayIn, todayFor } from "./household-time";
 import { inList } from "./sql";
 import { marksAfterEdit } from "./ai-fill";
 import { mergedInto } from "./duplicates";
-import { emitEvent, itemData, stockChanged } from "./webhooks";
+import { emitEvent, itemData, placeData, stockChanged } from "./webhooks";
+import { afterGone, afterMove } from "./automations";
 
 /** Who is acting, where, and through which client (recorded in the activity log). */
 export interface Caller {
@@ -1041,11 +1042,17 @@ export async function updateItem(
   await itemChanged(v, row.id);
   // Webhooks (lib/webhooks.ts): gone is its own event; the history line says what changed.
   if (disposal.gone && !current.disposition) {
+    // "Do it for us" (lib/automations.ts): its open loan ends and it leaves its kits, if the household asked.
+    await afterGone(v, row.id, row.name, `marked ${row.disposition}`);
     await emitEvent(v, "item.gone", async () => ({ item: await itemData(v, row), disposedOn: row.disposedOn ?? null, summary: line }));
   } else {
     await emitEvent(v, "item.updated", async () => ({ item: await itemData(v, row), summary: line }));
+    if (row.locationId !== current.locationId || row.containerItemId !== current.containerItemId) {
+      await afterMove(v, row.id);
+      await emitEvent(v, "item.moved", async () => ({ item: await itemData(v, row), from: await placeData(v, current), summary: line }));
+    }
   }
-  if (row.quantity < current.quantity) await stockChanged(v, row.id, current.quantity, row.quantity);
+  if (row.quantity !== current.quantity) await stockChanged(v, row.id, current.quantity, row.quantity);
   // A box that moved takes its contents along.
   if (row.isContainer && row.locationId !== current.locationId) {
     const inside = await insideOf(v, row.id);
