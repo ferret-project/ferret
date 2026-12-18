@@ -18,6 +18,15 @@ maintenance is due. Ferret POSTs a small JSON message to an address you give it,
 The address is kept encrypted, and afterwards Ferret only shows its host, because addresses often carry a token
 (n8n's and Home Assistant's do).
 
+Whoever runs your Ferret can also add them from the command line: [`cli.js webhooks`](../hosting/server-admin#the-command-line).
+
+### A header of its own
+
+Some receivers want a fixed header on every request besides Ferret's signature: n8n's **Header Auth**, or a bearer
+token for your own script. Under **A header of its own**, give the header's name (e.g. `Authorization`) and its value.
+The value is kept encrypted and never shown again. To change it, type a new one. To stop sending it, empty the name.
+Ferret's own headers (`Ferret-…`, `Content-Type`) can't be replaced.
+
 ### Addresses on your own network
 
 Only **whoever runs your Ferret** (the server admin, Settings → Server) can point a webhook at an address on the
@@ -160,6 +169,9 @@ maintenance nagging in a chat app), see [Automating Ferret](./automating).
 
 ::: v-pre
 1. Add a **Webhook** node: HTTP Method **POST**, and under Options turn on **Raw Body** if you'll check the signature.
+   Set **Authentication** to **Header Auth** with a credential (a name such as `X-Ferret-Token` and a long random
+   value), and give Ferret the same name and value under [A header of its own](#a-header-of-its-own). n8n then turns
+   away anything else before your workflow runs.
 2. Copy its **Production URL** into Ferret and activate the workflow. (The test URL only works while n8n is listening
    for a test event. Use it with **Send a test**.)
 3. Branch on `{{ $json.body.type }}`, e.g. with a **Switch** node: `stock.low` → add to your shopping list app,

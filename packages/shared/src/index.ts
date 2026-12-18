@@ -2318,10 +2318,34 @@ export interface AlertSetting {
 
 const webhookUrl = z.url({ protocol: /^https?$/, error: "Use a web address starting with https:// (or http://)" }).max(2000);
 
+/** Headers Ferret sets itself, which a webhook's own header can't replace. */
+const RESERVED_HEADERS = /^(host|content-type|content-length|user-agent|connection|transfer-encoding|expect|ferret-.*)$/i;
+
+/**
+ * One header of the receiver's own, sent with every delivery: for a receiver that wants a fixed header besides the
+ * signature (n8n's Header Auth, a bearer token). Its value is kept encrypted and never shown again.
+ */
+export const webhookHeader = z.object({
+  name: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9-]{1,64}$/, "Use a header name of letters, digits and dashes")
+    .refine((n) => !RESERVED_HEADERS.test(n), "Ferret sets that header itself — pick another name"),
+  value: z
+    .string()
+    .trim()
+    .min(1, "Give the header a value")
+    .max(1000)
+    .regex(/^[\x20-\x7e]+$/, "Use plain letters, digits and symbols in the header's value"),
+});
+export type WebhookHeader = z.infer<typeof webhookHeader>;
+
 export const webhookInput = z.object({
   name: z.string().trim().min(1).max(60),
   url: webhookUrl,
   events: z.array(z.enum(WEBHOOK_EVENTS)).min(1, "Pick at least one event").max(WEBHOOK_EVENTS.length),
+  /** null (on a change): stop sending it. */
+  header: webhookHeader.nullable().optional(),
 });
 export type WebhookInput = z.infer<typeof webhookInput>;
 
@@ -2349,6 +2373,8 @@ export interface WebhookSummary {
   previousSecretUntil: string | null;
   /** May post to the server's own network (set up by whoever runs this Ferret). */
   local: boolean;
+  /** The name of its own header, when it sends one (the value is never shown). */
+  headerName: string | null;
   createdAt: string;
 }
 

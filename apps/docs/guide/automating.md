@@ -75,7 +75,8 @@ The webhook's event: `recall.found`. (To be told on your phone without Home Assi
 
 ### Overdue maintenance in a chat app (n8n)
 
-1. A **Webhook** node (POST), its production address in a Ferret webhook with `task.overdue`.
+1. A **Webhook** node (POST, **Header Auth**), its production address in a Ferret webhook with `task.overdue` and the
+   same header under [A header of its own](./webhooks#a-header-of-its-own).
 2. A **Switch** on <code v-pre>{{ $json.body.type }}</code> if the same webhook carries other events.
 3. Your chat app's node (**Telegram**, **Discord**, **Slack**), or an **HTTP Request** to ntfy, with
    <code v-pre>{{ $json.body.data.task.title }} is overdue: {{ $json.body.data.task.url }}</code>.

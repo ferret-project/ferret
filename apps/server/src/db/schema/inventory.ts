@@ -919,6 +919,9 @@ export const webhook = sqliteTable(
     /** After a rotation, the old secret signs too until `previousSecretUntil`, so receivers can switch over. */
     previousSecretSealed: text("previous_secret_sealed"),
     previousSecretUntil: integer("previous_secret_until", { mode: "timestamp_ms" }),
+    /** A header of the receiver's own (n8n's Header Auth): its name, and its value sealed like the address. */
+    headerName: text("header_name"),
+    headerValueSealed: text("header_value_sealed"),
     /** May post to the server's own network: set by whoever runs this Ferret (the server admin) — others can't. */
     allowLocal: integer("allow_local", { mode: "boolean" }).notNull().default(false),
     pausedAt: integer("paused_at", { mode: "timestamp_ms" }),

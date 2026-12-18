@@ -144,6 +144,30 @@ describe("webhooks", () => {
     expect((await json<{ data: { previousSecretUntil: string | null }[] }>(ann.as("/api/v1/webhooks"))).data[0]!.previousSecretUntil).toEqual(expect.any(String));
   });
 
+  it("sends a header of the receiver's own, kept sealed and never shown, and stops when it's removed", async () => {
+    const sender = new FakeSender();
+    const { user, jobs } = await setup({ webhooks: sender });
+    const ann = await user("ann");
+    // Ferret's own headers can't be replaced, and a value can't break a line.
+    expect((await send(ann, "POST", "/api/v1/webhooks", { ...hook, header: { name: "Ferret-Signature", value: "x" } })).status).toBe(422);
+    expect((await send(ann, "POST", "/api/v1/webhooks", { ...hook, header: { name: "Content-Type", value: "x" } })).status).toBe(422);
+    expect((await send(ann, "POST", "/api/v1/webhooks", { ...hook, header: { name: "X-Auth", value: "a\r\nHost: evil" } })).status).toBe(422);
+
+    const w = await json<{ id: string; headerName: string | null }>(send(ann, "POST", "/api/v1/webhooks", { ...hook, events: ["item.created"], header: { name: "Authorization", value: "Bearer s3cret-token" } }));
+    expect(w.headerName).toBe("Authorization");
+    expect(JSON.stringify(await json(ann.as("/api/v1/webhooks")))).not.toContain("s3cret");
+    await ann.addItem({ name: "Lamp" });
+    await jobs.drain();
+    expect(sender.posts.at(-1)!.headers).toMatchObject({ Authorization: "Bearer s3cret-token", "Ferret-Event": "item.created" });
+
+    // A change that doesn't mention it keeps it; null stops it.
+    expect(await json(send(ann, "PATCH", `/api/v1/webhooks/${w.id}`, { name: "n8n (home)" }))).toMatchObject({ headerName: "Authorization" });
+    expect(await json(send(ann, "PATCH", `/api/v1/webhooks/${w.id}`, { header: null }))).toMatchObject({ headerName: null });
+    await ann.addItem({ name: "Rug" });
+    await jobs.drain();
+    expect(sender.posts.at(-1)!.headers.Authorization).toBeUndefined();
+  });
+
   it("sends what needs attention once, when it first does", async () => {
     const sender = new FakeSender();
     const { user, jobs } = await setup({ webhooks: sender });

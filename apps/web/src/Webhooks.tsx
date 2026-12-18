@@ -208,11 +208,20 @@ function WebhookForm({
   const [name, setName] = useState(hook?.name ?? "");
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<WebhookEvent[]>(hook?.events ?? ["item.created", "item.updated", "item.gone"]);
+  const [headerName, setHeaderName] = useState(hook?.headerName ?? "");
+  const [headerValue, setHeaderValue] = useState("");
+  // A new value sends the header; an emptied name stops it; otherwise it's left as it is.
+  const header =
+    headerName.trim() && headerValue.trim()
+      ? { header: { name: headerName.trim(), value: headerValue.trim() } }
+      : hook?.headerName && !headerName.trim()
+        ? { header: null }
+        : {};
   const save = useMutation({
     mutationFn: () =>
       hook
-        ? api.updateWebhook(hook.id, { name: name.trim(), events, ...(url.trim() ? { url: url.trim() } : {}) })
-        : api.addWebhook({ name: name.trim(), url: url.trim(), events }),
+        ? api.updateWebhook(hook.id, { name: name.trim(), events, ...(url.trim() ? { url: url.trim() } : {}), ...header })
+        : api.addWebhook({ name: name.trim(), url: url.trim(), events, ...header }),
     onSuccess: onSaved,
   });
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -254,6 +263,54 @@ function WebhookForm({
           </p>
         </div>
         <EventPicker value={events} onChange={setEvents} />
+        <details className="rounded-box bg-base-200/60 px-3 py-2" open={Boolean(hook?.headerName)}>
+          <summary className="tap cursor-pointer text-sm font-medium">
+            <Trans>A header of its own (optional)</Trans>
+          </summary>
+          <p className="mt-2 text-xs text-base-content/70">
+            <Trans>For a receiver that wants a fixed header besides the signature, like n8n's Header Auth or a bearer token. Its value is kept encrypted and isn't shown again.</Trans>
+          </p>
+          <div className="mt-3 flex flex-col gap-3">
+            <div>
+              <label className="label-text" htmlFor="webhook-header-name">
+                <Trans>Header name</Trans>
+              </label>
+              <input
+                id="webhook-header-name"
+                className="input font-mono text-sm"
+                // not translated
+                placeholder="Authorization"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={64}
+                value={headerName}
+                onChange={(e) => setHeaderName(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label-text" htmlFor="webhook-header-value">
+                <Trans>Value</Trans>
+              </label>
+              <input
+                id="webhook-header-value"
+                type="password"
+                className="input font-mono text-sm"
+                placeholder={hook?.headerName ? t`Leave blank to keep it` : ""}
+                autoComplete="off"
+                maxLength={1000}
+                required={Boolean(headerName.trim()) && !(hook?.headerName && hook.headerName === headerName.trim())}
+                value={headerValue}
+                onChange={(e) => setHeaderValue(e.target.value)}
+              />
+              {hook?.headerName && (
+                <p className="mt-1 text-xs text-base-content/70">
+                  <Trans>Empty the name to stop sending it.</Trans>
+                </p>
+              )}
+            </div>
+          </div>
+        </details>
         {save.isError && <div className="alert alert-soft alert-error">{save.error.message}</div>}
         <DialogActions>
           <button type="button" className="btn btn-secondary btn-soft" onClick={onClose}>

@@ -285,6 +285,9 @@ docker compose exec ferret node dist/cli.js certificates remove "Home CA"
 docker compose exec ferret node dist/cli.js service-keys list        # outside services' keys (last four only)
 docker compose exec -it ferret node dist/cli.js service-keys set tmdb  # asks for the key, checks it, saves it
 docker compose exec -T ferret node dist/cli.js service-keys set tmdb < tmdb.key
+docker compose exec ferret node dist/cli.js webhooks list            # every household's webhooks
+docker compose exec ferret node dist/cli.js webhooks add Home "Home Assistant" http://ha.example.lan:8123/api/webhook/… stock.low,stock.restocked
+docker compose exec ferret node dist/cli.js webhooks test <id>       # and webhooks remove <id>
 docker compose exec ferret node dist/cli.js key fingerprint          # which FILES_KEY is in use
 docker compose run --rm ferret node dist/cli.js backup list          # and backup check / restore
 ```
@@ -296,3 +299,9 @@ docker compose run --rm ferret node dist/cli.js backup list          # and backu
 `eia`, `pcgs`, `psa`, `ifixit` — checked
 with the service first, as in Settings. A key is typed at the hidden prompt or piped in, never given as an argument,
 so it stays out of your shell's history. A running Ferret uses it straight away.
+
+`webhooks` does what **Claude & API → Webhooks** does, for any household (by its name or id), acting as the server
+admin, so the address may be on the server's own network. Events are comma-separated, or `all`. `add` prints the
+signing secret only with `--show-secret` (else **Show secret** in Settings), so it stays out of logs; `--header <name>` adds [a header of the receiver's own](../guide/webhooks#a-header-of-its-own), its
+value typed at a hidden prompt or piped in (`docker compose exec -T … --header Authorization < value`). It's handy for
+setting webhooks up from a script, or letting Claude Code do it on the server.

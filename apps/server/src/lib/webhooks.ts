@@ -14,7 +14,7 @@
  * - Where it may post: the public internet — or, set up by whoever runs this Ferret (the server admin), the server's
  *   own network too (`allowLocal`). The WebhookSender port enforces it when connecting.
  */
-import { WEBHOOK_EVENTS, type WebhookDelivery, type WebhookEvent, type WebhookInput, type WebhookPatch, type WebhookSummary } from "@ferret/shared";
+import { WEBHOOK_EVENTS, type WebhookDelivery, type WebhookEvent, type WebhookHeader, type WebhookInput, type WebhookPatch, type WebhookSummary } from "@ferret/shared";
 import { and, desc, eq, isNotNull, isNull, lt } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { item, member, organization, webhook, webhookDelivery, webhookSent } from "../db/schema";
@@ -51,6 +51,7 @@ type Manager = Caller & { files: FileStore };
 
 const urlLabel = (id: string) => `webhook:${id}:url`;
 const secretLabel = (id: string) => `webhook:${id}:secret`;
+const headerLabel = (id: string) => `webhook:${id}:header`;
 
 function summary(row: Row): WebhookSummary {
   return {
@@ -66,6 +67,7 @@ function summary(row: Row): WebhookSummary {
     lastError: row.lastError,
     previousSecretUntil: row.previousSecretUntil && row.previousSecretUntil > new Date() ? row.previousSecretUntil.toISOString() : null,
     local: row.allowLocal,
+    headerName: row.headerName,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -111,11 +113,19 @@ export async function createWebhook(v: Manager, input: WebhookInput) {
       host: new URL(input.url).host,
       events: [...new Set(input.events)],
       secretSealed: await v.files.seal(v.householdId, secretLabel(id), secret),
+      ...(await headerColumns(v, id, input.header)),
       allowLocal,
       createdBy: v.userId,
     })
     .returning();
   return { ...summary(row!), secret };
+}
+
+/** The header columns for a webhook's own header: given → sealed, null → none, undefined → left as they are. */
+async function headerColumns(v: Manager, id: string, header: WebhookHeader | null | undefined) {
+  if (header === undefined) return {};
+  if (header === null) return { headerName: null, headerValueSealed: null };
+  return { headerName: header.name, headerValueSealed: await v.files.seal(v.householdId, headerLabel(id), header.value) };
 }
 
 export async function updateWebhook(v: Manager, id: string, input: WebhookPatch) {
@@ -129,6 +139,7 @@ export async function updateWebhook(v: Manager, id: string, input: WebhookPatch)
     // A new address is judged by whoever gave it.
     set.allowLocal = await localAllowed(v, input.url);
   }
+  Object.assign(set, await headerColumns(v, id, input.header));
   if (input.paused === true) set.pausedAt = current.pausedAt ?? new Date();
   // Turning it on again: also after Ferret switched it off for failing.
   if (input.paused === false) Object.assign(set, { pausedAt: null, disabledAt: null, failures: 0 });
@@ -244,10 +255,11 @@ async function attempt(deps: SendDeps, w: Row, d: typeof webhookDelivery.$inferS
       secrets.push(await deps.files.open(w.householdId, secretLabel(w.id), w.previousSecretSealed));
     }
     const body = withServer(d.body, deps.appUrl);
+    const own = w.headerName && w.headerValueSealed ? { [w.headerName]: await deps.files.open(w.householdId, headerLabel(w.id), w.headerValueSealed) } : {};
     const res = await deps.webhooks!.post(
       url,
       body,
-      { "Ferret-Event": d.event, "Ferret-Event-Id": d.eventId, "Ferret-Delivery": d.id, "Ferret-Signature": await signature(body, secrets) },
+      { ...own, "Ferret-Event": d.event, "Ferret-Event-Id": d.eventId, "Ferret-Delivery": d.id, "Ferret-Signature": await signature(body, secrets) },
       { allowLocal: w.allowLocal },
     );
     status = res.status;

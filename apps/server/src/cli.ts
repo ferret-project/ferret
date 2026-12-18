@@ -16,6 +16,11 @@
  *   docker compose exec -it ferret node dist/cli.js service-keys set tmdb       asks for the key, checks it, saves it
  *   docker compose exec -T ferret node dist/cli.js service-keys set tmdb < tmdb.key
  *   docker compose exec ferret node dist/cli.js service-keys remove tmdb
+ *   docker compose exec ferret node dist/cli.js webhooks list                      households' webhooks
+ *   docker compose exec ferret node dist/cli.js webhooks add Home "Home Assistant" https://ha.example.lan/api/webhook/… stock.low,stock.restocked
+ *   docker compose exec -T ferret node dist/cli.js webhooks add Home n8n https://… all --header Authorization < header-value
+ *   docker compose exec ferret node dist/cli.js webhooks test <id>
+ *   docker compose exec ferret node dist/cli.js webhooks remove <id>
  * Reads .env (DATA_DIR, BACKUP_DIR, and the secrets — else the ones Ferret made, in DATA_DIR/secrets.json).
  * In dev: pnpm --filter @ferret/server cli admin
  */
@@ -52,13 +57,24 @@ import { GOOGLE_BOOKS_KEY, setGoogleBooksKey } from "./lib/products";
 import { IFIXIT_KEY, setRepairGuideKey } from "./lib/repair-guides";
 import { IfixitGuides } from "./adapters/local/ifixit";
 import { savedKeyHints } from "./lib/server-keys";
-import type { Db } from "./ports";
+import type { Db, Deps } from "./ports";
+import { FsBlobs } from "./adapters/local/blobs";
+import { NodeWebhookSender } from "./adapters/local/webhooks";
+import { FileStore } from "./lib/files";
+import { createWebhook, listWebhooks, removeWebhook, testWebhook } from "./lib/webhooks";
+import type { Caller } from "./lib/inventory";
+import { organization } from "./db/schema/auth";
+import { webhook as webhookTable } from "./db/schema/inventory";
+import { WEBHOOK_EVENTS, webhookHeader, webhookInput, type WebhookEvent } from "@ferret/shared";
+import { eq } from "drizzle-orm";
 import { SECRETS_FILE, currentSecrets, readStoredSecrets, replaceAuthSecret, writeStoredSecrets } from "./adapters/local/secrets";
 
 const USAGE = `Usage: cli.js admin [email] | backup list | backup check [snapshot] | backup restore <data folder> [snapshot]
        | key fingerprint | key export <folder or file> | key recover <key file> [data folder] | secrets new AUTH_SECRET
        | certificates list | certificates trust <pem file, or - for stdin> [name] | certificates remove <id or name>
-       | service-keys list | service-keys set <service> | service-keys remove <service>`;
+       | service-keys list | service-keys set <service> | service-keys remove <service>
+       | webhooks list | webhooks add <household> <name> <url> <events, comma-separated, or all> [--header <name>] [--show-secret]
+       | webhooks test <id> | webhooks remove <id>`;
 const [command, ...args] = process.argv.slice(2);
 const dataDir = () => path.resolve(process.env.DATA_DIR?.trim() || "./data");
 const env = (name: string) => {
@@ -348,8 +364,81 @@ async function serviceKeys(sub: string | undefined, rest: string[]) {
   }
 }
 
+/**
+ * Households' webhooks, for whoever runs this Ferret (and so for scripts and Claude Code on the server): what Settings →
+ * Claude & API does, acting as the server admin — so an address on the server's own network is allowed.
+ */
+async function webhooks(sub: string | undefined, rest: string[]) {
+  const dbFile = path.join(dataDir(), "ferret.db");
+  if (!existsSync(dbFile)) throw new Error(`No Ferret database in ${dataDir()}.`);
+  const { db, client } = createLocalDb(`file:${dbFile}`);
+  try {
+    const owner = await serverAdmin(db);
+    if (!owner) throw new Error("No accounts yet.");
+    const files = new FileStore(db, new FsBlobs(path.join(dataDir(), "files")), filesKeyInUse());
+    const sender = new NodeWebhookSender();
+    const as = (householdId: string) =>
+      ({ db, householdId, userId: owner.id, files, via: "api", timeZone: "UTC", currency: "USD", deps: { db, webhooks: sender } as unknown as Deps }) as Caller & { files: FileStore };
+    const households = await db.select({ id: organization.id, name: organization.name }).from(organization);
+    const findHook = async (id: string | undefined) => {
+      if (!id) throw new Error(USAGE);
+      const [row] = await db.select({ id: webhookTable.id, householdId: webhookTable.householdId }).from(webhookTable).where(eq(webhookTable.id, id));
+      if (!row) throw new Error(`No webhook ${id} (webhooks list shows them).`);
+      return row;
+    };
+    if (sub === "list") {
+      for (const h of households) {
+        const hooks = await listWebhooks(as(h.id));
+        console.log(`${h.name}  (${h.id})${hooks.length ? "" : "  no webhooks"}`);
+        for (const w of hooks) {
+          const state = w.paused ? "paused" : w.disabledAt ? "switched off" : w.lastStatus ? `last answer ${w.lastStatus}` : w.lastError ?? "nothing sent yet";
+          console.log(`  ${w.id}  ${w.name}  → ${w.host}${w.headerName ? `  + ${w.headerName}` : ""}  [${state}]\n    ${w.events.join(", ")}`);
+        }
+      }
+    } else if (sub === "add") {
+      const showSecret = rest.includes("--show-secret");
+      rest = rest.filter((r) => r !== "--show-secret");
+      const at = rest.indexOf("--header");
+      const headerName = at >= 0 ? rest[at + 1] : undefined;
+      const [householdArg, name, url, eventsArg] = at >= 0 ? [...rest.slice(0, at), ...rest.slice(at + 2)] : rest;
+      if (!householdArg || !name || !url || !eventsArg) throw new Error(USAGE);
+      const household = households.find((h) => h.id === householdArg || h.name.toLowerCase() === householdArg.toLowerCase());
+      if (!household) throw new Error(`No household "${householdArg}". One of: ${households.map((h) => h.name).join(", ")}`);
+      const events = eventsArg === "all" ? [...WEBHOOK_EVENTS] : (eventsArg.split(",").map((e) => e.trim()) as WebhookEvent[]);
+      let header;
+      if (headerName !== undefined) {
+        const value = process.stdin.isTTY ? (await askHidden(`${headerName} header's value: `)).trim() : (await readStdin()).trim();
+        const parsed = webhookHeader.safeParse({ name: headerName, value });
+        if (!parsed.success) throw new Error(parsed.error.issues.map((i) => i.message).join("; "));
+        header = parsed.data;
+      }
+      const input = webhookInput.safeParse({ name, url, events, header });
+      if (!input.success) throw new Error(input.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; "));
+      const made = await createWebhook(as(household.id), input.data);
+      console.log(`Added ${made.name} (${made.id}) for ${household.name}, posting to ${made.host}${made.headerName ? ` with its ${made.headerName} header` : ""}.`);
+      // Kept off the screen unless asked: a terminal's scrollback and session logs keep what's printed.
+      if (showSecret) console.log(`Signing secret: ${made.secret}`);
+      else console.log("Its signing secret: Settings → Claude & API → Webhooks → Show secret (or add --show-secret).");
+    } else if (sub === "test") {
+      const row = await findHook(rest[0]);
+      const r = await testWebhook(as(row.householdId), row.id, process.env.PUBLIC_URL?.trim() || "http://localhost:8787");
+      console.log(r.delivered ? `Delivered (it answered ${r.status}).` : `Not delivered: ${r.error}`);
+      if (!r.delivered) process.exitCode = 1;
+    } else if (sub === "remove") {
+      const row = await findHook(rest[0]);
+      await removeWebhook(as(row.householdId), row.id);
+      console.log(`Removed webhook ${row.id}.`);
+    } else {
+      throw new Error(USAGE);
+    }
+  } finally {
+    client.close();
+  }
+}
+
 try {
-  if (command === "certificates") await certificates(args[0], args.slice(1));
+  if (command === "webhooks") await webhooks(args[0], args.slice(1));
+  else if (command === "certificates") await certificates(args[0], args.slice(1));
   else if (command === "service-keys") await serviceKeys(args[0], args.slice(1));
   else if (command === "admin") await admin(args[0]);
   else if (command === "key") await key(args[0], args.slice(1));
