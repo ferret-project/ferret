@@ -36,7 +36,7 @@ function describe(s) {
   const limits = [
     s.format,
     s.maxLength !== undefined && `≤ ${s.maxLength} chars`,
-    s.minimum !== undefined && `≥ ${s.minimum}`,
+    s.minimum !== undefined && s.minimum > Number.MIN_SAFE_INTEGER && `≥ ${s.minimum}`,
     s.maximum !== undefined && s.maximum < Number.MAX_SAFE_INTEGER && `≤ ${s.maximum}`,
   ]
     .filter(Boolean)
@@ -68,7 +68,7 @@ const SAMPLE = {
 
 function sample(name, s, depth = 0) {
   if (!s) return null;
-  if (name in SAMPLE && (s.type === "string" || !s.type || s.anyOf)) return SAMPLE[name];
+  if (name in SAMPLE && (s.type === "string" || !s.type || s.anyOf || (Array.isArray(s.type) && s.type.includes("string")))) return SAMPLE[name];
   if (s.default !== undefined) return s.default;
   if (s.enum) return s.enum[0];
   if (s.anyOf) return sample(name, s.anyOf.find((a) => a.type !== "null"), depth);
@@ -238,6 +238,71 @@ for (const area of areas) {
   writeFileSync(path.join(outDir, `${area.slug}.md`), page);
 }
 
+// ── Webhook events (the document's `webhooks`) ─────────────────────────────
+
+/** An object's fields, nested ones as `a.b` (a thing's fields are listed once, under the first event that has one). */
+function flatten(schema, prefix = "", rows = []) {
+  const obj = schema?.anyOf ? schema.anyOf.find((a) => a.type === "object") : schema;
+  for (const [name, s] of Object.entries(obj?.properties ?? {})) {
+    const inner = s.anyOf ? s.anyOf.find((a) => a.type === "object" || a.type === "array") : s;
+    const isObject = inner?.type === "object" && inner.properties;
+    // Every field is always sent (null when empty), so only the ones that sometimes aren't are marked.
+    const always = obj.required?.includes(name) ?? false;
+    const about = [!always && "Not always there.", s.description].filter(Boolean).join(" ");
+    rows.push({ name: prefix + name, type: isObject ? (s.anyOf ? "object (or null)" : "object") : describe(s), required: false, about });
+    if (isObject) flatten(inner, `${prefix}${name}.`, rows);
+    if (inner?.type === "array" && inner.items?.properties) flatten(inner.items, `${prefix}${name}[].`, rows);
+  }
+  return rows;
+}
+
+/** Believable values in an event's example: links on your Ferret, a place's path, short ids. */
+function eventSample(x, key = "") {
+  if (Array.isArray(x)) return x.map((v) => eventSample(v, key));
+  if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, eventSample(v, k)]));
+  if (key === "url") return "https://ferret.example.com/#/items/43bec8cd-…";
+  if (key === "path") return "Home › Garage › Shelf";
+  if (key === "currency") return "USD";
+  if (key === "disposition") return null;
+  if (/^id$|Id$/.test(key) && x === "…") return "43bec8cd-…";
+  return x;
+}
+
+const events = Object.entries(doc.webhooks ?? {}).map(([type, { post }]) => ({ type, op: post }));
+if (events.length) {
+  const page = [
+    "---",
+    "title: Webhook events · API",
+    "---",
+    "",
+    "# Webhook events",
+    "",
+    `What Ferret POSTs to a [webhook](../guide/webhooks)'s address: ${events.length} events, each a JSON body with the same envelope — \`id\`, \`type\`, \`version\`, \`createdAt\`, \`household\` — and its own \`data\`. Check the \`Ferret-Signature\` header first ([how](../guide/webhooks#checking-the-signature)); answer with any 2xx. {.api-lead}`,
+    "",
+    "**Headers**",
+    "",
+    ...events[0].op.parameters.map((h) => `- \`${h.name}\` — ${text(h.description)}`),
+    "",
+    ...events.flatMap(({ type, op }) => {
+      const schema = op.requestBody.content["application/json"].schema;
+      const data = schema.properties.data;
+      const example = { id: "6a1c0f9e-2b4e-4d7a-9a51-8f3c2d1e0b77", type, version: 1, createdAt: "2026-11-15T14:02:11.311Z", household: { id: "usQNAEYn…", name: "Our house" }, data: eventSample(sample("data", data)) };
+      return [
+        `## ${type} {#${op.operationId}}`,
+        "",
+        text(op.description.split("\n\n")[0]),
+        "",
+        ...fields("data", flatten(data)),
+        "```json",
+        JSON.stringify(example, null, 2),
+        "```",
+        "",
+      ];
+    }),
+  ].join("\n");
+  writeFileSync(path.join(outDir, "webhook-events.md"), page);
+}
+
 const start = examples("/items", "get", { security: [{ apiKey: [] }], parameters: [{ name: "q", in: "query", schema: {} }], responses: { 200: {} } });
 const firstItem = examples("/items", "post", doc.paths["/items"].post, { name: "Cordless drill", brand: "DEWALT", model: "DCD791D2", valueCents: 14_900, tags: ["insured"] });
 const index = `---
@@ -331,6 +396,11 @@ or generate a client from it. <a href="/api/v1/openapi.json" download="ferret-op
 ## Endpoints
 
 ${areas.map((a) => `- [${a.name}](./${a.slug}) — ${a.endpoints.length}`).join("\n")}
+
+## Webhook events
+
+What Ferret sends to a [webhook](../guide/webhooks) when something happens, field by field: [Webhook events](./webhook-events).
+They're in the OpenAPI document too, under \`webhooks\`.
 `;
 writeFileSync(path.join(outDir, "index.md"), index);
 
@@ -349,6 +419,7 @@ writeFileSync(
       ],
     },
     { text: "Endpoints", items: areas.map((a) => ({ text: a.name, link: `/api/${a.slug}` })) },
+    ...(events.length ? [{ text: "Webhooks", items: [{ text: "Webhook events", link: "/api/webhook-events" }] }] : []),
   ]),
 );
 console.log(`api pages: ${areas.length} areas, ${areas.reduce((n, a) => n + a.endpoints.length, 0)} endpoints`);

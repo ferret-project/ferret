@@ -5,10 +5,10 @@
 import type { AlertSetting, HouseholdSettings, ItemListing, Kit, LoanSummary, TagSummary } from "@ferret/shared";
 import { addDays, today } from "@ferret/shared";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { member, pushSubscription } from "../src/db/schema";
 import { WebhookError, type WebhookSender } from "../src/ports";
-import { FakePush, setup } from "./helpers";
+import { FakePush, checkPayload, payloadProblems, setup } from "./helpers";
 
 type Setup = Awaited<ReturnType<typeof setup>>;
 type User = Awaited<ReturnType<Setup["user"]>>;
@@ -20,6 +20,7 @@ const history = async (u: User, id: string) => (await json<{ data: { summary: st
 class FakeSender implements WebhookSender {
   posts: { type: string; data: Record<string, any> }[] = [];
   async post(_url: string, raw: string) {
+    checkPayload(raw);
     const body = JSON.parse(raw) as { type: string; data: Record<string, any> };
     if (!body.type) throw new WebhookError("no type");
     this.posts.push(body);
@@ -47,6 +48,9 @@ async function bobJoins(s: Setup, ann: User, role = "member") {
   const inAnns = (url: string, init: RequestInit = {}) => bob.as(url, { ...init, headers: { "X-Household-Id": ann.householdId, ...(init.headers ?? {}) } });
   return { ...bob, as: inAnns, id: bobId };
 }
+
+// Every delivery matches what the API document says (lib/webhook-payloads.ts).
+afterEach(() => expect(payloadProblems.splice(0)).toEqual([]));
 
 describe("events for other apps", () => {
   it("sends moved, restocked, done, lent and back — with where it was, and never notes", async () => {

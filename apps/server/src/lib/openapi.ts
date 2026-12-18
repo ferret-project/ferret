@@ -99,6 +99,7 @@ import {
 import { z } from "zod";
 import { BROWSER_EVENTS } from "./analytics";
 import { DEMO_PARTS } from "./demo-switches";
+import { webhooksSection } from "./webhook-payloads";
 
 type Method = "get" | "post" | "put" | "patch" | "delete";
 /** How a request proves who it is: an API key or session (the default), a signed-in session only, or nothing. */
@@ -923,7 +924,11 @@ export function openApiDocument(publicUrl: string) {
         session: { type: "apiKey", in: "cookie", name: "better-auth.session_token", description: "The app's sign-in" },
       },
     },
-    tags: [...new Set(OPERATIONS.map((o) => o.tag))].map((name) => ({ name })),
+    tags: [
+      ...[...new Set(OPERATIONS.map((o) => o.tag))].map((name) => ({ name })),
+      { name: "Webhook events", description: "What Ferret POSTs to a webhook's address (Webhooks above): one entry per event." },
+    ],
     paths,
+    webhooks: webhooksSection(jsonSchema),
   };
 }

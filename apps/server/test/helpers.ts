@@ -41,6 +41,7 @@ import { TYPICAL_UPKEEP_JOB, typicalUpkeepJob } from "../src/lib/typical-upkeep"
 import type { Ai, Analytics, AnalyticsCount, Db, Deps, Documents, Downloader, WebhookSender, Entitlements, HomeAssistant, HumanCheck, Recalls, MapImages, Notifier, ProductInfo, ProductLookup, Push, PushTarget, Reranker, VectorPoint, Vectors, VehicleData, RepairGuides,
   Videos, Paperless } from "../src/ports";
 import { testDb } from "./db";
+import { checkWebhookBody } from "../src/lib/webhook-payloads";
 
 export const config = loadConfig({
   NODE_ENV: "test",
@@ -511,3 +512,17 @@ export class ReplayReadingServers implements ReadingServers {
 }
 
 export const recorded = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/reading-servers/${name}.json`, import.meta.url), "utf8")) as Recorded[];
+
+/**
+ * Webhook bodies that don't match lib/webhook-payloads.ts (what the OpenAPI document promises). Fake senders call
+ * `checkPayload`; tests check it's empty afterwards — a throw in a sender would only look like a failed delivery.
+ */
+export const payloadProblems: string[] = [];
+export function checkPayload(raw: string) {
+  const body = JSON.parse(raw) as { type: string };
+  try {
+    checkWebhookBody(body);
+  } catch (err) {
+    payloadProblems.push(err instanceof Error ? err.message : String(err));
+  }
+}

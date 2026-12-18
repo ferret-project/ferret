@@ -1,10 +1,11 @@
 /** Webhooks: a household's events POSTed elsewhere, signed, retried, logged — and switched off when they keep failing. */
 import { createHmac } from "node:crypto";
 import { addDays } from "@ferret/shared/utils";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { WEBHOOK_EVENTS } from "@ferret/shared";
 import { WEBHOOK_STATES_JOB } from "../src/lib/webhooks";
 import { WebhookError, type WebhookSender } from "../src/ports";
-import { config, setup } from "./helpers";
+import { config, checkPayload, payloadProblems, setup } from "./helpers";
 
 type User = Awaited<ReturnType<Awaited<ReturnType<typeof setup>>["user"]>>;
 const json = async <T>(res: Response | Promise<Response>) => (await (await res).json()) as T;
@@ -23,6 +24,7 @@ class FakeSender implements WebhookSender {
   status = 200;
   refuse: string | null = null;
   async post(url: string, raw: string, headers: Record<string, string>, opts: { allowLocal: boolean }) {
+    checkPayload(raw);
     this.posts.push({ url, raw, body: JSON.parse(raw), headers, allowLocal: opts.allowLocal });
     if (this.refuse) throw new WebhookError(this.refuse);
     return { status: this.status };
@@ -41,6 +43,9 @@ function verify(raw: string, header: string, secret: string) {
 }
 
 const hook = { name: "n8n", url: "https://hooks.example.com/ferret/abc123", events: ["item.created", "item.updated", "item.gone", "item.deleted", "stock.low"] };
+
+// Every delivery matches what the API document says (lib/webhook-payloads.ts).
+afterEach(() => expect(payloadProblems.splice(0)).toEqual([]));
 
 describe("webhooks", () => {
   it("posts item changes as they happen, signed, with links into the app and never notes", async () => {
@@ -166,6 +171,42 @@ describe("webhooks", () => {
     await ann.addItem({ name: "Rug" });
     await jobs.drain();
     expect(sender.posts.at(-1)!.headers.Authorization).toBeUndefined();
+  });
+
+  it("sends bodies that match the API document, for the events the other tests don't reach", async () => {
+    // Every delivery in this file is checked (afterEach); this makes the rest happen.
+    const sender = new FakeSender();
+    const { user, jobs } = await setup({ webhooks: sender });
+    const ann = await user("ann");
+    await send(ann, "POST", "/api/v1/webhooks", { ...hook, events: [...WEBHOOK_EVENTS] });
+    const on = new Date().toISOString().slice(0, 10);
+
+    await send(ann, "POST", "/api/v1/import", { source: "csv", name: "things.csv", rows: [{ name: "Imported lamp" }] });
+    const tent = await ann.addItem({ name: "Tent", tags: ["Camping"] });
+    const camping = (await json<{ data: { id: string; name: string }[] }>(ann.as("/api/v1/tags"))).data.find((t) => t.name === "Camping")!;
+    await send(ann, "PATCH", `/api/v1/tags/${camping.id}`, { kit: true });
+    await send(ann, "POST", `/api/v1/kits/${camping.id}/pack`, { itemIds: [tent.id] });
+    await send(ann, "POST", `/api/v1/kits/${camping.id}/unpack`, { itemIds: [tent.id] });
+    const dune = await ann.addItem({ name: "Dune", barcode: "9780441172719" });
+    await send(ann, "PUT", `/api/v1/items/${dune.id}/reading`, { status: "finished", on });
+    const ladder = await ann.addItem({ name: "Ladder" });
+    await send(ann, "POST", `/api/v1/items/${ladder.id}/loans`, { direction: "lent", person: "Pat", since: addDays(on, -20), dueOn: addDays(on, -2) });
+    const house = await ann.addItem({ name: "Gutters" });
+    expect((await send(ann, "POST", "/api/v1/maintenance", { title: "Clean the gutters", itemId: house.id, dueOn: addDays(on, -3) })).status).toBe(201);
+    await ann.addItem({ name: "Blender", purchaseDate: addDays(on, -10), returnBy: addDays(on, 3) });
+    await jobs.drain();
+    await jobs.enqueue(WEBHOOK_STATES_JOB, {});
+    await jobs.drain();
+
+    const types = new Set(sender.posts.map((p) => p.body.type));
+    for (const t of ["items.imported", "kit.packed", "kit.unpacked", "book.finished", "loan.started", "loan.due", "task.overdue", "return.closing"]) expect(types).toContain(t);
+  });
+
+  it("describes every event in the OpenAPI document's webhooks", async () => {
+    const { app } = await setup();
+    const doc = (await (await app.request("/api/v1/openapi.json")).json()) as { webhooks: Record<string, { post: { requestBody: { content: { "application/json": { schema: { properties: Record<string, unknown> } } } } } }> };
+    expect(Object.keys(doc.webhooks).sort()).toEqual([...WEBHOOK_EVENTS, "ping"].sort());
+    expect(Object.keys(doc.webhooks["stock.low"]!.post.requestBody.content["application/json"].schema.properties)).toEqual(["id", "type", "version", "createdAt", "household", "data"]);
   });
 
   it("sends what needs attention once, when it first does", async () => {
