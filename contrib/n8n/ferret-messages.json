@@ -1,0 +1,538 @@
+{
+  "name": "Ferret → messages",
+  "nodes": [
+    {
+      "id": "note-setup",
+      "name": "How to set it up",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -360
+      ],
+      "parameters": {
+        "content": "## Ferret → messages\n\nFerret's webhook events become a **title**, **message** and **url**, ready for your chat app.\n\n**Set it up**\n1. **From Ferret**: pick or create a *Header Auth* credential, e.g. name `X-Ferret-Token`, a long random value.\n2. **Sign it again**: create a *Crypto* credential with the webhook's **signing secret** as *Hmac Secret* (Ferret shows it when you add the webhook, and under **Show secret**).\n3. Replace **Send it** with your app's node (Telegram, Discord, Slack, ntfy, Pushover…) using `{{ $json.title }}`, `{{ $json.message }}` and `{{ $json.url }}`.\n4. Activate, and copy the Webhook node's **Production URL**.\n\n**In Ferret**: Household & settings → Claude & API → Webhooks → **Add**: that address, the events you want (`stock.low`, `task.overdue`, `task.due`, `warranty.ending`, `support.ending`, `return.closing`, `recall.found`, `loan.due`), and under *A header of its own* the same header name and value. **Send a test**: you get \"Ferret is connected\".\n\nHelp: https://github.com/ferret-project/ferret/blob/main/apps/docs/guide/automating.md",
+        "height": 520,
+        "width": 640,
+        "color": 4
+      }
+    },
+    {
+      "id": "note-check",
+      "name": "About the check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        460
+      ],
+      "parameters": {
+        "content": "### Really from Ferret?\nSigns the time and body again with your secret and compares with the **Ferret-Signature** header (either signature, so it keeps working while you rotate the secret), and turns away anything more than 5 minutes old.",
+        "height": 200,
+        "width": 380
+      }
+    },
+    {
+      "id": "note-more",
+      "name": "More events",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -260
+      ],
+      "parameters": {
+        "content": "### More events\nAdd a rule to **Which event?** for any other event (`item.created`, `item.moved`, `stock.restocked`, `task.done`, `loan.started`…) and a node that writes its title and message. What each event carries: the help's *Webhooks* page.",
+        "height": 220,
+        "width": 400
+      }
+    },
+    {
+      "id": "from-ferret",
+      "name": "From Ferret",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ferret",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "sign",
+      "name": "Sign it again",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "binaryData": false,
+        "value": "={{ ($json.headers['ferret-signature'] || 't=0').split(',')[0].slice(2) }}.{{ JSON.stringify($json.body) }}",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "check",
+      "name": "Really from Ferret?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ ($json.headers['ferret-signature'] || '').split(',').includes('v1=' + $json.expected) && Math.abs(Date.now() / 1000 - Number(($json.headers['ferret-signature'] || 't=0').split(',')[0].slice(2))) < 300 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "not-ferret",
+      "name": "Not from Ferret: ignored",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        660,
+        700
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "which",
+      "name": "Which event?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        660,
+        280
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "r1",
+                    "leftValue": "={{ $json.body.type }}",
+                    "rightValue": "stock.low",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Running low"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "r2",
+                    "leftValue": "={{ $json.body.type }}",
+                    "rightValue": "^(task\\.(due|overdue)|warranty\\.ending|support\\.ending|return\\.closing|recall\\.found)$",
+                    "operator": {
+                      "type": "string",
+                      "operation": "regex"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Needs attention"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "r3",
+                    "leftValue": "={{ $json.body.type }}",
+                    "rightValue": "loan.due",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Due back"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "r4",
+                    "leftValue": "={{ $json.body.type }}",
+                    "rightValue": "ping",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Test"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Everything else"
+        }
+      }
+    },
+    {
+      "id": "low",
+      "name": "Running low",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        80
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "low-title",
+              "name": "title",
+              "type": "string",
+              "value": "={{ $json.body.data.out ? 'Out of' : 'Running low:' }} {{ $json.body.data.item.name }}"
+            },
+            {
+              "id": "low-message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.body.data.quantity }} left (keep at least {{ $json.body.data.minQuantity }}){{ $json.body.data.item.location ? ' · ' + $json.body.data.item.location.path : '' }}"
+            },
+            {
+              "id": "low-url",
+              "name": "url",
+              "type": "string",
+              "value": "={{ $json.body.data.item.url }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "attention",
+      "name": "Needs attention",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        240
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "attention-title",
+              "name": "title",
+              "type": "string",
+              "value": "={{ Object.values($json.body.data)[0].title }}"
+            },
+            {
+              "id": "attention-message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ Object.values($json.body.data)[0].detail || '' }}"
+            },
+            {
+              "id": "attention-url",
+              "name": "url",
+              "type": "string",
+              "value": "={{ Object.values($json.body.data)[0].url || '' }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "due",
+      "name": "Due back",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        400
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "due-title",
+              "name": "title",
+              "type": "string",
+              "value": "=Due back: {{ $json.body.data.loan.itemName }}"
+            },
+            {
+              "id": "due-message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.body.data.loan.direction === 'borrowed' ? 'Borrowed from ' + $json.body.data.loan.person + ', due ' : 'Lent to ' + $json.body.data.loan.person + ', was due ' }}{{ $json.body.data.loan.dueOn }}"
+            },
+            {
+              "id": "due-url",
+              "name": "url",
+              "type": "string",
+              "value": "={{ $json.body.data.loan.url }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "test",
+      "name": "Test",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        560
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "test-title",
+              "name": "title",
+              "type": "string",
+              "value": "=Ferret is connected"
+            },
+            {
+              "id": "test-message",
+              "name": "message",
+              "type": "string",
+              "value": "=Webhook “{{ $json.body.data.webhook.name }}” from {{ $json.body.household.name }} works."
+            },
+            {
+              "id": "test-url",
+              "name": "url",
+              "type": "string",
+              "value": "="
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "else",
+      "name": "Everything else: ignored",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        920,
+        720
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "send",
+      "name": "Send it (replace with your app)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "From Ferret": {
+      "main": [
+        [
+          {
+            "node": "Sign it again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign it again": {
+      "main": [
+        [
+          {
+            "node": "Really from Ferret?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Really from Ferret?": {
+      "main": [
+        [
+          {
+            "node": "Which event?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not from Ferret: ignored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which event?": {
+      "main": [
+        [
+          {
+            "node": "Running low",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Needs attention",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Due back",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Test",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Everything else: ignored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Running low": {
+      "main": [
+        [
+          {
+            "node": "Send it (replace with your app)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs attention": {
+      "main": [
+        [
+          {
+            "node": "Send it (replace with your app)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Due back": {
+      "main": [
+        [
+          {
+            "node": "Send it (replace with your app)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test": {
+      "main": [
+        [
+          {
+            "node": "Send it (replace with your app)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

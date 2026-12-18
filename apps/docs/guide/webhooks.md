@@ -168,7 +168,7 @@ maintenance nagging in a chat app), see [Automating Ferret](./automating).
 ## n8n
 
 ::: v-pre
-1. Add a **Webhook** node: HTTP Method **POST**, and under Options turn on **Raw Body** if you'll check the signature.
+1. Add a **Webhook** node: HTTP Method **POST**.
    Set **Authentication** to **Header Auth** with a credential (a name such as `X-Ferret-Token` and a long random
    value), and give Ferret the same name and value under [A header of its own](#a-header-of-its-own). n8n then turns
    away anything else before your workflow runs.
@@ -177,9 +177,11 @@ maintenance nagging in a chat app), see [Automating Ferret](./automating).
 3. Branch on `{{ $json.body.type }}`, e.g. with a **Switch** node: `stock.low` → add to your shopping list app,
    `task.overdue` → a message to your phone.
 
-To check the signature, add a **Crypto** node (Action: **Hmac**, Type **SHA256**, Encoding **hex**) that signs
-`{{ $json.headers["ferret-signature"].split(",")[0].slice(2) }}.{{ the raw body }}` with the secret. Then add an **If**
-node that compares the result with the header's `v1`.
+To check the signature, add a **Crypto** node (Action **Hmac**, Type **SHA256**, Encoding **hex**, and a Crypto
+credential holding the secret) that signs
+`{{ $json.headers["ferret-signature"].split(",")[0].slice(2) }}.{{ JSON.stringify($json.body) }}`. Then add an **If**
+node that checks the header's `v1` values include the result. The
+[ready-made workflow](./automating#what-needs-attention-in-a-chat-app-n8n) does this for you.
 :::
 
 ## Home Assistant

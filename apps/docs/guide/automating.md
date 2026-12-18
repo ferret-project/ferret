@@ -73,13 +73,21 @@ actions:
 The webhook's event: `recall.found`. (To be told on your phone without Home Assistant, use
 [Tell me right away](./reminders#tell-me-right-away).)
 
-### Overdue maintenance in a chat app (n8n)
+### What needs attention, in a chat app (n8n)
 
-1. A **Webhook** node (POST, **Header Auth**), its production address in a Ferret webhook with `task.overdue` and the
-   same header under [A header of its own](./webhooks#a-header-of-its-own).
-2. A **Switch** on <code v-pre>{{ $json.body.type }}</code> if the same webhook carries other events.
-3. Your chat app's node (**Telegram**, **Discord**, **Slack**), or an **HTTP Request** to ntfy, with
-   <code v-pre>{{ $json.body.data.task.title }} is overdue: {{ $json.body.data.task.url }}</code>.
+A ready-made n8n workflow checks each delivery's signature and turns what needs attention into a message: running
+low, maintenance due or overdue, warranties and security updates ending, return windows closing, recalls and things
+due back.
+
+1. In n8n: **Workflows → Create → ⋯ → Import from URL**, and paste
+   `https://raw.githubusercontent.com/ferret-project/ferret/main/contrib/n8n/ferret-messages.json`.
+2. Follow the note on its canvas: a **Header Auth** credential on **From Ferret**, a **Crypto** credential with the
+   webhook's signing secret on **Sign it again**, and your chat app's node (**Telegram**, **Discord**, **Slack**, or an
+   **HTTP Request** to ntfy) in place of **Send it**, using <code v-pre>{{ $json.title }}</code>,
+   <code v-pre>{{ $json.message }}</code> and <code v-pre>{{ $json.url }}</code>.
+3. Activate it, and in Ferret add a webhook to its production address with the events you want (`task.overdue`,
+   `stock.low`, `recall.found`…) and the same header under [A header of its own](./webhooks#a-header-of-its-own).
+4. **Send a test**: your chat app gets "Ferret is connected".
 
 Each overdue task is sent once. To nag every day until it's done, add a **Schedule Trigger** that calls
 `GET /api/v1/attention` with an [API key](./claude#the-api) and posts the maintenance it lists.
