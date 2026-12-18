@@ -370,6 +370,7 @@ export * from "./pairing";
 export * from "./import";
 export * from "./amazon";
 export * from "./marketplaces";
+export * from "./vaults";
 export * from "./money";
 export * from "./lifespans";
 

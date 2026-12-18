@@ -4,7 +4,7 @@
  * and edited in the item editor. http(s) only; the server checks it too.
  */
 import type { ItemLink, ItemListing } from "@ferret/shared";
-import { amazonCartUrl, amazonProductOf, marketplaceOf } from "@ferret/shared/utils";
+import { amazonCartUrl, amazonProductOf, marketplaceOf, vaultLinkOf } from "@ferret/shared/utils";
 import { t, ph } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 
@@ -46,9 +46,11 @@ export function manualSearchUrl(it: Pick<ItemListing, "brand" | "model" | "vehic
   return `https://archive.org/details/manuals?${new URLSearchParams({ query: `${brand} ${model}` })}`;
 }
 
-/** A link's button text: its label, "Your eBay listing" for their own listing, else the site. */
+/** A link's button text: its label, "Your eBay listing" for their own listing, "Password in Bitwarden" for an entry in a vault, else the site. */
 export function linkText(l: ItemLink) {
   if (l.label) return l.label;
+  const vault = vaultLinkOf(l.url);
+  if (vault?.kind === "entry") return vault.service ? t`Password in ${ph({ service: vault.service })}` : t`Password in your vault`;
   const market = l.selling ? marketplaceOf(l.url) : null;
   return market ? t`Your ${ph({ market })} listing` : l.selling ? t`Your listing` : siteOf(l.url);
 }
@@ -58,14 +60,27 @@ export function ItemLinks({ links, search }: { links: ItemLink[]; search?: strin
   const cart = product && amazonCartUrl(product.site, [{ asin: product.asin, quantity: 1 }]);
   return (
     <ul className="mt-2 flex flex-wrap gap-2" aria-label={t`Links`}>
-      {links.map((l) => (
-        <li key={l.url}>
-          <a href={l.url} target="_blank" rel="noopener noreferrer" className="btn btn-soft btn-secondary btn-sm max-w-full" title={l.url}>
-            <span className={`${l.selling ? "icon-[tabler--tag]" : "icon-[tabler--external-link]"} size-4 shrink-0`} />
-            <span className="truncate">{linkText(l)}</span>
-          </a>
-        </li>
-      ))}
+      {links.map((l) => {
+        // An entry in a password manager: a key, and the vault's address when it's not Bitwarden's own. Only the link
+        // is in Ferret; the vault asks for its own sign-in.
+        const vault = vaultLinkOf(l.url);
+        const entry = vault?.kind === "entry" ? vault : null;
+        return (
+          <li key={l.url}>
+            <a
+              href={l.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-soft btn-secondary btn-sm max-w-full"
+              title={entry ? t`Opens it in your password manager, which asks you to sign in. The password itself isn't in Ferret.` : l.url}
+            >
+              <span className={`${entry ? "icon-[tabler--key]" : l.selling ? "icon-[tabler--tag]" : "icon-[tabler--external-link]"} size-4 shrink-0`} />
+              <span className="truncate">{linkText(l)}</span>
+              {entry && !entry.service && !l.label && <span className="truncate font-normal opacity-80">· {entry.host}</span>}
+            </a>
+          </li>
+        );
+      })}
       {cart && (
         <li>
           <a href={cart} target="_blank" rel="noopener noreferrer" className="btn btn-soft btn-secondary btn-sm" title={t`Puts one in your Amazon cart (Amazon asks you to sign in if you aren't)`}>
@@ -120,6 +135,12 @@ export function LinksInput({ value, onChange }: { value: LinkDraft[]; onChange: 
                 onChange={(e) => set(i, { url: e.target.value })}
               />
               {bad && <p className="mt-1 text-xs text-error"><Trans>That doesn't look like a web address.</Trans></p>}
+              {!bad && vaultLinkOf(asWebAddress(l.url) ?? "")?.kind === "send" && (
+                <p className="alert alert-soft alert-warning mt-1 text-sm" role="alert">
+                  <span className="icon-[tabler--alert-triangle] size-4 align-[-3px] me-1" />
+                  <Trans>This is a Bitwarden Send: anyone who can see this thing could open it and read what's in it. Link the entry in your vault instead.</Trans>
+                </p>
+              )}
               {!bad && marketplaceOf(asWebAddress(l.url) ?? "") && (
                 <label className="mt-1 flex items-center gap-2 text-sm">
                   <input type="checkbox" className="checkbox checkbox-sm" checked={Boolean(l.selling)} onChange={(e) => set(i, { selling: e.target.checked })} />

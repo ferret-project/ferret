@@ -111,6 +111,29 @@ The other way round, the **link** button (**Copy link**) in the bottom corner of
 password manager entry for its login or Wi-Fi, a note, a message to someone in your household. The link opens the thing
 for anyone signed in to your household, and nobody else.
 
+### Where its password is
+
+The router's admin login, the NAS, the printer's Wi-Fi, a software licence: keep the password in your password
+manager, and put a link to its entry on the thing. Ferret keeps only the link, never the password.
+
+1. Open the entry in your **Bitwarden** or **Vaultwarden** web vault and copy the address from the address bar. It ends
+   in `#/vault?itemId=…`.
+2. Paste it under the thing's **Links** (**Edit**).
+
+Its button on the thing's page shows a key and reads **Password in Bitwarden**, or **Password in your vault** with your
+vault's address when it's your own server. It opens the entry in the web vault, which asks you to sign in as usual. Only
+people who can open your vault can see the password, and anyone else who sees the link learns only where your vault is.
+
+For the way back, paste the thing's Ferret link (**Copy link**) into the entry's **website** field in Bitwarden: its
+apps have a button there that opens it, so from the router's password on your phone you're one tap from the router in
+Ferret.
+
+::: warning Not a Send link
+Bitwarden's **Share via link** makes a *Send*: a copy of what's in the entry, with the key to read it inside the link.
+Saved on a thing, anyone who can see the thing — or [Download everything](./download-everything) — could open it.
+Ferret warns when you paste one; link the entry in your vault instead.
+:::
+
 **Print or export**, in the **⋯** menu on its page, puts everything about the thing on one page: its details, notes, links, warranties
 and claims, maintenance and when it was done, repairs, loans, stock, photos, documents and history. Untick what you
 don't want (the details are always there), then:
