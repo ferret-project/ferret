@@ -31,4 +31,15 @@ describe("vaultLinkOf", () => {
     ])
       expect(vaultLinkOf(url), url).toBeNull();
   });
+
+  it("reads a link with a sign-in name before the host", () => {
+    expect(vaultLinkOf(`https://me@vault.bitwarden.com/#/vault?itemId=${ID}`)).toEqual({ kind: "entry", service: "Bitwarden", host: "vault.bitwarden.com" });
+  });
+
+  it("stays quick on a long link that isn't one", () => {
+    const start = performance.now();
+    for (const url of [`http://"${"0".repeat(50_000)}#\n`, `http://${"a:".repeat(50_000)}`, `http://${"@".repeat(50_000)}x`])
+      expect(vaultLinkOf(url)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(200);
+  });
 });

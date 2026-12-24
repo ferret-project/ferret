@@ -15,8 +15,12 @@ const SEND_HOSTS = /^send\.bitwarden\.(?:com|eu)$/;
 const SEND = /^#\/send\/[^/]+\/[^/]+/;
 
 function parts(url: string) {
-  const m = /^https?:\/\/(?:[^/?#@]*@)?([^/?#:]+)(?::\d+)?[^#]*(#.*)?$/i.exec(url.trim());
-  return m ? { host: m[1]!.toLowerCase(), hash: m[2] ?? "" } : null;
+  // The hash is split off first and the host can't hold ":" or "@", so no two parts of the pattern can take the same
+  // characters: it runs in linear time on any link someone pastes.
+  const s = url.trim();
+  const at = s.indexOf("#");
+  const m = /^https?:\/\/(?:[^/?#@]*@)?([^/?#:@]+)(?::\d+)?(?:[/?]|$)/i.exec(at < 0 ? s : s.slice(0, at));
+  return m ? { host: m[1]!.toLowerCase(), hash: at < 0 ? "" : s.slice(at) } : null;
 }
 
 export type VaultLink =
