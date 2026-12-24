@@ -35,11 +35,17 @@ made up. Tap ✕ on a chip to leave it out, change any field, then **Add**. Wher
 
 ## Read a label or receipt {#read-a-label}
 
+![Editing a cordless drill after Read a label or receipt: the serial number filled in from the photo, and a different model offered with Use](/screenshots/read-label-light.webp){.shot .light-only}
+![Editing a cordless drill after Read a label or receipt: the serial number filled in from the photo, and a different model offered with Use](/screenshots/read-label-dark.webp){.shot .dark-only}
+
 In a thing's **Edit**, **Read a label or receipt** takes a photo of its rating plate, label or receipt. A few seconds
 later what the AI read is in the form: **empty fields are filled in**, and a different value for a field you'd already
 filled is offered with **Use**. Nothing is saved until **Save**. The photo stays with the thing's photos.
 
 ## Several photos of one thing {#several-photos}
+
+![Two photos picked in Add from photos: Each is a different thing, or All of one thing](/screenshots/several-photos-light.webp){.shot .light-only}
+![Two photos picked in Add from photos: Each is a different thing, or All of one thing](/screenshots/several-photos-dark.webp){.shot .dark-only}
 
 Pick several photos in **Add from photos** and Ferret asks: **Each is a different thing**, or **All of one thing** —
 its front, its label, its receipt, together as one new thing. On a [walkthrough](./walkthrough), **Another photo of

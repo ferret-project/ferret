@@ -18,6 +18,9 @@ and so on. **Places** shows the same counts beside each place.
 
 ### Documents and photos of a place {#files}
 
+![The living room's page: Documents & photos with paint-colours.pdf, above the things in the room](/screenshots/place-files-light.webp){.shot .light-only}
+![The living room's page: Documents & photos with paint-colours.pdf, above the things in the room](/screenshots/place-files-dark.webp){.shot .dark-only}
+
 Some papers belong to the house rather than to a thing in it: the deed, the insurance policy, a home inspection report,
 the paint colours, photos of the wiring before the wall was closed up. Open the property or the room and tap **Add a
 document or photo** (or **Add** beside **Documents & photos** once it has some). They're kept encrypted like a thing's

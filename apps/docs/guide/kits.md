@@ -27,8 +27,8 @@ says *Packed for Camping (Yellowstone trip) since Dec 10* and *It goes back in H
 [Ask Ferret](./finding-things) know too, so *where's the headlamp?* gets *packed for Camping*, not the garage. A box
 packs what's in it along with it.
 
-![A packed thing's page: Packed for Camping (Yellowstone) since Dec 2, it goes back in Test House › Garage, with Put back](/screenshots/away-light.webp){.shot .light-only}
-![A packed thing's page: Packed for Camping (Yellowstone) since Dec 2, it goes back in Test House › Garage, with Put back](/screenshots/away-dark.webp){.shot .dark-only}
+![A packed thing's page: Packed for Camping (Yellowstone trip) since Dec 23, it goes back in Maple Street House › Basement › Storage shelf › Camping box, with Put back](/screenshots/away-light.webp){.shot .light-only}
+![A packed thing's page: Packed for Camping (Yellowstone trip) since Dec 23, it goes back in Maple Street House › Basement › Storage shelf › Camping box, with Put back](/screenshots/away-dark.webp){.shot .dark-only}
 
 ## Unpacking
 

@@ -31,6 +31,9 @@ Ferret**. A receipt for just one thing can be added as that thing, or put on one
 
 ## The inbox {#the-inbox}
 
+![The Inbox: a kitchen receipt read as a receipt with 4 things on it, with Add the 4 things on it, and photos of a drill and its label read as a DeWalt DCD771C2 cordless drill, with Already in Ferret? and Add it](/screenshots/inbox-light.webp){.shot .light-only}
+![The Inbox: a kitchen receipt read as a receipt with 4 things on it, with Add the 4 things on it, and photos of a drill and its label read as a DeWalt DCD771C2 cordless drill, with Already in Ferret? and Add it](/screenshots/inbox-dark.webp){.shot .dark-only}
+
 Photos and receipts you add wait in the **Inbox** (in the menu, under *Add things*) while Ferret reads them: what a
 photo shows, any text on it (a label, a model number), a receipt's products. Nothing is added until you choose, for
 each one:
@@ -133,6 +136,13 @@ Bitwarden's **Share via link** makes a *Send*: a copy of what's in the entry, wi
 Saved on a thing, anyone who can see the thing — or [Download everything](./download-everything) — could open it.
 Ferret warns when you paste one; link the entry in your vault instead.
 :::
+
+The **⋯** beside **Edit** at the top of a thing's page holds what you do less often: marking it
+[seen or missing](./finding-things), [away](./kits), a [note](./finding-things#notes-on-a-day), adding another like it,
+[merging](./ai#possible-duplicates) it with a duplicate, printing or exporting it, and looking for its manual.
+
+![A thing's ⋯ menu: Still here, Can't find it, Away for now…, Add a note, Add another like this, Merge with…, Print or export, and Look for its manual on archive.org](/screenshots/thing-menu-light.webp){.shot .light-only}
+![A thing's ⋯ menu: Still here, Can't find it, Away for now…, Add a note, Add another like this, Merge with…, Print or export, and Look for its manual on archive.org](/screenshots/thing-menu-dark.webp){.shot .dark-only}
 
 **Print or export**, in the **⋯** menu on its page, puts everything about the thing on one page: its details, notes, links, warranties
 and claims, maintenance and when it was done, repairs, loans, stock, photos, documents and history. Untick what you

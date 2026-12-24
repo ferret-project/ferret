@@ -63,12 +63,16 @@ a product barcode as a label and Ferret asks first: **Save as its barcode**, or 
 
 ## NFC tags {#nfc-tags}
 
+![A box's label: its QR code and code, with Print, Copy link for an NFC tag and Take label off](/screenshots/nfc-light.webp){.shot .light-only}
+![A box's label: its QR code and code, with Print, Copy link for an NFC tag and Take label off](/screenshots/nfc-dark.webp){.shot .dark-only}
+
 A label can also be an **NFC sticker**: tap it with a phone and it opens the thing, box or place, the same as
 scanning its QR code (and it counts as seeing it). This is handy where a QR code is hard to scan, for example inside
 a cupboard, on the underside of a shelf, or somewhere the print would wear off.
 
 1. Get **NTAG213, NTAG215 or NTAG216** stickers (any of them fits a Ferret link). On metal, use "on-metal" or
-   "anti-metal" tags: ordinary ones don't read there.
+   "anti-metal" tags: ordinary ones don't read there. Phones read only NFC tags (13.56 MHz): the 125 kHz key fobs
+   and the long-range "UHF RFID" tags used in shops and warehouses need a separate reader, so they won't work.
 2. Open the label badge on a thing, box or room → **Copy link for an NFC tag**.
 3. In any NFC writer app on your phone, write the link to the sticker as a **URL / link** record. Some apps can lock
    the tag afterwards so nobody can write over it. Only do that once it works, because a locked tag can't be changed.
