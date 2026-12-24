@@ -79,8 +79,9 @@ a cupboard, on the underside of a shelf, or somewhere the print would wear off.
 
 **Reading them:** an **iPhone XS or newer** reads link tags by itself while it's unlocked: hold the top of the phone
 near the tag and tap the notification that appears. Older iPhones need **NFC Tag Reader** in Control Center. On
-**Android**, turn NFC on and tap the tag. Either way, the link opens in the phone's browser (not the app on the Home
-Screen), so you need to be signed in to Ferret there.
+**Android**, turn NFC on and tap the tag. On an iPhone the link opens in Safari (not the app on the Home Screen: iOS
+doesn't hand links to Home Screen apps), so you need to be signed in to Ferret there. On Android, with Ferret installed from
+Chrome, it can open in the installed app instead.
 
 The link holds your server's address, so copy it from the address the phones use, the same as for QR labels.
 If that address changes, write the tags again. Taking a label off stops its NFC tag from opening the thing too, and

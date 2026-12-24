@@ -4,6 +4,9 @@
   "description": "Find anything you own.",
   "start_url": "/",
   "display": "standalone",
+  "scope": "/",
+  "handle_links": "preferred",
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
   "background_color": "#fdf9f4",
   "theme_color": "#fdf9f4",
   "icons": [
