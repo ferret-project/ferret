@@ -93,8 +93,10 @@ Ferret has an `https://` address Claude's servers can reach — see
 ### What Claude can do
 
 With a full key, Claude can find things (by words and meaning, and from receipts and manuals), look at an item's
-photos, add and change things — one at a time or many at once — and look after places, categories, QR labels,
-warranties and claims, maintenance (and pass on how-to videos), a thing's [life](./finding-things#a-thing-s-life) and
+photos, add and change things — one at a time or many at once, from a photo you give it, or by looking up a barcode —
+say what [needs attention](./attention), scan a room from its photo ([room scan](./room-scan)), and look after places,
+categories, QR labels, warranties and claims, maintenance (and pass on how-to videos), [repairs](./repairs) and service
+providers, what's [coming up for replacement](./replacements), a thing's [life](./finding-things#a-thing-s-life) and
 notes on it (*"how old is the water heater, and what's been done to it?"*), recalls, stock and the shopping list, lending,
 collections, insurance limits, [room reviews](./room-review) (*"found the passport"*, *"let's go through the garage"*),
 [kits](./kits) (*"I've packed the camping kit"*, *"the cooler's in the car"*), your own [reading](./reading)

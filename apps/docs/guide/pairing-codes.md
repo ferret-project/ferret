@@ -6,7 +6,7 @@ them with the item.
 
 ## Saving a code
 
-On the item's page, **Add HomeKit or Matter code**, then either:
+On the item's page, **HomeKit / Matter code** (once it has one, **Add** on its **Pairing codes** card), then either:
 
 - tap the **QR** button and scan the sticker, or
 - paste the code (`X-HM://…` for HomeKit, `MT:…` for Matter), or type it as printed — **123-45-678** (HomeKit) or

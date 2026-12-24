@@ -8,6 +8,10 @@ docker compose up -d ferret
 Ferret updates its database on start, so there's nothing else to run. Your data folder, `.env` and backups are left as
 they are.
 
+Ferret is one page, so a tab or installed app left open across the upgrade keeps running the version it loaded. When it
+comes back into view (and every 15 minutes while it's open) it checks, and says **A new version of Ferret is ready**
+with **Reload**.
+
 Before a big upgrade, take a backup first: **Settings → Server → Back up now**.
 
 Releases are numbered like Home Assistant's — year, month, then a count within the month: `2026.10.0`, `2026.10.1`,

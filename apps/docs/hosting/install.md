@@ -60,6 +60,14 @@ Both have the same tags, for x86-64 and 64-bit ARM: `latest` (the newest release
 (`sha-…`) — set `FERRET_TAG` in `.env` to one of those, and back to `latest` afterwards. `compose.yaml` uses GitHub's; for Docker Hub, change its `image:` line to
 `ferretproject/ferret:${FERRET_TAG:-latest}`. Unraid, Portainer and other tools that ask for an image name take either.
 
+Each image carries a software bill of materials (every package inside it) and the provenance of its build (the commit
+and the workflow that built it), as attestations Docker can show:
+
+```bash
+docker buildx imagetools inspect ghcr.io/ferret-project/ferret:latest --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/ferret-project/ferret:latest --format '{{ json .Provenance }}'
+```
+
 ## The data folder's owner
 
 The container runs as user 1000 (group 1000), not as root, so the host folder mounted at `/data` (and at `/backups`)

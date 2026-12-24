@@ -40,7 +40,9 @@ computer; if a label comes out sideways, switch Landscape/Portrait.)
 ## Blank labels
 
 Scan a blank label and Ferret asks **What did you stick it on?** — pick the box or place, and from then on it opens it.
-A label can be taken off and reused.
+A label can be taken off and reused: a box's or place's label badge lists the labels stuck on it under **Its own
+labels**, each with **Take off**. A box can carry more than one (one on each side), and **Make a new label** adds
+another.
 
 Blank labels are kept until they're stuck on something, so a sheet that jammed or a print that failed isn't lost:
 **QR labels** → **Print the unused blank labels again** prints every one not used yet (the history's *Made 12 blank

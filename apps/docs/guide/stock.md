@@ -79,7 +79,7 @@ its part number) and which maintenance task uses it.
 
 - **Add a part**: a name, its part number, how many you have and where to buy it. Or pick something already in Ferret.
   **Put it on the shopping list when none are left** sets keep at least 0, which means "tell me when it's out".
-- **From the manual**: when a thing has its manual, the parts the manual lists (from its parts list or accessories)
+- **The parts its manual lists**: when a thing has its manual, the parts the manual lists (from its parts list or accessories)
   are offered under the card, with their part numbers and pack sizes. **Add** makes the part, with none on hand, so
   it's on the shopping list until you buy some. **Not needed** is remembered.
 - A part's own page says what it's **a part for**. The unlink button on the card stops it being a part; the part

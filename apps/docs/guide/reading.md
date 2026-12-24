@@ -47,7 +47,7 @@ Viewers keep their own reading too — it's the one thing a viewer can change.
   Kavita's reader at your place, on Audiobookshelf's page with its player, or the book's page on the others. Where a server keeps
   your place, the small refresh at the cover's bottom left reads it from there now.
 - **To read**: your list.
-- **Books read this year**: what you've finished since January.
+- **Books read in** this year (*7 books read in 2026*): what you've finished since January.
 - **Series**: [collections](./collections) whose books are numbered.
 - **Recently added**: the household's newest books (those you're reading are under Continue instead).
 - **The household this year**: how many books each person finished.

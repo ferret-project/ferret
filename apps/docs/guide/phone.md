@@ -69,8 +69,13 @@ Everything waits on the phone and uploads by itself when there's signal again (o
 still counts once. If a scan needs an answer — the code is on several things, the thing is set to ask, you already have it (add to it, or add a separate one), or nothing has
 that code yet — it waits on the home screen under **Captured offline** for you to choose.
 
-What's kept on the phone for this: the household's name and its rooms, and the photos and scans until they upload.
-Signing out clears it all. Nothing else of your inventory is stored on the phone.
+Offline, the screen also lists the **last 10 things you looked at**, with their first photo and details, so the
+receipt or serial number you checked this morning is still there. They open read-only; anything you change waits for
+signal like the rest.
+
+What's kept on the phone for this: the household's name and its rooms, the last 10 things you looked at (refreshed as
+you look at things while online), and the photos and scans until they upload. Signing out clears it all. Nothing else of
+your inventory is stored on the phone.
 
 ## Light or dark
 
