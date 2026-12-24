@@ -307,6 +307,12 @@ Each one links back to its page there (**On Rebrickable**, **On Numista**, **On 
   condition shows beside it, or, without one, the lowest price a copy is for sale at now.
 - **+ / −** sets how many. The same set or comic again adds to its count.
 
+![LEGO sets: Galaxy Explorer, set 10497 from 2022, Icons, 1,254 pieces, with its picture, a count, On Rebrickable and Not this one? 2 others](/screenshots/collect-lego-light.webp){.shot .light-only}
+![LEGO sets: Galaxy Explorer, set 10497 from 2022, Icons, 1,254 pieces, with its picture, a count, On Rebrickable and Not this one? 2 others](/screenshots/collect-lego-dark.webp){.shot .dark-only}
+
+![Coins: a 1964 D Washington Silver Quarter from Numista, graded Extremely fine, about $7.77, with On Numista](/screenshots/collect-coin-light.webp){.shot .light-only}
+![Coins: a 1964 D Washington Silver Quarter from Numista, graded Extremely fine, about $7.77, with On Numista](/screenshots/collect-coin-dark.webp){.shot .dark-only}
+
 Choose a **collection**, category and place, then **Save**. Each becomes a thing with the catalog's details, and its
 link. If your household has the starter **LEGO set**, **Coin** or **Comic book** [template](collections), its fields
 (set number, theme, pieces; year, mint mark, country, grade; series, issue, publisher) are filled in too. A set's,

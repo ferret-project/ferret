@@ -18,6 +18,9 @@ A box has to be empty first. Its maintenance stops, and its warranties drop off 
 
 ## On eBay now
 
+![On eBay now on a cordless drill's page: asking $4.29 to $265.52 across the 10 closest listings, five listings with condition, postage and price, and See all on eBay](/screenshots/ebay-light.webp){.shot .light-only}
+![On eBay now on a cordless drill's page: asking $4.29 to $265.52 across the 10 closest listings, five listings with condition, postage and price, and See all on eBay](/screenshots/ebay-dark.webp){.shot .dark-only}
+
 When whoever runs your Ferret has set up [eBay listings](../hosting/server-admin#ebay-listings), a thing with a
 barcode, or a brand and model number, has **Check eBay** near the bottom of its page. Nothing is sent to eBay until you tap it; then
 **On eBay now** shows up to five listings for the same thing on eBay right now, with their condition and postage, and
