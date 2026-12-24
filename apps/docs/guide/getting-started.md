@@ -25,8 +25,8 @@ device you use). Once a household has 25 things it only shows if you've picked s
 
 ## Getting around
 
-![Ferret's home screen on a phone: search, what it's all worth, places, and the tab bar](/screenshots/home-light.webp){.shot .light-only}
-![Ferret's home screen on a phone: search, what it's all worth, places, and the tab bar](/screenshots/home-dark.webp){.shot .dark-only}
+![Ferret's home screen on a phone: search, what needs you today, the shortcuts, recently viewed things, and the cards for worth and things](/screenshots/home-light.webp){.shot .light-only}
+![Ferret's home screen on a phone: search, what needs you today, the shortcuts, recently viewed things, and the cards for worth and things](/screenshots/home-dark.webp){.shot .dark-only}
 
 - **On a phone**, the tabs along the bottom: **Home**, **Everything**, **Places**, **Maintenance** and **More** — More has
   everything else (lists, insurance, settings, help, appearance, sign out), grouped.
@@ -35,8 +35,8 @@ device you use). Once a household has 25 things it only shows if you've picked s
   names; the household's first letter at the top switches households) — and your name at its foot opens a menu with
   appearance, language and signing out, on every screen.
 - **+ Add** (the round button on a phone, top right on a computer) is every way to add something: type it in, from
-  photos, scan a barcode, walk through a room, import, or print blank QR labels. Looking at a room, category or tag,
-  new things go there.
+  photos, from a receipt, scan a barcode, walk through a room, import, or print blank QR labels. Looking at a room,
+  category or tag, new things go there.
 - **The top of Home** says what needs you today (tasks overdue, things run out, warranties ending — each opens its
   list). On a phone, four shortcuts follow: **Scan**, **Add from photos**, **Walk through** and **Shopping**.
 - **Recently viewed** shows the things you opened last, as photos; switch to **Recently added** for the newest things.

@@ -58,6 +58,9 @@ Home Assistant at home — can only be added by whoever runs Ferret (its server 
 
 ## Tell me right away
 
+![Settings → Notifications: Reminders, then Tell me right away, with boxes to tick such as Something runs low or out and Something is restocked](/screenshots/tell-me-light.webp){.shot .light-only}
+![Settings → Notifications: Reminders, then Tell me right away, with boxes to tick such as Something runs low or out and Something is restocked](/screenshots/tell-me-dark.webp){.shot .dark-only}
+
 **Settings → Notifications → Tell me right away**: tick what you want to hear about as it happens, from the others in
 your household:
 

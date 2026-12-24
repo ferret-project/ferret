@@ -2,8 +2,8 @@
 
 ## One at a time
 
-![The Add something sheet: type it in, from photos, scan a barcode, walk through a room, import, blank QR labels](/screenshots/add-light.webp){.shot .light-only}
-![The Add something sheet: type it in, from photos, scan a barcode, walk through a room, import, blank QR labels](/screenshots/add-dark.webp){.shot .dark-only}
+![The Add something sheet: type it in, add from photos, from a receipt, scan a barcode, walk through a room, import, blank QR labels](/screenshots/add-light.webp){.shot .light-only}
+![The Add something sheet: type it in, add from photos, from a receipt, scan a barcode, walk through a room, import, blank QR labels](/screenshots/add-dark.webp){.shot .dark-only}
 
 Type a name into **Add an item…** on the home screen (or in a room, a category or a tag, to add it there) and press
 Enter. Then fill in what you know on the item's page: brand, model, serial number, where it is, what you paid, what

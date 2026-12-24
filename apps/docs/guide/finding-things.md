@@ -44,6 +44,9 @@ bookmarked or shared with the household. Tapping the empty box shows your **rece
 
 ## A thing's life
 
+![A water heater's page: Its life shows it bought in 2021 for $899, then below Today the next flush due and that it's likely due for replacement around 2031](/screenshots/its-life-light.webp){.shot .light-only}
+![A water heater's page: Its life shows it bought in 2021 for $899, then below Today the next flush due and that it's likely due for replacement around 2031](/screenshots/its-life-dark.webp){.shot .dark-only}
+
 Once a thing has more than one moment to tell (bought and installed, a repair, a dated note…), its page shows **Its
 life**: what happened to it, dated by when it happened rather than when it was typed in, by year:
 

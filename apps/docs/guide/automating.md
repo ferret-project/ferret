@@ -16,6 +16,9 @@ they need.
 
 ## Do it for us
 
+![Settings → Household: the Do it for us card, with switches such as Moving a thing counts as seeing it and Gone things let go of what's open](/screenshots/do-it-for-us-light.webp){.shot .light-only}
+![Settings → Household: the Do it for us card, with switches such as Moving a thing counts as seeing it and Gone things let go of what's open](/screenshots/do-it-for-us-dark.webp){.shot .dark-only}
+
 **Household & settings → Household → Do it for us**. Each switch is off until the household's owner or an admin turns
 it on, and what it does is written into the thing's [history](./finding-things#a-thing-s-life), as if you'd done it
 yourself.
