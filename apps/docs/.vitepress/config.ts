@@ -29,6 +29,13 @@ function withExtra(groups: DefaultTheme.SidebarItem[]) {
   return groups;
 }
 
+/**
+ * `FERRET_HELP_URL`: the help's public address (ending in /docs/), set at build time where search engines may index
+ * it; the build then writes sitemap.xml. Without it there is none: a home server's help isn't for search engines.
+ */
+const helpUrl = process.env.FERRET_HELP_URL;
+if (helpUrl && !/^https:\/\/[^/]+\/docs\/$/.test(helpUrl)) throw new Error("FERRET_HELP_URL must be https://<host>/docs/");
+
 /** The API reference's sidebar, written by api-pages.mjs (run before every build and dev server) with the pages. */
 const apiSidebarFile = path.join(import.meta.dirname, "api-sidebar.json");
 const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarFile) ? JSON.parse(readFileSync(apiSidebarFile, "utf8")) : [];
@@ -44,6 +51,7 @@ export default defineConfig({
   description: "Find anything you own: how to use Ferret, and how to run it.",
   head: [["link", { rel: "icon", type: "image/svg+xml", href: "/docs/favicon.svg" }]],
   lastUpdated: false,
+  ...(helpUrl && { sitemap: { hostname: helpUrl } }),
   // Links out of the help, into the app (/../#/settings): they open with target="_self", so VitePress's router leaves them be.
   ignoreDeadLinks: [/^\/\.\.\//],
   themeConfig: {
