@@ -32,6 +32,9 @@ other MCP clients — can **sign in to Ferret** instead of using a key:
    things too** (off: like a key with no removing). **Allow** sends you back to the app.
 3. That's it: the app stays connected (it renews its access by itself) until you disconnect it.
 
+![Connect Claude: Claude wants to use Ferret with your account; it can use Maple Street House, with switches for Let it add and change things and Let it remove things too, and Allow or Cancel](/screenshots/connect-app-light.webp){.shot .light-only}
+![Connect Claude: Claude wants to use Ferret with your account; it can use Maple Street House, with switches for Let it add and change things and Let it remove things too, and Allow or Cancel](/screenshots/connect-app-dark.webp){.shot .dark-only}
+
 Ferret can't check what an app calls itself, so only allow one you've just asked to connect — the screen shows where
 it will send you back to. Each app you allow is listed under **Claude & API → Connected apps**, where **Disconnect**
 stops it at once; you also get a notice (push, your notification channels and email) whenever an app is connected.

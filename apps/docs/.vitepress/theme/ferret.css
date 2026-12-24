@@ -52,6 +52,12 @@
   max-width: 100%;
   border-radius: 0.75rem;
 }
+/* Ferret Menu's window, cut out with its rounded corners: no frame of its own. */
+.vp-doc img.shot.mac {
+  max-width: min(100%, 25rem);
+  border: 0;
+  border-radius: 0;
+}
 .dark .vp-doc img.light-only,
 html:not(.dark) .vp-doc img.dark-only {
   display: none;

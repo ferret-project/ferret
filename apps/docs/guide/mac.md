@@ -41,6 +41,8 @@ top; **⌘1**, **⌘2**… switch between them.
 
 ### Search
 
+![Ferret Menu's window with nothing typed: Find anything you own, Needs attention with two overdue tasks and 3 things to buy, and the things opened lately](/screenshots/mac-home.webp){.shot .mac}
+
 Type, and things appear as you go: by name, brand, what it's for, or what's in its photos and documents, the same
 [search](./finding-things) as in Ferret. **↑** and **↓** move through the results and **Return** opens one in Ferret.
 Right-click a thing to **Copy Where It Is** or **Copy Link**.
@@ -48,6 +50,8 @@ Right-click a thing to **Copy Where It Is** or **Copy Link**.
 With nothing typed, it shows the top of **Needs attention** and the things you opened lately.
 
 ### Needs attention
+
+![The bell in Ferret Menu: urgent overdue maintenance with Done…, 3 things to buy, then coming up: a water heater flush, a refrigerator warranty ending, AI suggestions and things with no serial number](/screenshots/mac-bell.webp){.shot .mac}
 
 The same list as Ferret's [bell](./attention): warranties ending, maintenance due, recalls, loans and the rest. The
 number beside the paw is how many are **urgent**, and macOS tells you when something **becomes** urgent (not about
@@ -63,6 +67,8 @@ Everything else opens where Ferret deals with it.
 
 ### Shopping list
 
+![Ferret Menu's shopping list: printer toner, coffee beans and a furnace filter, each with how many are left and Bought, with Copy List and Open in Ferret](/screenshots/mac-shopping.webp){.shot .mac}
+
 When something you [keep count of](./stock) has run out or is running low, a cart appears along the top. **Bought**
 adds what you bought to its count (it leaves the list once there are enough), with **Undo** in case of a slip;
 right-click for **Bought 1**. **Copy List** copies the whole list for the shop.
@@ -73,6 +79,8 @@ Ask about your things: where something is, what a manual says, when a warranty e
 from; click a source to open it in Ferret. It's there when your Ferret has an [AI model](./ai) set up.
 
 ### Add
+
+![Ferret Menu's Add screen: What is it?, a place, how many, and Drop photos, receipts or manuals here](/screenshots/mac-add.webp){.shot .mac}
 
 A name, a place and how many, plus any photos, receipts or manuals. Add files in any of these ways:
 
