@@ -44,8 +44,9 @@ function precacheList(): Plugin {
     enforce: "post",
     generateBundle(_, bundle) {
       const files = Object.keys(bundle)
-        // pdf.js (the document viewer) isn't kept offline: the files it shows come from the server anyway.
-        .filter((f) => !f.endsWith(".map") && f !== "index.html" && !f.startsWith("pdfjs/") && !/^assets\/pdf(\.worker\.min)?-/.test(f))
+        // pdf.js (the document viewer) isn't kept offline: the files it shows come from the server anyway. Nor are the
+        // holiday pictures (lib/holidays.ts): one a day at most, fetched when it's shown.
+        .filter((f) => !f.endsWith(".map") && f !== "index.html" && !f.startsWith("pdfjs/") && !/^assets\/pdf(\.worker\.min)?-/.test(f) && !/^assets\/holiday-/.test(f))
         .map((f) => `/${f}`)
         .sort();
       const version = files.join("|").length.toString(36) + "-" + [...files.join("|")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);

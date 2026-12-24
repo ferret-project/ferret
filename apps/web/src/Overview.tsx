@@ -19,6 +19,7 @@ import { CategoryDonut, WorthOverTime } from "./Charts";
 import { CLAIM_STATUS } from "./Claims";
 import { SetupChecklist } from "./Setup";
 import { dance, isFerretDay } from "./lib/dook";
+import { dismiss, holidayOn, inUnitedStates, isDismissed } from "./lib/holidays";
 import side from "./assets/mascot/side.webp";
 import { WALKTHROUGH_HREF, DELETED_HREF, MISPLACED_HREF, REPLACEMENTS_HREF, REVIEW_HREF, reviewHref, BY_VALUE_HREF, CATEGORIES_HREF, COLLECTIONS_HREF, categoryHref, collectionHref, ITEMS_HREF, REPORT_HREF, SHOPPING_HREF, WARRANTIES_HREF, itemHref, MAINTENANCE_HREF, missingHref, placeHref, tagHref, LABELS_HREF } from "./lib/route";
 import { useCollections } from "./Collections";
@@ -59,6 +60,42 @@ function FerretDay() {
   );
 }
 
+/**
+ * A holiday's greeting (lib/holidays.ts): the mascot dressed for the day and one of its lines, picked at random; the
+ * arrows show the next, the cross hides it until the holiday comes round again.
+ */
+function HolidayCard({ householdId }: { householdId: string }) {
+  const settings = useQuery({ queryKey: ["household-settings", householdId], queryFn: api.householdSettings });
+  const s = settings.data;
+  const today = s && holidayOn(new Date(), inUnitedStates({ timeZone: s.timeZone ?? s.serverTimeZone, currency: s.currency }));
+  const [pick, setPick] = useState(() => Math.floor(Math.random() * 100));
+  const [hidden, setHidden] = useState<string | null>(null);
+  if (!today || hidden === today.key || isDismissed(today.key)) return null;
+  const { holiday, key, picture } = today;
+  const quotes = holiday.quotes;
+  return (
+    <div className="card bg-base-100 shadow-sm">
+      <div className="card-body flex-row items-center gap-3 p-3 sm:gap-4 sm:p-4">
+        <img src={picture} alt="" decoding="async" className="h-28 w-auto max-w-28 shrink-0 object-contain drop-shadow-[0_4px_4px_rgb(0_0_0/0.2)] sm:h-32 sm:max-w-36" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{t(holiday.title)}</p>
+          <p className="text-base-content/80" aria-live="polite">{t(quotes[pick % quotes.length]!)}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-center">
+          <button type="button" className="btn btn-text btn-circle btn-sm" aria-label={t`Close`} onClick={() => { dismiss(key); setHidden(key); }}>
+            <span className="icon-[tabler--x] size-5" />
+          </button>
+          {quotes.length > 1 && (
+            <button type="button" className="btn btn-text btn-circle btn-sm" aria-label={t`Another greeting`} onClick={() => setPick((n) => n + 1)}>
+              <span className="icon-[tabler--arrows-shuffle] size-5" />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function OverviewSections({ householdId, places }: { householdId: string; places?: React.ReactNode }) {
   const overview = useQuery({ queryKey: ["overview", householdId], queryFn: api.overview });
   const categories = useCategories(householdId);
@@ -90,7 +127,7 @@ export function OverviewSections({ householdId, places }: { householdId: string;
   const shown = layout.order.filter((key) => !layout.hidden.includes(key) && sections[key]);
   return (
     <>
-      {isFerretDay() && <FerretDay />}
+      {isFerretDay() ? <FerretDay /> : <HolidayCard householdId={householdId} />}
       <SetupChecklist householdId={householdId} o={o} />
       {/* Two tiles a row (four on a wide screen), one when large text makes them too narrow (the query is in rem, so it follows text size). */}
       <div className="@container">

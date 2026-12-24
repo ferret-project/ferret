@@ -39,6 +39,9 @@ device you use). Once a household has 25 things it only shows if you've picked s
   category or tag, new things go there.
 - **The top of Home** says what needs you today (tasks overdue, things run out, warranties ending — each opens its
   list). On a phone, four shortcuts follow: **Scan**, **Add from photos**, **Walk through** and **Shopping**.
+- **On a holiday**, Ferret's mascot dresses for it at the top of Home, with a line about the day (the arrows show
+  another). The cross hides it until that holiday comes round again, on that device. Days only kept in the US, such as
+  Thanksgiving or the Fourth of July, show for households whose time zone is in the US.
 - **Recently viewed** shows the things you opened last, as photos; switch to **Recently added** for the newest things.
   The list is yours alone and follows you to your other devices. Hover over a card on a computer, or tap its **(i)** on
   a phone, to see where it's kept, what it's worth and more.
