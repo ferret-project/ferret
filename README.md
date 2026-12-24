@@ -13,9 +13,10 @@
 </p>
 
 <p align="center">
+  <a href="https://digitalempire.us"><b>Website</b></a> ·
   <a href="https://ferret-demo.digitalempire.us"><b>Try the demo</b></a> ·
   <a href="#run-it-docker"><b>Install</b></a> ·
-  <a href="https://ferret-demo.digitalempire.us/docs/"><b>Help</b></a> ·
+  <a href="https://ferret.digitalempire.us/docs/"><b>Help</b></a> ·
   <a href="https://discord.gg/XSkKyP2pdg"><b>Discord</b></a>
 </p>
 
@@ -36,7 +37,7 @@ live with. And when you need something, Ferret tells you where it is.
 - **Looking after the house.** Appliances with their manuals and warranties, maintenance on a schedule, and recalls.
 - **A collection.** Coins, cards, records, LEGO, books, each with its catalog details, a want list and prices.
 
-More in the help: [What people use Ferret for](https://ferret-demo.digitalempire.us/docs/guide/uses).
+More in the help: [What people use Ferret for](https://ferret.digitalempire.us/docs/guide/uses).
 
 ## What it does
 
@@ -124,10 +125,10 @@ Then open `PUBLIC_URL`; the first account made is the server admin. Make a key f
 Server → Access → Keys) and keep it off the server — without that key, uploaded files can't be read. Behind a reverse
 proxy, set `TRUSTED_PROXIES` to its address.
 
-The help is built in at `/docs`: [installing](https://ferret-demo.digitalempire.us/docs/hosting/install),
-[every setting](https://ferret-demo.digitalempire.us/docs/hosting/configuration),
-[AI](https://ferret-demo.digitalempire.us/docs/hosting/ai), [backups](https://ferret-demo.digitalempire.us/docs/hosting/backups)
-and [connecting Claude](https://ferret-demo.digitalempire.us/docs/guide/claude).
+The help is built in at `/docs`: [installing](https://ferret.digitalempire.us/docs/hosting/install),
+[every setting](https://ferret.digitalempire.us/docs/hosting/configuration),
+[AI](https://ferret.digitalempire.us/docs/hosting/ai), [backups](https://ferret.digitalempire.us/docs/hosting/backups)
+and [connecting Claude](https://ferret.digitalempire.us/docs/guide/claude).
 
 ## Use it with Claude (MCP)
 

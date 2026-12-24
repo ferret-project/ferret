@@ -3,8 +3,8 @@
   "name": "io.github.ferret-project/ferret",
   "title": "Ferret",
   "description": "Self-hosted home inventory: find, add and update what you own, maintenance, warranties.",
-  "version": "2026.11.1",
-  "websiteUrl": "https://ferret-demo.digitalempire.us/docs/guide/claude",
+  "version": "2026.12.9",
+  "websiteUrl": "https://ferret.digitalempire.us/docs/guide/claude",
   "repository": {
     "url": "https://github.com/ferret-project/ferret",
     "source": "github"
