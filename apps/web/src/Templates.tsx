@@ -170,7 +170,7 @@ function TemplateDialog(props: { householdId: string; template?: ItemTemplate; o
           />
           <div>
             <p className="label-text"><Trans>Starts in</Trans></p>
-            <CategoryPicker householdId={householdId} value={categoryId} onChange={setCategoryId} />
+            <CategoryPicker householdId={householdId} value={categoryId} onChange={setCategoryId} canCreate />
           </div>
           <div>
             <p className="label-text"><Trans>With tags</Trans></p>

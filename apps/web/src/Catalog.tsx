@@ -110,26 +110,49 @@ export function flattenCategories(nodes: CategoryNode[], inherited: CategoryFiel
   return out;
 }
 
-/** Pick a category, filtered by its path as you type. */
-export function CategoryPicker(props: { householdId: string; value: string | null; onChange: (id: string | null) => void }) {
+/** The picker's "make this category" choice; never a real category's id, and it never leaves the picker. */
+const CREATE_CATEGORY = "create-category";
+
+/** Pick a category, filtered by its path as you type. With `canCreate`, a typed name no category has can be made on the spot. */
+export function CategoryPicker(props: { householdId: string; value: string | null; onChange: (id: string | null) => void; canCreate?: boolean }) {
+  const qc = useQueryClient();
   const categories = useCategories(props.householdId);
+  const canCreate = useCanEdit(props.householdId) && Boolean(props.canCreate);
   const [query, setQuery] = useState("");
   const all: Choice[] = flattenCategories(categories.data ?? []).map((c) => ({ id: c.id, label: c.name, detail: c.path }));
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // The same call the Categories & tags screen's dialog makes; a category made here is top level, with no extra fields.
+  const create = useMutation({
+    mutationFn: (name: string) => api.createCategory({ name, parentId: null, fields: [] }),
+    onSuccess: async (made) => {
+      // The list first, so the picker has its name to show.
+      await qc.invalidateQueries({ queryKey: categoriesKey(props.householdId) });
+      props.onChange(made.id);
+    },
+  });
+  const newName = query.trim().slice(0, 80);
+  const createChoice: Choice | null =
+    canCreate && newName && !all.some((c) => c.label.toLowerCase() === newName.toLowerCase())
+      ? { id: CREATE_CATEGORY, label: t`Create "${ph({ name: newName })}"`, action: true }
+      : null;
+  const matches = all.filter((c) => words.every((w) => c.detail!.toLowerCase().includes(w)));
   return (
-    <Combobox
-      id="item-categoryId"
-      name="categoryId"
-      label={t`Category`}
-      placeholder={t`What kind of thing is it?`}
-      noneLabel={t`No category`}
-      value={all.find((c) => c.id === props.value) ?? null}
-      onChange={(c) => props.onChange(c?.id ?? null)}
-      choices={all.filter((c) => words.every((w) => c.detail!.toLowerCase().includes(w)))}
-      onQuery={setQuery}
-      disabled={!categories.data}
-      empty={all.length ? t`No category matches that` : t`No categories yet — add them under Categories & tags`}
-    />
+    <>
+      <Combobox
+        id="item-categoryId"
+        name="categoryId"
+        label={t`Category`}
+        placeholder={t`What kind of thing is it?`}
+        noneLabel={t`No category`}
+        value={all.find((c) => c.id === props.value) ?? null}
+        onChange={(c) => (c?.id === CREATE_CATEGORY ? create.mutate(newName) : props.onChange(c?.id ?? null))}
+        choices={createChoice ? [...matches, createChoice] : matches}
+        onQuery={setQuery}
+        disabled={!categories.data || create.isPending}
+        empty={all.length ? t`No category matches that` : canCreate ? t`No categories yet — type a name to make one` : t`No categories yet — add them under Categories & tags`}
+      />
+      {create.isError && <div className="alert alert-soft alert-error mt-2">{create.error.message}</div>}
+    </>
   );
 }
 

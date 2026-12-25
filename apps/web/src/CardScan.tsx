@@ -348,7 +348,7 @@ function Binder({ householdId, games, photos, covers, into }: { householdId: str
                   ))}
                 </select>
               </label>
-              <CategoryPicker householdId={householdId} value={category} onChange={setCategory} />
+              <CategoryPicker householdId={householdId} value={category} onChange={setCategory} canCreate />
               <PlacePicker householdId={householdId} id="cards-place" name="place" label={t`Where are they?`} value={place} onChange={setPlace} noneLabel={t`No place`} />
             </div>
             <label className="flex cursor-pointer items-center gap-3 text-sm">
