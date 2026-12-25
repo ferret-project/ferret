@@ -26,7 +26,8 @@ export function AddFromPhotos(props: {
   className?: string;
 }) {
   const qc = useQueryClient();
-  const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const library = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Several picked: one thing or several? */
@@ -133,6 +134,12 @@ export function AddFromPhotos(props: {
     if (made.length === 1 && files.length === 1) navigateTo(itemHref(made[0]!));
   }
 
+  /** One photo goes straight in; several ask "one thing or many?" first. */
+  function picked(files: File[]) {
+    if (files.length > 1) setChoosing(files);
+    else if (files.length) void add(files);
+  }
+
   const refresh = () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: ["items", props.householdId] }),
@@ -147,14 +154,36 @@ export function AddFromPhotos(props: {
         type="button"
         className={`btn btn-wrap btn-soft btn-primary ${props.className ?? ""}`}
         disabled={progress !== null}
-        onClick={() => input.current?.click()}
+        onClick={() => camera.current?.click()}
+      >
+        <span className="icon-[tabler--camera] size-5" />
+        {t`Take a photo`}
+      </button>
+      <button
+        type="button"
+        className={`btn btn-wrap btn-soft btn-primary ${props.className ?? ""}`}
+        disabled={progress !== null}
+        onClick={() => library.current?.click()}
       >
         {progress ? <span className="loading loading-spinner loading-sm" /> : <span className="icon-[tabler--camera-plus] size-5" />}
         {progress ? t`Adding ${ph({ number: progress.done + 1 })} of ${ph({ total: progress.total })}…` : t`Add from photos`}
       </button>
+      {/* `capture`: straight to the camera, each time. */}
+      <input
+        ref={camera}
+        type="file"
+        hidden
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          picked(files);
+        }}
+      />
       {/* No `capture`: iPhone then offers the camera or the library, and several photos at once. */}
       <input
-        ref={input}
+        ref={library}
         type="file"
         hidden
         multiple
@@ -162,8 +191,7 @@ export function AddFromPhotos(props: {
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = "";
-          if (files.length > 1) setChoosing(files);
-          else if (files.length) void add(files);
+          picked(files);
         }}
       />
       {error && <p className="w-full text-sm text-error">{error}</p>}
