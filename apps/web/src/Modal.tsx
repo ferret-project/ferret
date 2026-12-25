@@ -74,14 +74,20 @@ export function Modal({
 }
 
 /**
- * A long dialog's Cancel/Save row: it stays in view at the bottom (where a thumb reaches) while the form scrolls.
- * Keep destructive actions out of it — put them above, on their own.
+ * A long dialog's Cancel/Save row: it stays in view at the top while the form scrolls, so a phone's
+ * keyboard never covers it. In the source it is the form's last child (after the fields it saves);
+ * -order-1 shows it first in the dialog's flex column, where the sticky top anchor can hold it.
+ * Keep destructive actions out of it — put them below, on their own.
  */
 export function DialogActions({ children }: { children: ReactNode }) {
   return (
-    // --pad and --pad-b are the dialog body's side and bottom padding (set by Modal): the row reaches the
-    // dialog's edges, and sticks to its very bottom (sticky offsets count from inside the padding).
-    <div className="sticky bottom-[calc(-1*var(--pad-b))] z-10 mx-[calc(-1*var(--pad))] mb-[calc(-1*var(--pad-b))] flex flex-wrap items-center justify-end gap-3 border-t border-base-300 bg-base-100 px-(--pad) pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    // --pad is the dialog body's side padding (set by Modal): the row's negative side margins bleed
+    // over it so the row reaches the dialog's edges. The top needs no matching negative margin or
+    // offset: a titled dialog's body has NO top padding (FlyonUI zeroes it under a header —
+    // :where(.modal-header)+.modal-body{padding-top:0}), so top-0 sticks the row flush under the
+    // header. A negative top offset instead slides the row up under the header and clips the tops
+    // of the buttons, as live phone testing showed.
+    <div className="sticky top-0 z-10 -order-1 mx-[calc(-1*var(--pad))] flex flex-wrap items-center justify-end gap-3 border-b border-base-300 bg-base-100 px-(--pad) pt-3 pb-3">
       {children}
     </div>
   );
