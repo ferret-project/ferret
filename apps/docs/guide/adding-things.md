@@ -15,7 +15,8 @@ label or receipt** fills them from a photo ([Read a label](./ai#read-a-label)).
 
 ## From photos
 
-**Add from photos** takes several photos at once, or pick them from your library: each is a different thing, or choose
+**Add from photos** opens the camera or your photo library (on Android it asks which), and takes several photos from the
+library at once: each is a different thing, or choose
 **All of one thing** for its front, its label and its receipt together
 ([Several photos of one thing](./ai#several-photos)). They go to [the inbox](#the-inbox), where Ferret reads them
 before anything is added.
