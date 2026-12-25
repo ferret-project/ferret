@@ -16,6 +16,12 @@ import { Modal } from "./Modal";
 import { Trans } from "@lingui/react/macro";
 import { t, ph } from "@lingui/core/macro";
 
+/**
+ * Android opens only the gallery for a photo input without `capture`, so there the button asks first. An iPhone's own
+ * menu has the camera in it already, and a computer has no camera to offer.
+ */
+const ASKS_CAMERA = /Android/.test(navigator.userAgent);
+
 export function AddFromPhotos(props: {
   householdId: string;
   /** Where the new items go: a room or a box. */
@@ -30,6 +36,8 @@ export function AddFromPhotos(props: {
   const library = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Android: the camera, or photos already taken? */
+  const [asking, setAsking] = useState(false);
   /** Several picked: one thing or several? */
   const [choosing, setChoosing] = useState<File[] | null>(null);
   const me = useQuery({ queryKey: ["me"], queryFn: api.me, staleTime: 60_000 });
@@ -154,21 +162,12 @@ export function AddFromPhotos(props: {
         type="button"
         className={`btn btn-wrap btn-soft btn-primary ${props.className ?? ""}`}
         disabled={progress !== null}
-        onClick={() => camera.current?.click()}
-      >
-        <span className="icon-[tabler--camera] size-5" />
-        {t`Take a photo`}
-      </button>
-      <button
-        type="button"
-        className={`btn btn-wrap btn-soft btn-primary ${props.className ?? ""}`}
-        disabled={progress !== null}
-        onClick={() => library.current?.click()}
+        onClick={() => (ASKS_CAMERA ? setAsking(true) : library.current?.click())}
       >
         {progress ? <span className="loading loading-spinner loading-sm" /> : <span className="icon-[tabler--camera-plus] size-5" />}
         {progress ? t`Adding ${ph({ number: progress.done + 1 })} of ${ph({ total: progress.total })}…` : t`Add from photos`}
       </button>
-      {/* `capture`: straight to the camera, each time. */}
+      {/* `capture`: straight to the camera (Android's choice below). */}
       <input
         ref={camera}
         type="file"
@@ -195,6 +194,34 @@ export function AddFromPhotos(props: {
         }}
       />
       {error && <p className="w-full text-sm text-error">{error}</p>}
+      {asking && (
+        <Modal id="photos-camera-or-library" title={t`Add from photos`} onClose={() => setAsking(false)}>
+          <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              className="btn btn-soft btn-primary btn-wrap h-auto min-h-14 justify-start gap-3 py-3 text-start"
+              onClick={() => {
+                camera.current?.click();
+                setAsking(false);
+              }}
+            >
+              <span className="icon-[tabler--camera] size-6 shrink-0" />
+              <Trans>Take a photo</Trans>
+            </button>
+            <button
+              type="button"
+              className="btn btn-soft btn-primary btn-wrap h-auto min-h-14 justify-start gap-3 py-3 text-start"
+              onClick={() => {
+                library.current?.click();
+                setAsking(false);
+              }}
+            >
+              <span className="icon-[tabler--photo] size-6 shrink-0" />
+              <Trans>Choose photos</Trans>
+            </button>
+          </div>
+        </Modal>
+      )}
       {choosing && (
         <Modal id="photos-one-or-many" title={t`${ph({ count: choosing.length })} photos`} onClose={() => setChoosing(null)}>
           <div className="flex flex-col gap-3">
