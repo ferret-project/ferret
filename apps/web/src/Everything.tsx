@@ -876,7 +876,7 @@ function BulkDialog(props: {
             <p className="text-sm text-base-content/70"><Trans>Things in a box come out of it; a box moved takes what's inside with it.</Trans></p>
           </>
         )}
-        {props.action === "category" && <CategoryPicker householdId={props.householdId} value={category} onChange={setCategory} />}
+        {props.action === "category" && <CategoryPicker householdId={props.householdId} value={category} onChange={setCategory} canCreate />}
         {props.action === "tag" && (
           <div>
             <label className="label-text" htmlFor="bulk-tag">

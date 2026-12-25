@@ -18,6 +18,8 @@ export interface Choice {
   detail?: string | null;
   /** A thumbnail, for items with a photo. */
   image?: string;
+  /** Does something new (e.g. "Create …") rather than picking what's there: Enter takes it only once ↑/↓ or the mouse is on it. */
+  action?: boolean;
 }
 
 export function Combobox(props: {
@@ -40,10 +42,13 @@ export function Combobox(props: {
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const [active, setActive] = useState(0);
+  /** The highlighted choice; null until ↑/↓ or the mouse moves it. */
+  const [moved, setActive] = useState<number | null>(null);
   const listId = useId();
   const box = useRef<HTMLDivElement>(null);
   const options: (Choice | null)[] = [...(props.noneLabel && !text ? [null] : []), ...props.choices];
+  // The first choice, unless it would make something: a typo and Enter mustn't.
+  const active = moved ?? (options[0]?.action ? -1 : 0);
 
   useEffect(() => {
     if (!open) return;
@@ -54,7 +59,7 @@ export function Combobox(props: {
 
   function type(value: string) {
     setText(value);
-    setActive(0);
+    setActive(null);
     setOpen(true);
     props.onQuery(value);
   }
@@ -70,8 +75,8 @@ export function Combobox(props: {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (!open) return setOpen(true);
-      const step = e.key === "ArrowDown" ? 1 : -1;
-      setActive((i) => (i + step + options.length) % Math.max(options.length, 1));
+      const next = e.key === "ArrowDown" ? active + 1 : active < 0 ? options.length - 1 : active - 1;
+      setActive((next + options.length) % Math.max(options.length, 1));
     } else if (e.key === "Enter" && open) {
       e.preventDefault(); // don't submit the form
       if (options[active] !== undefined) choose(options[active]!);
@@ -141,6 +146,7 @@ export function Combobox(props: {
                   <span className={`${o ? "icon-[tabler--box]" : "icon-[tabler--circle-off]"} size-4`} />
                 </span>
               ) : null}
+              {o?.action && <span className="icon-[tabler--plus] size-4 shrink-0 text-primary" />}
               <span className="min-w-0 flex-1">
                 <span className={`block truncate ${o ? "text-base-content" : "text-base-content/70"}`}>{o ? o.label : props.noneLabel}</span>
                 {o?.detail && <span className="block truncate text-xs text-base-content/70">{o.detail}</span>}

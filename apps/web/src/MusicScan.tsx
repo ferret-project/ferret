@@ -176,7 +176,7 @@ function Crate({ householdId, locationId, categoryId, tag, covers }: { household
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <PlacePicker householdId={householdId} id="music-place" name="place" label={t`Where are they?`} value={place} onChange={setPlace} noneLabel={t`No place`} />
-            <CategoryPicker householdId={householdId} value={category} onChange={setCategory} />
+            <CategoryPicker householdId={householdId} value={category} onChange={setCategory} canCreate />
           </div>
           {covers && (
             <label className="flex cursor-pointer items-center gap-3 text-sm">

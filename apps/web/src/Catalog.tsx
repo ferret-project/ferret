@@ -113,26 +113,27 @@ export function flattenCategories(nodes: CategoryNode[], inherited: CategoryFiel
 /** The picker's "make this category" choice; never a real category's id, and it never leaves the picker. */
 const CREATE_CATEGORY = "create-category";
 
-/** Pick a category, filtered by its path as you type. A typed name no category has can be made on the spot. */
-export function CategoryPicker(props: { householdId: string; value: string | null; onChange: (id: string | null) => void }) {
+/** Pick a category, filtered by its path as you type. With `canCreate`, a typed name no category has can be made on the spot. */
+export function CategoryPicker(props: { householdId: string; value: string | null; onChange: (id: string | null) => void; canCreate?: boolean }) {
   const qc = useQueryClient();
   const categories = useCategories(props.householdId);
-  const canEdit = useCanEdit(props.householdId);
+  const canCreate = useCanEdit(props.householdId) && Boolean(props.canCreate);
   const [query, setQuery] = useState("");
   const all: Choice[] = flattenCategories(categories.data ?? []).map((c) => ({ id: c.id, label: c.name, detail: c.path }));
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   // The same call the Categories & tags screen's dialog makes; a category made here is top level, with no extra fields.
   const create = useMutation({
     mutationFn: (name: string) => api.createCategory({ name, parentId: null, fields: [] }),
-    onSuccess: (made) => {
-      void qc.invalidateQueries({ queryKey: categoriesKey(props.householdId) });
+    onSuccess: async (made) => {
+      // The list first, so the picker has its name to show.
+      await qc.invalidateQueries({ queryKey: categoriesKey(props.householdId) });
       props.onChange(made.id);
     },
   });
   const newName = query.trim().slice(0, 80);
   const createChoice: Choice | null =
-    canEdit && newName && !all.some((c) => c.label.toLowerCase() === newName.toLowerCase())
-      ? { id: CREATE_CATEGORY, label: t`Create "${ph({ name: newName })}"` }
+    canCreate && newName && !all.some((c) => c.label.toLowerCase() === newName.toLowerCase())
+      ? { id: CREATE_CATEGORY, label: t`Create "${ph({ name: newName })}"`, action: true }
       : null;
   const matches = all.filter((c) => words.every((w) => c.detail!.toLowerCase().includes(w)));
   return (
@@ -148,7 +149,7 @@ export function CategoryPicker(props: { householdId: string; value: string | nul
         choices={createChoice ? [...matches, createChoice] : matches}
         onQuery={setQuery}
         disabled={!categories.data || create.isPending}
-        empty={all.length ? t`No category matches that` : t`No categories yet — add them under Categories & tags`}
+        empty={all.length ? t`No category matches that` : canCreate ? t`No categories yet — type a name to make one` : t`No categories yet — add them under Categories & tags`}
       />
       {create.isError && <div className="alert alert-soft alert-error mt-2">{create.error.message}</div>}
     </>

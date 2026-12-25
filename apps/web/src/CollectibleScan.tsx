@@ -388,7 +388,7 @@ function Shelf({ householdId, kind, photos, pictures, into }: { householdId: str
                   ))}
                 </select>
               </label>
-              <CategoryPicker householdId={householdId} value={category} onChange={setCategory} />
+              <CategoryPicker householdId={householdId} value={category} onChange={setCategory} canCreate />
               <PlacePicker householdId={householdId} id="collect-place" name="place" label={t`Where are they?`} value={place} onChange={setPlace} noneLabel={t`No place`} />
             </div>
             {(kind === "coin" || kind === "record") && (

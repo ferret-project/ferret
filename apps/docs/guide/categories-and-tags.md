@@ -10,6 +10,9 @@ category can have **extra fields** its items fill in (a TV's screen size, a bike
 their parents' fields too. It can also say how long its things usually last, for the
 [replacement forecast](./replacements).
 
+You can also make one while adding or editing a thing: type a new name under **Category** and choose **Create**. It starts
+at the top level, with no extra fields; move it or give it fields later under **Categories & tags**.
+
 A category's page lists what's in it, with its subcategories as tiles — each with a photo of something inside and how
 many things it holds (its own subcategories included).
 

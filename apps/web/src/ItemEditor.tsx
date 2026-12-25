@@ -304,7 +304,7 @@ export function ItemEditor({
               if (tpl?.tags.length && !tags.length) setTags(tpl.tags);
             }}
           />
-          <CategoryPicker householdId={householdId} value={categoryId} onChange={setCategoryId} />
+          <CategoryPicker householdId={householdId} value={categoryId} onChange={setCategoryId} canCreate />
           <CustomFieldInputs fields={fields} values={custom} onChange={setCustom} />
           <CollectionFields householdId={householdId} {...inCollection} onChange={setInCollection} />
           <TagInput householdId={householdId} value={tags} onChange={setTags} />
