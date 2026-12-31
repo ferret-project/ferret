@@ -202,7 +202,7 @@ function Tree(props: {
         <li key={n.id} role="treeitem" aria-expanded={n.children.length ? true : undefined}>
           <div className="flex items-center gap-1 rounded-field hover:bg-base-200">
             <a href={placeHref(n.id)} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2">
-              <span className={`${n.children.length ? "icon-[tabler--folder]" : "icon-[tabler--box]"} text-base-content/70 size-5 shrink-0`} />
+              <span className="icon-[tabler--door] text-base-content/70 size-5 shrink-0" />
               <span className="truncate text-base-content">{n.name}</span>
               {n.totalCount > 0 && (
                 <span className="badge badge-soft badge-primary badge-sm" title={countLabel(n)}>
