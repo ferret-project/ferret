@@ -16,7 +16,7 @@ describe("repairs", () => {
     const pro = await json<{ id: string }>(send(ann, "POST", "/api/v1/providers", { name: "Acme Appliance" }));
 
     const res = await send(ann, "POST", `/api/v1/items/${washer.id}/repairs`, {
-      repairedOn: `${year}-01-10`,
+      repairedOn: `${year - 1}-01-10`,
       problem: "Wouldn't drain",
       work: "Replaced the drain pump",
       providerId: pro.id,
@@ -28,7 +28,7 @@ describe("repairs", () => {
     const fix = (await res.json()) as Repair;
     expect(fix).toMatchObject({ work: "Replaced the drain pump", providerName: "Acme Appliance", costCents: 18000, warrantyEndsOn: `${year + 1}-01-10`, by: "ann" });
     const ws = await json<{ data: Warranty[] }>(ann.as(`/api/v1/items/${washer.id}/warranties`));
-    expect(ws.data).toEqual([expect.objectContaining({ provider: "Acme Appliance", startsOn: `${year}-01-10`, coverage: "Repair: Replaced the drain pump" })]);
+    expect(ws.data).toEqual([expect.objectContaining({ provider: "Acme Appliance", startsOn: `${year - 1}-01-10`, coverage: "Repair: Replaced the drain pump" })]);
 
     // A before photo: the item's, with the repair — and not read for suggestions.
     const form = new FormData();
@@ -54,13 +54,13 @@ describe("repairs", () => {
     const ann = await user("ann");
     const a = await ann.addItem({ name: "A" });
     const b = await ann.addItem({ name: "B" });
-    const fix = await json<Repair>(send(ann, "POST", `/api/v1/items/${a.id}/repairs`, { repairedOn: `${year}-01-01`, work: "Fixed" }));
+    const fix = await json<Repair>(send(ann, "POST", `/api/v1/items/${a.id}/repairs`, { repairedOn: `${year - 1}-01-01`, work: "Fixed" }));
     const form = new FormData();
     form.set("file", new File([await photo()], "x.jpg"));
     form.set("repairId", fix.id);
     expect((await ann.as(`/api/v1/items/${b.id}/attachments`, { method: "POST", body: form })).status).toBe(404);
     const task = await json<{ id: string }>(send(ann, "POST", "/api/v1/maintenance", { title: "Clean", itemId: b.id, intervalCount: 1, intervalUnit: "month" }));
-    expect((await send(ann, "POST", `/api/v1/items/${a.id}/repairs`, { repairedOn: `${year}-01-01`, work: "x", taskId: task.id })).status).toBe(422);
+    expect((await send(ann, "POST", `/api/v1/items/${a.id}/repairs`, { repairedOn: `${year - 1}-01-01`, work: "x", taskId: task.id })).status).toBe(422);
   });
 });
 

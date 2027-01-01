@@ -3,6 +3,7 @@
  * (Borrow again brings it back on a new loan); "It's ours now" makes it the household's.
  */
 import type { ExportRow, Overview } from "@ferret/shared";
+import { addDays, today } from "@ferret/shared/utils";
 import { describe, expect, it } from "vitest";
 import { setup } from "./helpers";
 
@@ -46,9 +47,10 @@ describe("borrowing", () => {
     expect((await json<{ data: { id: string }[] }>(ann.as("/api/v1/items"))).data.map((i) => i.id)).not.toContain(saw.id);
     expect((await json<{ data: { id: string }[] }>(ann.as("/api/v1/items?gone=only"))).data.map((i) => i.id)).toContain(saw.id);
 
-    const again = await send(ann, "POST", `/api/v1/items/${saw.id}/borrow-again`, { dueOn: "2026-12-31" });
+    const dueOn = addDays(today(), 30);
+    const again = await send(ann, "POST", `/api/v1/items/${saw.id}/borrow-again`, { dueOn });
     expect(again.status).toBe(201);
-    expect(await json(again)).toMatchObject({ direction: "borrowed", person: "Lee", dueOn: "2026-12-31", returnedOn: null });
+    expect(await json(again)).toMatchObject({ direction: "borrowed", person: "Lee", dueOn, returnedOn: null });
     expect(await json(ann.as(`/api/v1/items/${saw.id}`))).toMatchObject({ disposition: null, disposedTo: null });
     expect(await json(ann.as("/api/v1/overview"))).toMatchObject({ total: { items: 1, valueCents: 10000 } }); // borrowed again: still not ours
     // Only something given back.
